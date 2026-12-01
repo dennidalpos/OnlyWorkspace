@@ -89,6 +89,12 @@ try {
             catch { $failure = $_ }
             if ($global:packagingscenario -eq 'success') {
                 if ($failure -or $global:packagingcalls[-1] -ne 'setup-signature') { throw "Success path failed: $failure" }
+                $installer = Join-Path $global:packagingfixture 'package\dist\OnlyWorkspaceSetup.exe'
+                $receipt = Get-Content -Raw -LiteralPath (Join-Path $global:packagingfixture 'package\dist\build-receipt.json') | ConvertFrom-Json
+                if ($receipt.Sha256 -ne (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -or !$receipt.Signed -or
+                    $receipt.SignerThumbprint -ne $global:packagingfixtureThumbprint -or $receipt.Version -ne '1.0.0') {
+                    throw 'The package receipt does not identify the signed fixture.'
+                }
                 if (Test-Path -LiteralPath (Join-Path $global:packagingfixture 'package\publish\Microsoft.Office.Interop.Outlook.dll')) { throw 'Stale PIA packaged despite No-PIA verification' }
                 foreach ($native in @('onnxruntime.dll', 'onnxruntime_providers_shared.dll')) { if (-not (Test-Path -LiteralPath (Join-Path $global:packagingfixture "package\publish\recognizer\$native"))) { throw "$native missing from the recognizer folder" } }
                 if (Get-ChildItem -LiteralPath (Join-Path $global:packagingfixture 'package\publish\recognizer') -Filter '*.lib') { throw 'Import libraries packaged in the recognizer folder' }

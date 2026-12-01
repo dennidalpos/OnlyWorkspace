@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using OnlyWorkspace.Core;
 using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Privacy;
@@ -18,6 +19,7 @@ public sealed class FileConfigurationService : IConfigurationService
     private readonly string _configPath;
     private readonly string _secretsPath;
     private readonly string _preferencesPath;
+    private readonly bool _usesStandardVault;
     private readonly ISecretVault _vault;
     private WorkspaceConfig? _cachedConfig;
     private (DateTime, DateTime) _loadedStamp;
@@ -27,12 +29,13 @@ public sealed class FileConfigurationService : IConfigurationService
         string? preferencesDir = null,
         ISecretVault? vault = null)
     {
-        var programData = configDir ?? OnlyWorkspace.Core.AppPaths.ConfigDirectory;
-        var appData = preferencesDir ?? OnlyWorkspace.Core.AppPaths.PreferencesDirectory;
+        var programData = configDir ?? AppPaths.ConfigDirectory;
+        var appData = preferencesDir ?? AppPaths.PreferencesDirectory;
 
         _configPath = Path.Combine(programData, "config.json");
+        _usesStandardVault = AppPaths.IsStandardConfigDirectory(programData);
         // The standard folder keeps the vault per user in %LOCALAPPDATA%; a chosen folder keeps both files together.
-        _secretsPath = Path.Combine(OnlyWorkspace.Core.AppPaths.SecretsDirectoryFor(programData), "secrets.bin");
+        _secretsPath = Path.Combine(AppPaths.SecretsDirectoryFor(programData), "secrets.bin");
         _preferencesPath = Path.Combine(appData, "preferences.json");
 
         _vault = vault ?? new Security.DpapiSecretVault();
@@ -110,7 +113,7 @@ public sealed class FileConfigurationService : IConfigurationService
         }
 
         // Absence revokes the loaded keys; an unreadable file still throws without replacing them.
-        _vault.Load(_secretsPath);
+        ConfigurationBackupService.LoadVault(_vault, _secretsPath, _usesStandardVault ? config.UserVaultRevision : null);
         DataEgress.BindProfiles(config, ResolveSecret);
 
         _cachedConfig = config;

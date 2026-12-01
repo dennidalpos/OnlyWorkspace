@@ -14,6 +14,9 @@ namespace OnlyWorkspace.Infrastructure.Llm;
 
 internal static class LlmHttp
 {
+    private const int MaxErrorChars = 16 * 1024;
+    internal const int MaxBufferedResponseBytes = 8 * 1024 * 1024;
+
 #if NETFRAMEWORK
     /// <summary>
     /// Outlook.exe is a native host without a TargetFramework: .NET Framework then defaults to SSL3/TLS 1.0
@@ -62,6 +65,7 @@ internal static class LlmHttp
         return new HttpClient(handler)
         {
             BaseAddress = new Uri(profile.BaseUrl.TrimEnd('/') + "/"),
+            MaxResponseContentBufferSize = MaxBufferedResponseBytes,
             // Default 100 s would cut a longer FirstTokenTimeout (cold model load); streams are bounded by StreamLineReader.
             Timeout = TimeSpan.FromSeconds(Math.Max(100, profile.FirstTokenTimeoutSeconds))
         };
@@ -81,22 +85,23 @@ internal static class LlmHttp
         string? details = null, param = null;
         try
         {
-            // Stream reads plus response disposal work on net48 too; do not buffer an unbounded pending body.
-            using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-            using var reader = new StreamReader(stream, Encoding.UTF8);
-            var body = await reader.ReadToEndAsync().ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!string.IsNullOrWhiteSpace(body))
+            if (response.Content != null && response.Content.Headers.ContentLength is not > MaxErrorChars)
             {
-                using var doc = JsonDocument.Parse(body);
-                if (doc.RootElement.Obj("error", out var error))
+                // Stream reads plus response disposal work on net48 too.
+                using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                using var reader = new StreamReader(stream, Encoding.UTF8);
+                var buffer = new char[MaxErrorChars + 1];
+                int count = await reader.ReadBlockAsync(buffer, 0, buffer.Length).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (count > 0 && count <= MaxErrorChars)
                 {
-                    details = error.Str("message");
-                    param = error.Str("param");
-                }
-                else
-                {
-                    details = doc.RootElement.Str("error");
+                    using var doc = JsonDocument.Parse(new string(buffer, 0, count));
+                    if (doc.RootElement.Obj("error", out var error))
+                    {
+                        details = error.Str("message");
+                        param = error.Str("param");
+                    }
+                    else details = doc.RootElement.Str("error");
                 }
             }
         }
@@ -197,12 +202,14 @@ internal static class JsonRead
 }
 
 /// <summary>
-/// Streaming response read line by line with first-token and idle timeouts.
-/// net48 ReadLineAsync ignores tokens: on timeout/cancel the response is disposed to unblock the read.
+/// Streaming response read in bounded lines with first-token and idle timeouts.
+/// On net48 the response is disposed on timeout/cancel to unblock a pending read.
 /// </summary>
 internal sealed class StreamLineReader : IDisposable
 {
     private static readonly TimeSpan MinWait = TimeSpan.FromSeconds(1);
+    internal const int MaxLineChars = 1024 * 1024;
+    internal const int MaxStreamChars = 8 * 1024 * 1024;
 
     private readonly HttpResponseMessage _response;
     private readonly StreamReader _reader;
@@ -210,6 +217,11 @@ internal sealed class StreamLineReader : IDisposable
     private readonly CancellationTokenRegistration _registration;
     private readonly CancellationToken _userToken;
     private readonly TimeSpan _idle;
+    private readonly char[] _buffer = new char[4096];
+    private int _position;
+    private int _available;
+    private int _totalChars;
+    private bool _skipLf;
     private TimeSpan _nextWait;
     private bool _firstLine = true;
 
@@ -268,7 +280,7 @@ internal sealed class StreamLineReader : IDisposable
         _watchdog.CancelAfter(_nextWait);
         try
         {
-            var line = await _reader.ReadLineAsync().ConfigureAwait(false);
+            var line = await ReadBoundedLineAsync().ConfigureAwait(false);
             if (_firstLine && line != null)
             {
                 _firstLine = false;
@@ -282,6 +294,47 @@ internal sealed class StreamLineReader : IDisposable
             throw new TimeoutException(_firstLine
                 ? "Il modello non ha iniziato a rispondere entro il timeout del primo token."
                 : $"Flusso interrotto: nessun dato dal modello per {(int)_idle.TotalSeconds} s.");
+        }
+    }
+
+    private async Task<string?> ReadBoundedLineAsync()
+    {
+        StringBuilder? line = null;
+        while (true)
+        {
+            _watchdog.Token.ThrowIfCancellationRequested();
+            if (_position == _available)
+            {
+                int toRead = Math.Min(_buffer.Length, MaxStreamChars - _totalChars + 1);
+                _available = await _reader.ReadAsync(_buffer, 0, toRead).ConfigureAwait(false);
+                _watchdog.Token.ThrowIfCancellationRequested();
+                _position = 0;
+                _totalChars += _available;
+                if (_totalChars > MaxStreamChars)
+                    throw new HttpRequestException("La risposta del modello supera il limite complessivo consentito.");
+                if (_available == 0) return line?.ToString();
+            }
+
+            if (_skipLf)
+            {
+                _skipLf = false;
+                if (_buffer[_position] == '\n' && ++_position == _available) continue;
+            }
+
+            int end = _position;
+            while (end < _available && _buffer[end] != '\r' && _buffer[end] != '\n') end++;
+            int length = end - _position;
+            if (length > MaxLineChars - (line?.Length ?? 0))
+                throw new HttpRequestException("Una riga della risposta del modello supera il limite consentito.");
+
+            int start = _position;
+            _position = end;
+            if (end < _available)
+            {
+                _skipLf = _buffer[_position++] == '\r';
+                return line == null ? new string(_buffer, start, length) : line.Append(_buffer, start, length).ToString();
+            }
+            (line ??= new StringBuilder()).Append(_buffer, start, length);
         }
     }
 

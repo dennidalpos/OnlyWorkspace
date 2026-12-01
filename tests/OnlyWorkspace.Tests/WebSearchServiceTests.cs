@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Infrastructure.Llm;
 using Xunit;
 
@@ -105,6 +106,45 @@ public sealed class WebSearchServiceTests
             Assert.Equal(0, calls);
             await search.SearchAsync(new[] { ChatMessage.User("Synthetic") }, default, "chat", mask, TestPrivacyAudit.Store);
             Assert.Equal(1, calls);
+        }
+    }
+
+    [Fact]
+    public async Task RequiredLocalRecognition_MasksNamesOrBlocksBeforeDispatch()
+    {
+        const string name = "Daria Venturolani";
+        string? outgoing = null;
+        using var http = new HttpClient(new Handler(async (request, _) =>
+        {
+            outgoing = await request.Content!.ReadAsStringAsync();
+            return Json(OpenAiAnswer("ok"));
+        }));
+        var profile = Profile("openai");
+        profile.Exposure = ExposureLevel.Extended;
+        profile.LocalRecognition = true;
+        using var search = new WebSearchService(profile, "secret", httpClient: http);
+        var messages = new[] { ChatMessage.User("La pratica è gestita da " + name + ".") };
+        var audit = TestPrivacyAudit.Store;
+
+        await Assert.ThrowsAsync<DataEgressBlockedException>(() => search.SearchAsync(messages, default, "chat", new Pseudonymizer(), audit));
+        await Assert.ThrowsAsync<DataEgressBlockedException>(() => search.SearchAsync(messages, default, "chat",
+            new Pseudonymizer(recognizer: new SyntheticWebRecognizer(name, available: false)), audit));
+        Assert.Null(outgoing);
+
+        await search.SearchAsync(messages, default, "chat", new Pseudonymizer(recognizer: new SyntheticWebRecognizer(name, available: true)), audit);
+        Assert.DoesNotContain(name, outgoing);
+        Assert.Contains("[PERSONA_1]", outgoing);
+    }
+
+    private sealed class SyntheticWebRecognizer(string name, bool available) : INerRecognizer
+    {
+        public string ModelRevision => "synthetic-web-1";
+
+        public IReadOnlyList<NerSpan> Recognize(string block, TimeSpan budget, CancellationToken token)
+        {
+            if (!available) throw new DataEgressBlockedException("Riconoscimento locale non disponibile.");
+            int start = block.IndexOf(name, StringComparison.Ordinal);
+            return start < 0 ? Array.Empty<NerSpan>() : new[] { new NerSpan { Start = start, Length = name.Length, Label = "FULLNAME" } };
         }
     }
 

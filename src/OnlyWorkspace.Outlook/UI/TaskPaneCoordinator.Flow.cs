@@ -135,7 +135,7 @@ public partial class TaskPaneCoordinator
                     BodyState = ArchiveBodyState.Pending
                 });
                 var added = flow.Timeline[flow.Timeline.Count - 1];
-                var attachments = _dataService.CopyAttachments(item.EntryId, item.StoreId, _ => false);
+                var attachments = await _dataService.CopyAttachmentsAsync(item.EntryId, item.StoreId, _ => false, ct);
                 if (attachments != null) added.Attachments.AddRange(attachments.All.Select(a => a.Name));
             }
         }

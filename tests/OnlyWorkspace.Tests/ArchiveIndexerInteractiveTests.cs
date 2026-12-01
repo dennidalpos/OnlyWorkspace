@@ -64,7 +64,7 @@ public sealed class ArchiveIndexerInteractiveTests
                 {
                     for (int i = 0; i < 5; i++) await indexer.TickAsync();
                     Assert.Equal(0, (await client.GetStatsAsync()).BodiesIndexed);
-                    Assert.DoesNotContain(outlook.Calls, call => call.StartsWith("ReadForArchive ", StringComparison.Ordinal));
+                    Assert.DoesNotContain(outlook.Calls, call => call.StartsWith("ReadForArchiveAsync ", StringComparison.Ordinal));
                 }
                 finally { ArchiveIndexer.InteractiveEnd(); }
                 await TickUntilAsync(indexer, async () => (await client.GetStatsAsync()).BodiesIndexed == 1);

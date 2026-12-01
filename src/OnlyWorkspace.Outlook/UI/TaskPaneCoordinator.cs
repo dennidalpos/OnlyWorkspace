@@ -1504,7 +1504,8 @@ public partial class TaskPaneCoordinator : IDisposable
         PostPhase(turn, "Ricerca web in corso…");
         // Esteso: the request text leaves only through a pseudonymization map built for this search.
         OnlyWorkspace.Core.Privacy.Pseudonymizer? mask = WebSearchService.AllowsMaskedSearch(profile)
-            ? new OnlyWorkspace.Core.Privacy.Pseudonymizer(await ReadPrivacyEntitiesOnUiAsync(ui, ct), true, true) : null;
+            ? new OnlyWorkspace.Core.Privacy.Pseudonymizer(await ReadPrivacyEntitiesOnUiAsync(ui, ct), true, true,
+                recognizer: RecognizerFor(profile)) : null;
         var result = await service.SearchAsync(messages, ct, _webActionForTurn, mask, _privacyAudit ?? new OnlyWorkspace.Infrastructure.Security.PseudonymizationAuditStore());
         // A search started in parallel can outlive its turn: the next turn keeps its own sources and notice.
         _webForTurn.Take(turn, result.Sources, result.InputCut);

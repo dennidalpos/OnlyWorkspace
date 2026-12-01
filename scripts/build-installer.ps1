@@ -23,6 +23,15 @@ function Assert-SignedFile([string]$Path, [string]$Thumbprint) {
 }
 
 $repoRoot = (Resolve-Path "$PSScriptRoot\..").Path
+$sourceRevision = $null
+$sourceDirty = $null
+if ((Test-Path -LiteralPath (Join-Path $repoRoot '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    $sourceRevision = & git -C $repoRoot rev-parse --verify HEAD
+    if ($LASTEXITCODE -ne 0) { throw 'Impossibile identificare il commit del pacchetto.' }
+    $sourceChanges = & git -C $repoRoot status --porcelain --untracked-files=normal
+    if ($LASTEXITCODE -ne 0) { throw 'Impossibile verificare lo stato del checkout.' }
+    $sourceDirty = [bool]$sourceChanges
+}
 . (Join-Path $PSScriptRoot 'build-paths.ps1')
 $outlookPaths = Get-OnlyWorkspaceBuildPaths -RepositoryRoot $repoRoot -Configuration $Configuration
 # One fixed package folder, always the same: the build stages in a sibling folder and replaces it only after the installer is built and signed.
@@ -171,6 +180,18 @@ if (!$Unsigned) {
     if ($LASTEXITCODE -ne 0) { throw "Firma installer fallita con codice $LASTEXITCODE" }
     Assert-SignedFile $installerPath $signerThumbprint
 }
+
+$receipt = [ordered]@{
+    Version = $version
+    Configuration = $Configuration
+    SourceRevision = $sourceRevision
+    SourceDirty = $sourceDirty
+    Installer = [IO.Path]::GetFileName($installerPath)
+    Sha256 = (Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash
+    Signed = !$Unsigned
+    SignerThumbprint = if (!$Unsigned) { $signerThumbprint } else { $null }
+}
+$receipt | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $distDir 'build-receipt.json') -Encoding utf8
 
 if (!$customOutput) {
     if (Test-Path -LiteralPath $finalDirectory) { Remove-Item -LiteralPath $finalDirectory -Recurse -Force }

@@ -73,3 +73,24 @@ jobs:
           $report = dotnet package list --project OnlyWorkspace.sln --vulnerable --include-transitive --format json | Out-String
           if ($LASTEXITCODE -ne 0) { throw "dotnet package list failed" }
           if ($report -match '"vulnerabilities"') { Write-Host $report; throw "Vulnerable NuGet packages found" }
+
+      - name: Build unsigned installer candidate
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          $candidate = Join-Path $env:RUNNER_TEMP 'onlyworkspace-candidate'
+          & ./scripts/build-installer.ps1 -Unsigned -OutputDirectory $candidate
+          $receipt = Get-Content -Raw -LiteralPath "$candidate/dist/build-receipt.json" | ConvertFrom-Json
+          if ($receipt.SourceRevision -ne $env:GITHUB_SHA -or $receipt.SourceDirty -ne $false -or $receipt.Signed) {
+            throw 'The unsigned candidate must come from the clean commit checked by this run.'
+          }
+          ('Unsigned candidate from commit `{0}`: SHA-256 `{1}`' -f $receipt.SourceRevision, $receipt.Sha256) >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload unsigned candidate and build receipt
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: onlyworkspace-unsigned-${{ github.sha }}
+          path: ${{ runner.temp }}/onlyworkspace-candidate/dist/
+          if-no-files-found: error
+          retention-days: 7

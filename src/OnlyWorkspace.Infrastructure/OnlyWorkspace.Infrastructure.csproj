@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\OnlyWorkspace.Core\OnlyWorkspace.Core.csproj" />
     <InternalsVisibleTo Include="OnlyWorkspace.Tests" />
+    <InternalsVisibleTo Include="OnlyWorkspace.ConfigTool" />
   </ItemGroup>
 
   <ItemGroup>

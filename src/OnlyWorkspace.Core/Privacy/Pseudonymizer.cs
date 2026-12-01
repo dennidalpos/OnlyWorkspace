@@ -30,6 +30,7 @@ public sealed partial class Pseudonymizer
     private readonly HashSet<ChatMessage> _produced = new();
     internal bool Produced(ChatMessage message) => _produced.Contains(message);
     public int Count => _byPlaceholder.Count;
+    public bool UsesLocalRecognition => _strategies.Any(strategy => strategy is NerStrategy);
     public PseudonymizationAudit Audit { get; } = new();
 
     public Pseudonymizer(IEnumerable<PrivacyEntity>? entities = null, bool maskAmounts = false, bool maskDates = false,
@@ -88,7 +89,7 @@ public sealed partial class Pseudonymizer
     private TimeSpan BudgetFor(ChatMessage[] messages)
     {
         var budget = TimeSpan.FromSeconds(10);
-        if (_strategies.Any(s => s.Id == "ner"))
+        if (UsesLocalRecognition)
             foreach (var message in messages)
                 foreach (var (_, length) in NerStrategy.Blocks(message.Content)) budget += NerStrategy.BudgetFor(length);
         return budget > TimeSpan.FromMinutes(5) ? TimeSpan.FromMinutes(5) : budget;

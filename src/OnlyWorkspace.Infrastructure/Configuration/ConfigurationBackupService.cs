@@ -1,10 +1,12 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using OnlyWorkspace.Core;
+using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Validation;
 using OnlyWorkspace.Infrastructure.Security;
@@ -18,37 +20,80 @@ public static class ConfigurationBackupService
 
     /// <summary>
     /// Prepare both files before replacing the active pair; recover the old vault on a handled config write failure.
-    /// For the standard %ProgramData% folder the per-user vault goes to %LOCALAPPDATA% (written by the caller's own
-    /// account, never by an elevated one) and only config.json is written to <paramref name="targetConfigDir"/>, which
-    /// may be a staging folder: <paramref name="configDirOfVault"/> then names the folder the files are meant for.
+    /// For the standard %ProgramData% folder the per-user vault goes to %LOCALAPPDATA%.
     /// </summary>
-    public static void SaveConfiguration(string targetConfigDir, WorkspaceConfig config, DpapiSecretVault vault, string? configDirOfVault = null)
+    public static void SaveConfiguration(string targetConfigDir, WorkspaceConfig config, DpapiSecretVault vault)
     {
-        ProviderCompatibility.Normalize(config);
-        byte[] json = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(config, ConfigJson.Write));
         byte[] secrets = vault.ExportEncrypted();
-        ValidateContents(json, secrets, "da salvare");
-        string home = configDirOfVault ?? targetConfigDir;
-        if (AppPaths.IsStandardConfigDirectory(home))
-        {
-            SaveSecrets(home, vault);
-            ReplacePair(targetConfigDir, json, null, File.Replace);
-        }
-        else ReplacePair(targetConfigDir, json, secrets, File.Replace);
+        byte[] json = SerializeConfiguration(config, secrets);
+        ReplacePair(targetConfigDir, json, secrets, File.Replace, AppPaths.SecretsDirectoryFor(targetConfigDir));
     }
 
-    /// <summary>Writes the vault where <see cref="AppPaths.SecretsDirectoryFor"/> puts it for this configuration folder.</summary>
-    public static void SaveSecrets(string configDir, DpapiSecretVault vault)
+    private static byte[] SerializeConfiguration(WorkspaceConfig config, byte[] secrets, string? vaultRevision = null)
     {
-        string dir = AppPaths.SecretsDirectoryFor(configDir);
-        Directory.CreateDirectory(dir);
-        AtomicFile.WriteAllBytes(Path.Combine(dir, "secrets.bin"), vault.ExportEncrypted());
+        ProviderCompatibility.Normalize(config);
+        string? previousRevision = config.UserVaultRevision;
+        try
+        {
+            config.UserVaultRevision = vaultRevision;
+            byte[] json = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(config, ConfigJson.Write));
+            ValidateContents(json, secrets, "da salvare");
+            return json;
+        }
+        finally { config.UserVaultRevision = previousRevision; }
+    }
+
+    /// <summary>Stages only config.json for elevation and prepares an encrypted vault beside its eventual destination.</summary>
+    internal static string StageStandardSave(string stagingDir, WorkspaceConfig config, DpapiSecretVault vault, string vaultPath)
+    {
+        byte[] secrets = vault.ExportEncrypted();
+        string revision = AtomicFile.ShortId();
+        ReplacePair(stagingDir, SerializeConfiguration(config, secrets, revision), null, File.Replace);
+        Directory.CreateDirectory(Path.GetDirectoryName(vaultPath)!);
+        string pending = PendingVaultPath(vaultPath, revision);
+        AtomicFile.WriteAllBytes(pending, secrets);
+        return pending;
+    }
+
+    internal static void PublishStandardVault(string pending, string vaultPath) => AtomicFile.Publish(pending, vaultPath);
+
+    internal static void DiscardStandardVault(string pending) => TryDelete(pending);
+
+    private static string PendingVaultPath(string vaultPath, string revision) => vaultPath + "." + revision + ".pending";
+
+    internal static bool IsSelectedVault(string pending, string vaultPath, string? revision) =>
+        revision != null && pending.Equals(PendingVaultPath(vaultPath, revision), StringComparison.OrdinalIgnoreCase);
+
+    // The configuration switch activates the prepared keys. If promotion cannot finish, subsequent reads can
+    // still open the exact encrypted vault selected by the installed config. Older configs use secrets.bin.
+    internal static void LoadVault(ISecretVault vault, string vaultPath, string? revision)
+    {
+        if (revision?.Length == 12 && revision.All(Uri.IsHexDigit))
+        {
+            string pending = PendingVaultPath(vaultPath, revision);
+            if (File.Exists(pending))
+            {
+                try
+                {
+                    vault.Load(pending);
+                    if (File.Exists(pending)) return;
+                }
+                catch (FileNotFoundException) { } // Promotion may have just moved the file.
+            }
+        }
+        vault.Load(vaultPath);
     }
 
     public static void CreateBackup(string configDir, string destinationZipPath)
     {
         if (string.IsNullOrWhiteSpace(configDir) || !Directory.Exists(configDir))
             throw new DirectoryNotFoundException($"Directory di configurazione non trovata: {configDir}");
+
+        destinationZipPath = Path.GetFullPath(destinationZipPath);
+        // These basenames are reserved even through alternate spellings of a configuration directory.
+        string name = Path.GetFileName(destinationZipPath).Split(':')[0].TrimEnd('.', ' ');
+        if (name.Equals("config.json", StringComparison.OrdinalIgnoreCase) || name.Equals("secrets.bin", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Usare un nome diverso da config.json e secrets.bin per il backup.");
 
         string configPath = Path.Combine(configDir, "config.json");
         string secretsPath = Path.Combine(configDir, "secrets.bin");
@@ -60,10 +105,21 @@ public static class ConfigurationBackupService
         string? destDir = Path.GetDirectoryName(destinationZipPath);
         if (!string.IsNullOrEmpty(destDir)) Directory.CreateDirectory(destDir);
 
-        using var file = new FileStream(destinationZipPath, FileMode.Create, FileAccess.Write, FileShare.None);
-        using var zip = new ZipArchive(file, ZipArchiveMode.Create);
-        WriteEntry(zip, "config.json", config);
-        if (secrets != null) WriteEntry(zip, "secrets.bin", secrets);
+        string temporary = AtomicFile.TempName(destinationZipPath);
+        try
+        {
+            using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                using (var zip = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
+                {
+                    WriteEntry(zip, "config.json", config);
+                    if (secrets != null) WriteEntry(zip, "secrets.bin", secrets);
+                }
+                file.Flush(flushToDisk: true);
+            }
+            AtomicFile.Publish(temporary, destinationZipPath);
+        }
+        finally { TryDelete(temporary); }
     }
 
     /// <param name="targetConfigDir">The folder the backup is meant for: for the standard one the vault of the file, if any, is not read.</param>
@@ -117,11 +173,13 @@ public static class ConfigurationBackupService
     /// secrets.bin is swapped first and kept as a backup until config.json is in place; on a handled second-write
     /// failure it is put back, and if that fails too the previous vault stays next to it and the error names it.
     /// </summary>
-    internal static void ReplacePair(string targetConfigDir, byte[] config, byte[]? secrets, Action<string, string, string?> replace)
+    internal static void ReplacePair(string targetConfigDir, byte[] config, byte[]? secrets, Action<string, string, string?> replace,
+        string? secretsDirectory = null)
     {
         Directory.CreateDirectory(targetConfigDir);
+        if (secrets != null && secretsDirectory != null) Directory.CreateDirectory(secretsDirectory);
         string configPath = Path.Combine(targetConfigDir, "config.json");
-        string secretsPath = Path.Combine(targetConfigDir, "secrets.bin");
+        string secretsPath = Path.Combine(secretsDirectory ?? targetConfigDir, "secrets.bin");
         string suffix = ".restore-" + AtomicFile.ShortId();
         string configStage = configPath + suffix;
         string secretsStage = secretsPath + suffix;

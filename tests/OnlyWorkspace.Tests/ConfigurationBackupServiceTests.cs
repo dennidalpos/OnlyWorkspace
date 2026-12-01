@@ -14,6 +14,65 @@ public sealed class ConfigurationBackupServiceTests : IDisposable
     private readonly string _testDir;
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void StandardVault_ActivatesOnlyWithItsConfigurationAndSurvivesFailedPromotion(bool applied, bool promoted)
+    {
+        Directory.CreateDirectory(_testDir);
+        string staging = Path.Combine(_testDir, "staging");
+        string vaultPath = Path.Combine(_testDir, "secrets.bin");
+        var vault = new DpapiSecretVault();
+        vault.SetSecret("token", "previous-test-key");
+        vault.Save(vaultPath);
+        byte[] previous = File.ReadAllBytes(vaultPath);
+        vault.SetSecret("token", "edited-test-key");
+        var config = new WorkspaceConfig { DefaultProfile = "test", Profiles = new() { new() { Id = "test", Model = "synthetic" } } };
+
+        string pending = ConfigurationBackupService.StageStandardSave(staging, config, vault, vaultPath);
+        Assert.Equal(previous, File.ReadAllBytes(vaultPath));
+        string stagedConfig = Assert.Single(Directory.GetFiles(staging));
+        Assert.Equal("config.json", Path.GetFileName(stagedConfig));
+        var revision = JsonSerializer.Deserialize<WorkspaceConfig>(File.ReadAllText(stagedConfig),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!.UserVaultRevision;
+        Assert.NotNull(revision);
+        ConfigurationBackupService.LoadVault(vault, vaultPath, null);
+        Assert.Equal("previous-test-key", vault.GetSecret("token"));
+
+        if (promoted) ConfigurationBackupService.PublishStandardVault(pending, vaultPath);
+        if (!applied) ConfigurationBackupService.DiscardStandardVault(pending);
+        if (applied && !promoted)
+        {
+            using var locked = new FileStream(vaultPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            Assert.ThrowsAny<IOException>(() => ConfigurationBackupService.PublishStandardVault(pending, vaultPath));
+            Assert.Equal(previous, File.ReadAllBytes(vaultPath));
+        }
+
+        Assert.Equal(applied && !promoted, File.Exists(pending));
+        ConfigurationBackupService.LoadVault(vault, vaultPath, applied ? revision : null);
+        Assert.Equal(applied ? "edited-test-key" : "previous-test-key", vault.GetSecret("token"));
+    }
+
+    [Fact]
+    public void CreateBackup_ProtectsSourceAndPreservesPreviousBackupOnFailedReplacement()
+    {
+        Directory.CreateDirectory(_testDir);
+        string source = Path.Combine(_testDir, "config.json");
+        string backup = Path.Combine(_testDir, "config.owbak");
+        File.WriteAllText(source, "original configuration");
+        ConfigurationBackupService.CreateBackup(_testDir, backup);
+        byte[] previous = File.ReadAllBytes(backup);
+        Assert.Throws<InvalidOperationException>(() => ConfigurationBackupService.CreateBackup(_testDir, source));
+        Assert.Equal("original configuration", File.ReadAllText(source));
+
+        File.WriteAllText(source, "next configuration");
+        using (var locked = new FileStream(backup, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.ThrowsAny<IOException>(() => ConfigurationBackupService.CreateBackup(_testDir, backup));
+        Assert.Equal(previous, File.ReadAllBytes(backup));
+        Assert.Empty(Directory.GetFiles(_testDir, "*.tmp"));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void DirectSave_ConfigFailureRecoversPair_AndRetryKeepsEditedVault(bool hadVault)

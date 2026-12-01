@@ -11,6 +11,7 @@ using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Security;
 using OnlyWorkspace.Core.Utils;
 using OnlyWorkspace.Infrastructure.Logging;
+using OnlyWorkspace.Outlook.UI;
 using MSOutlook = Microsoft.Office.Interop.Outlook;
 using MSWord = Microsoft.Office.Interop.Word;
 
@@ -790,7 +791,7 @@ public sealed partial class OutlookDataService
             TransportHeaders = GetStringProperty(mail, PropTransportHeaders),
             HtmlBody = html,
             Body = info.Body,
-            // Names and sizes only: the files are copied by CopyAttachmentsAsync, a couple per call.
+            // Names and sizes only: CopyAttachmentsAsync copies the files in short UI slices.
             Attachments = attachments,
             AttachmentListComplete = readLimitations.Count == priorLimitations,
             HasAttachmentFlag = HasAttachFlag(mail),
@@ -846,30 +847,61 @@ public sealed partial class OutlookDataService
     /// With <paramref name="maxCopies"/> it stops after that many copies and NextIndex says where to resume, so a long
     /// list never holds the UI thread in one call.
     /// </summary>
-    public AttachmentCopies? CopyAttachments(string entryId, string? storeId, Func<AttachmentFacts, bool> shouldSave, int fromIndex = 1, int maxCopies = int.MaxValue) =>
-        CopyAttachmentsInto(NewScanDirectory(), entryId, storeId, shouldSave, fromIndex, maxCopies);
-
-    private AttachmentCopies? CopyAttachmentsInto(string directory, string entryId, string? storeId, Func<AttachmentFacts, bool> shouldSave, int fromIndex, int maxCopies)
+    /// <summary>Reads each attachment once, yielding on the Outlook thread between items when the slice runs out.</summary>
+    public async Task<AttachmentCopies?> CopyAttachmentsAsync(string entryId, string? storeId, Func<AttachmentFacts, bool> shouldSave, CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(entryId)) return null;
         EnsureUiThread();
-        return WithMailById(entryId, storeId, mail =>
+        UiSync.Ensure();
+        int uiThread = Environment.CurrentManagedThreadId;
+        var slice = new UiSlice();
+        ct.ThrowIfCancellationRequested();
+        MSOutlook.MailItem? mail;
+        using (UiThreadWatch.Activity("attachment copy: open mail")) mail = OpenMailById(entryId, storeId);
+        if (mail == null) return null;
+        string directory = NewScanDirectory();
+        MSOutlook.Attachments? attachments = null;
+        try
         {
+            await slice.NextAsync(uiThread, ct);
+            int count;
+            DateTime modified;
+            using (UiThreadWatch.Activity("attachment copy: open attachments"))
+            {
+                modified = mail.LastModificationTime;
+                attachments = mail.Attachments;
+                count = attachments.Count;
+            }
+            var all = new List<AttachmentFacts>(count);
             var saved = new List<KeyValuePair<AttachmentFacts, string>>();
-            int next = 0;
-            var all = ReadAttachments(mail, directory, saved, shouldSave, null, fromIndex, maxCopies, i => next = i);
-            return new AttachmentCopies(directory, all, saved) { NextIndex = next };
-        });
+            for (int i = 1; i <= count; i++)
+            {
+                await slice.NextAsync(uiThread, ct);
+                using var activity = UiThreadWatch.Activity("attachment copy: read or save one attachment");
+                var facts = ReadAttachment(mail, attachments, i, directory, saved, shouldSave);
+                if (facts != null) all.Add(facts);
+            }
+            await slice.NextAsync(uiThread, ct);
+            using (UiThreadWatch.Activity("attachment copy: check mail version"))
+                if (mail.LastModificationTime != modified || attachments.Count != count)
+                    throw new InvalidOperationException("L'email è cambiata durante la lettura degli allegati; riprovare.");
+            return new AttachmentCopies(directory, all, saved);
+        }
+        catch
+        {
+            try { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
+            catch (Exception ex) { OnlyWorkspaceLog.Logger.Debug(ex, "Attachment copies not removed"); }
+            throw;
+        }
+        finally
+        {
+            ComObjects.Release(attachments);
+            ComObjects.Release(mail);
+        }
     }
 
-    // Copies per Outlook call in CopyAttachmentsAsync: a copy can be 30 MB, and Outlook disables an add-in that holds its UI thread.
-    private const int CopiesPerSlice = 2;
-
-    /// <summary>Every accepted attachment copied into one folder, a couple per Outlook call (<see cref="AttachmentCopies.CollectAsync"/>).</summary>
-    public Task<AttachmentCopies?> CopyAttachmentsAsync(string entryId, string? storeId, Func<AttachmentFacts, bool> shouldSave, CancellationToken ct = default) =>
-        AttachmentCopies.CollectAsync(
-            () => CopyAttachments(entryId, storeId, shouldSave, 1, CopiesPerSlice),
-            (directory, next) => CopyAttachmentsInto(directory, entryId, storeId, shouldSave, next, CopiesPerSlice), ct);
+    // At most one draft attachment copy per Outlook call.
+    private const int CopiesPerSlice = 1;
 
     private static string ScanRoot => OnlyWorkspace.Core.AppPaths.ScanDirectory;
 
@@ -932,72 +964,24 @@ public sealed partial class OutlookDataService
         try
         {
             attachments = mail.Attachments;
-            for (int i = 1; i <= attachments.Count; i++)
+            int count = attachments.Count;
+            bool CopyInThisPass(int index)
             {
-                MSOutlook.Attachment? attachment = null;
-                AttachmentFacts? facts = null;
-                try
+                if (index < fromIndex || stopped) return false;
+                if (copies >= maxCopies)
                 {
-                    attachment = attachments[i];
-                    // Embedded items have no FileName.
-                    string? name;
-                    try { name = attachment.FileName; } catch { name = attachment.DisplayName; }
-                    if (string.IsNullOrWhiteSpace(name))
-                    {
-                        readLimitations?.Add("Allegato " + i + ": nome non disponibile, controlli non eseguiti.");
-                        continue;
-                    }
-
-                    facts = new AttachmentFacts(name!, attachment.Size) { IsInline = IsInlineImage(attachment, name!) };
-                    result.Add(facts);
-
-                    var type = attachment.Type;
-                    bool savable = type == MSOutlook.OlAttachmentType.olByValue || type == MSOutlook.OlAttachmentType.olEmbeddeditem;
-                    if (!savable || facts.Size > AttachmentFacts.MaxCopyBytes || !shouldSave(facts))
-                    {
-                        facts.ScanDetail = !savable ? "tipo di allegato non copiabile" : facts.Size > AttachmentFacts.MaxCopyBytes ? "oltre il limite di 30 MB" : "contenuto non richiesto";
-                        continue;
-                    }
-                    // Copied in an earlier slice, or left to the next one.
-                    if (i < fromIndex || stopped) continue;
-                    if (copies >= maxCopies)
-                    {
-                        stopped = true;
-                        stoppedAt?.Invoke(i);
-                        continue;
-                    }
-                    copies++;
-
-                    Directory.CreateDirectory(scanDirectory);
-                    var path = Path.Combine(scanDirectory, i + "_" + AttachmentFacts.SafeFileName(name!));
-                    var copyWatch = System.Diagnostics.Stopwatch.StartNew();
-                    attachment.SaveAsFile(path);
-                    copyWatch.Stop();
-                    if (copyWatch.ElapsedMilliseconds >= SlowCopyLogMs) LogSlowCopy(mail, i, facts, copyWatch.ElapsedMilliseconds);
-                    facts.DetectedType = ReadSignature(path);
-                    if (File.Exists(path))
-                    {
-                        saved.Add(new KeyValuePair<AttachmentFacts, string>(facts, path));
-                    }
-                    else
-                    {
-                        facts.ScanStatus = AttachmentScanStatus.Removed;
-                    }
+                    stopped = true;
+                    stoppedAt?.Invoke(index);
+                    return false;
                 }
-                catch (Exception ex)
-                {
-                    if (facts != null)
-                    {
-                        facts.ScanStatus = AttachmentScanStatus.Failed;
-                        facts.ScanDetail = "lettura o copia locale non riuscita";
-                    }
-                    else readLimitations?.Add("Allegato " + i + ": metadati non leggibili, controlli non eseguiti.");
-                    OnlyWorkspaceLog.Logger.Debug(ex, "Failed to read attachment {Index}", i);
-                }
-                finally
-                {
-                    ComObjects.Release(attachment);
-                }
+                copies++;
+                return true;
+            }
+
+            for (int i = 1; i <= count; i++)
+            {
+                var facts = ReadAttachment(mail, attachments, i, scanDirectory, saved, shouldSave, readLimitations, CopyInThisPass);
+                if (facts != null) result.Add(facts);
             }
         }
         catch (Exception ex)
@@ -1010,6 +994,58 @@ public sealed partial class OutlookDataService
             ComObjects.Release(attachments);
         }
         return result;
+    }
+
+    private static AttachmentFacts? ReadAttachment(MSOutlook.MailItem mail, MSOutlook.Attachments attachments, int index, string scanDirectory,
+        List<KeyValuePair<AttachmentFacts, string>> saved, Func<AttachmentFacts, bool> shouldSave,
+        List<string>? readLimitations = null, Func<int, bool>? copyInThisPass = null)
+    {
+        MSOutlook.Attachment? attachment = null;
+        AttachmentFacts? facts = null;
+        try
+        {
+            attachment = attachments[index];
+            // Embedded items have no FileName.
+            string? name;
+            try { name = attachment.FileName; } catch { name = attachment.DisplayName; }
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                readLimitations?.Add("Allegato " + index + ": nome non disponibile, controlli non eseguiti.");
+                return null;
+            }
+
+            facts = new AttachmentFacts(name!, attachment.Size) { IsInline = IsInlineImage(attachment, name!) };
+            var type = attachment.Type;
+            bool savable = type == MSOutlook.OlAttachmentType.olByValue || type == MSOutlook.OlAttachmentType.olEmbeddeditem;
+            if (!savable || facts.Size > AttachmentFacts.MaxCopyBytes || !shouldSave(facts))
+            {
+                facts.ScanDetail = !savable ? "tipo di allegato non copiabile" : facts.Size > AttachmentFacts.MaxCopyBytes ? "oltre il limite di 30 MB" : "contenuto non richiesto";
+                return facts;
+            }
+            if (copyInThisPass?.Invoke(index) == false) return facts;
+
+            Directory.CreateDirectory(scanDirectory);
+            var path = Path.Combine(scanDirectory, index + "_" + AttachmentFacts.SafeFileName(name!));
+            var copyWatch = System.Diagnostics.Stopwatch.StartNew();
+            attachment.SaveAsFile(path);
+            copyWatch.Stop();
+            if (copyWatch.ElapsedMilliseconds >= SlowCopyLogMs) LogSlowCopy(mail, index, facts, copyWatch.ElapsedMilliseconds);
+            facts.DetectedType = ReadSignature(path);
+            if (File.Exists(path)) saved.Add(new KeyValuePair<AttachmentFacts, string>(facts, path));
+            else facts.ScanStatus = AttachmentScanStatus.Removed;
+        }
+        catch (Exception ex)
+        {
+            if (facts != null)
+            {
+                facts.ScanStatus = AttachmentScanStatus.Failed;
+                facts.ScanDetail = "lettura o copia locale non riuscita";
+            }
+            else readLimitations?.Add("Allegato " + index + ": metadati non leggibili, controlli non eseguiti.");
+            OnlyWorkspaceLog.Logger.Debug(ex, "Failed to read attachment {Index}", index);
+        }
+        finally { ComObjects.Release(attachment); }
+        return facts;
     }
 
     private const string PropAttachContentId = "http://schemas.microsoft.com/mapi/proptag/0x3712001F";
@@ -1249,6 +1285,14 @@ public sealed partial class OutlookDataService
 
     private T? WithMailById<T>(string entryId, string? storeId, Func<MSOutlook.MailItem, T> action) where T : class
     {
+        var mail = OpenMailById(entryId, storeId);
+        try { return mail == null ? null : action(mail); }
+        finally { ComObjects.Release(mail); }
+    }
+
+    // The returned item is owned by the caller and must be released on the Outlook thread.
+    private MSOutlook.MailItem? OpenMailById(string entryId, string? storeId)
+    {
         MSOutlook.NameSpace? session = null;
         object? item = null;
         try
@@ -1265,7 +1309,9 @@ public sealed partial class OutlookDataService
                 OnlyWorkspaceLog.Logger.Warning(ex, "Failed to retrieve item by EntryId {EntryId}", entryId);
                 return null;
             }
-            return item is MSOutlook.MailItem mail ? action(mail) : null;
+            if (item is not MSOutlook.MailItem mail) return null;
+            item = null;
+            return mail;
         }
         finally
         {

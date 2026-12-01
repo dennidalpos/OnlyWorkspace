@@ -2,7 +2,7 @@
 
 Per la configurazione degli output centrali, delle cache e delle fixture conservate vedere [Output locali](output-locali.md).
 
-Test di codice, prova sulla build installata e qualifica su cassette e provider reali sono evidenze diverse. Le prove si fanno solo su WS-DP01, con copie isolate per quelle distruttive e Ollama solo su loopback. I resoconti completi delle prove fino al 19/10/2026 sono nella storia git (file `collaudo-qualita.md`, rimosso il 19/10/2026).
+Test di codice, prova sulla build installata e qualifica su cassette e provider reali sono evidenze diverse. Le prove sulla build installata si fanno su WS-DP01, con copie isolate per quelle distruttive e Ollama solo su loopback. Per riprodurre le verifiche da un clone pulito, usare i comandi sotto sul commit indicato nella ricevuta del setup.
 
 Le cronache dei lotti (24/10-8/11/2026: prove, gate, installazioni, schermate) non vivono più in questo file: sono nel dossier SecondBrain, `01-projects/OnlyWorkspace/history/2026-11-11-verifica-cronaca/report.md` (SHA-256 `98F83920CCD9A1E8C6663728B2B866E68056ED748E351BF6FA0572B3F664EBA8`), con il testo integrale delle sezioni datate. Le ricevute precedenti sono nelle cartelle `history/` dello stesso dossier. Qui restano comandi, stato corrente, discrepanze e ciò che non è qualificato.
 
@@ -27,7 +27,7 @@ Da PowerShell nella radice del repository, con gli output configurati come in [O
 | Vulnerabilità | `dotnet package list --project OnlyWorkspace.sln --vulnerable --include-transitive --format json` | Produce il rapporto JSON; il comando può uscire 0 anche con vulnerabilità. Il gate deve verificare separatamente il contenuto `"vulnerabilities"` |
 | Manuali | `tests\scripts\OllamaLive.Tests.ps1` con `pwsh`; `tests\scripts\WebViewBoundary.Smoke.ps1`, `tests\scripts\WebViewRecovery.Smoke.ps1` e `tests\scripts\WebViewFocus.Smoke.ps1` con Windows PowerShell 5.1 `-STA` | Ollama reale su loopback; confine WebView2, recupero crash e focus nativo/DOM con riquadri isolati; focus anche con PowerShell x86 |
 
-Gate prima di un commit: test, build e script con codice 0. La [CI](../../.github/workflows/ci.yml) esegue build, test net48 e net10, smoke x64/x86, script e controllo vulnerabilità; GitHub Actions è stato riattivato il 17/11/2026 (solo azioni di GitHub), ma il workflow non ha ancora completato un'esecuzione su GitHub: i comandi si eseguono in locale. Per i soli documenti bastano link, formattazione e diff.
+Gate prima di un commit: test, build e script con codice 0. La [CI](../../.github/workflows/ci.yml) esegue build, test net48 e net10, smoke x64/x86, script e controllo vulnerabilità. Su `main` pubblica il setup non firmato e `build-receipt.json` come artefatto della stessa esecuzione. Per una build firmata, conservare la ricevuta prodotta dalla build firmata e il collegamento alla CI riuscita sullo stesso commit. La ricevuta del setup identifica file e SHA-256. Nel verbale d'installazione registrare lo stesso SHA-256, versione e bitness di Outlook, e gli esiti delle prove installate. Per i soli documenti bastano link, formattazione e diff.
 
 ## Archivio e prove dei candidati precedenti
 

@@ -122,8 +122,8 @@ public sealed class ArchiveIndexerIndexNowTests : IDisposable
                 var stats = await client.GetStatsAsync();
                 Assert.Equal(2, stats.Emails);
                 Assert.Equal(0, stats.BodiesPending);
-                Assert.Contains(outlook.Calls, call => call == nameof(FakeOutlook.CopyAttachments) + " b");
-                Assert.Contains(outlook.Calls, call => call == nameof(FakeOutlook.ReadForArchive) + " a");
+                Assert.Contains(outlook.Calls, call => call == nameof(FakeOutlook.CopyAttachmentsAsync) + " b");
+                Assert.Contains(outlook.Calls, call => call == nameof(FakeOutlook.ReadForArchiveAsync) + " a");
             }
             Assert.Equal(0, outlook.OffUiThread);
             await StopEngineAsync(engine);

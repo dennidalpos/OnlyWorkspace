@@ -440,10 +440,9 @@ internal static class Program
 
         string secretsFile = Path.Combine(OnlyWorkspace.Core.AppPaths.SecretsDirectoryFor(targetDir), "secrets.bin");
         var vault = new DpapiSecretVault();
-        if (File.Exists(secretsFile))
-        {
-            vault.Load(secretsFile);
-        }
+        var installedRevision = OnlyWorkspace.Core.AppPaths.IsStandardConfigDirectory(targetDir)
+            ? new FileConfigurationService(targetDir).ReadForDisplay()?.UserVaultRevision : null;
+        ConfigurationBackupService.LoadVault(vault, secretsFile, installedRevision);
 
         // Both readers use the same verified array and ordinal case-insensitive names.
         if (inlineSecrets.Count != config.Profiles.Count)

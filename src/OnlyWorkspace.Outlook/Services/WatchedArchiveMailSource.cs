@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using OnlyWorkspace.Core.Archive;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Security;
@@ -37,11 +39,12 @@ internal sealed class WatchedArchiveMailSource : IArchiveMailSource
     public IArchiveHeaderReader? OpenArchiveReader(string folderEntryId, string storeId, DateTime? newerThanUtc, DateTime? olderThanUtc, DateTime? modifiedSinceUtc = null, DateTime? modifiedUntilUtc = null) =>
         Named(nameof(OpenArchiveReader), () => _inner.OpenArchiveReader(folderEntryId, storeId, newerThanUtc, olderThanUtc, modifiedSinceUtc, modifiedUntilUtc)) is { } reader ? new Reader(reader) : null;
 
-    public ArchiveBody? ReadForArchive(string entryId, string storeId) => Named(nameof(ReadForArchive), () => _inner.ReadForArchive(entryId, storeId));
+    public Task<ArchiveBody?> ReadForArchiveAsync(string entryId, string storeId, bool includeContent, CancellationToken ct) =>
+        Named(nameof(ReadForArchiveAsync), () => _inner.ReadForArchiveAsync(entryId, storeId, includeContent, ct));
     public bool? ArchiveItemExists(string entryId, string storeId) => Named(nameof(ArchiveItemExists), () => _inner.ArchiveItemExists(entryId, storeId));
 
-    public AttachmentCopies? CopyAttachments(string entryId, string? storeId, Func<AttachmentFacts, bool> shouldSave, int fromIndex = 1, int maxCopies = int.MaxValue) =>
-        Named(nameof(CopyAttachments), () => _inner.CopyAttachments(entryId, storeId, shouldSave, fromIndex, maxCopies));
+    public Task<AttachmentCopies?> CopyAttachmentsAsync(string entryId, string? storeId, Func<AttachmentFacts, bool> shouldSave, CancellationToken ct) =>
+        Named(nameof(CopyAttachmentsAsync), () => _inner.CopyAttachmentsAsync(entryId, storeId, shouldSave, ct));
 
     public StoreOwnEntry? GuessStoreOwnAddresses(string storeId) => Named(nameof(GuessStoreOwnAddresses), () => _inner.GuessStoreOwnAddresses(storeId));
 

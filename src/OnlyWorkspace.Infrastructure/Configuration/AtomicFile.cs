@@ -19,14 +19,7 @@ public static class AtomicFile
                 stream.Write(content, 0, content.Length);
                 stream.Flush(flushToDisk: true);
             }
-            if (File.Exists(path))
-            {
-                File.Replace(tmp, path, null);
-            }
-            else
-            {
-                File.Move(tmp, path);
-            }
+            Publish(tmp, path);
         }
         finally
         {
@@ -39,6 +32,12 @@ public static class AtomicFile
     internal static string TempName(string path) => path + "." + ShortId() + ".tmp";
 
     internal static string ShortId() => Guid.NewGuid().ToString("N").Substring(0, 12);
+
+    internal static void Publish(string temporary, string destination)
+    {
+        if (File.Exists(destination)) File.Replace(temporary, destination, null);
+        else File.Move(temporary, destination);
+    }
 
     /// <summary>UTF-8 without BOM, like File.WriteAllText.</summary>
     public static void WriteAllText(string path, string text) => WriteAllBytes(path, new UTF8Encoding(false).GetBytes(text));

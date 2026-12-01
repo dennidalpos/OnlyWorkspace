@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using OnlyWorkspace.Core.Archive;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Utils;
@@ -344,31 +347,6 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
         MSOutlook.OlDefaultFolders.olFolderLocalFailures, MSOutlook.OlDefaultFolders.olFolderServerFailures, MSOutlook.OlDefaultFolders.olFolderRssFeeds
     };
 
-    /// <summary>EntryIDs of the default folders the archive leaves out, for one store: read when the walk reaches it.</summary>
-    private static HashSet<string> SkippedFoldersOf(MSOutlook.NameSpace session, string storeId)
-    {
-        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        MSOutlook.Store? store = null;
-        try
-        {
-            store = session.GetStoreFromID(storeId);
-            foreach (var kind in SkippedArchiveFolders)
-            {
-                MSOutlook.MAPIFolder? folder = null;
-                try
-                {
-                    folder = store.GetDefaultFolder(kind);
-                    if (!string.IsNullOrEmpty(folder?.EntryID)) result.Add(folder!.EntryID);
-                }
-                catch { } // store without that folder (archive, public folders)
-                finally { ComObjects.Release(folder); }
-            }
-        }
-        catch (Exception ex) { OnlyWorkspaceLog.Logger.Debug(ex, "Archive: default folders of a store not readable"); }
-        finally { ComObjects.Release(store); }
-        return result;
-    }
-
     private sealed class ArchiveFolderWalk : IArchiveFolderWalk
     {
         private sealed class Frame
@@ -377,19 +355,22 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
             public MSOutlook.MAPIFolder Folder { get; }
             public int Depth { get; }
             public MSOutlook.Folders? Children { get; set; }
+            public int ChildCount { get; set; }
             public int Next { get; set; } = 1;
         }
 
         private readonly OutlookDataService _owner;
         private readonly ICollection<string>? _storeIds;
         private readonly IReadOnlyList<MailFolderRef> _roots;
-        private HashSet<string> _skipped = new();
+        private readonly HashSet<string> _skipped = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<MailFolderRef> _result = new();
         private readonly List<string> _complete = new();
         private readonly Dictionary<string, string> _failures = new(StringComparer.OrdinalIgnoreCase);
         // Depth-first position inside the current store, kept between steps.
         private readonly Stack<Frame> _stack = new();
         private MSOutlook.NameSpace? _session;
+        private MSOutlook.Store? _skippedStore;
+        private int _skippedIndex;
         private int _root;
         private string? _store;
         private List<MailFolderRef> _storeFolders = new();
@@ -413,12 +394,19 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
         public bool Step(int max)
         {
             _owner.EnsureUiThread();
-            for (int visited = 0; !_finished && visited < Math.Max(1, max);)
+            var elapsed = Stopwatch.StartNew();
+            for (int steps = 0; !_finished && steps < Math.Max(1, max); steps++)
             {
+                if (steps > 0 && elapsed.ElapsedMilliseconds >= UiSlice.SliceMs) break;
                 if (_stack.Count == 0)
                 {
                     if (_root >= _roots.Count) Finish();
                     else OpenStore(_roots[_root++]);
+                    continue;
+                }
+                if (_skippedStore != null)
+                {
+                    ReadNextSkippedFolder();
                     continue;
                 }
                 if (_storeFull)
@@ -429,11 +417,10 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
                 var frame = _stack.Peek();
                 if (frame.Children == null)
                 {
-                    visited++;
                     if (!Visit(frame)) Pop();
                     continue;
                 }
-                if (frame.Next > frame.Children.Count)
+                if (frame.Next > frame.ChildCount)
                 {
                     Pop();
                     continue;
@@ -460,15 +447,43 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
             _storeFolders = new List<MailFolderRef>();
             _storeComplete = true;
             _storeFull = false;
+            _skipped.Clear();
             try
             {
-                _skipped = SkippedFoldersOf(_session!, root.StoreId);
                 _stack.Push(new Frame(_session!.GetFolderFromID(root.EntryId, root.StoreId), MaxArchiveFolderDepth));
             }
             catch (Exception ex)
             {
                 OnlyWorkspaceLog.Logger.Warning(ex, "Archive: failed to list the folders of a store");
                 _failures[root.StoreId] = "Cassetta non disponibile per l'elenco cartelle.";
+                return;
+            }
+            try
+            {
+                _skippedStore = _session!.GetStoreFromID(root.StoreId);
+                _skippedIndex = 0;
+            }
+            catch (Exception ex) { OnlyWorkspaceLog.Logger.Debug(ex, "Archive: default folders of a store not readable"); }
+        }
+
+        private void ReadNextSkippedFolder()
+        {
+            MSOutlook.MAPIFolder? folder = null;
+            try
+            {
+                folder = _skippedStore!.GetDefaultFolder(SkippedArchiveFolders[_skippedIndex++]);
+                var entryId = folder?.EntryID;
+                if (!string.IsNullOrEmpty(entryId)) _skipped.Add(entryId!);
+            }
+            catch (COMException) { } // A store may lack the default folder.
+            finally
+            {
+                ComObjects.Release(folder);
+                if (_skippedIndex == SkippedArchiveFolders.Length)
+                {
+                    ComObjects.Release(_skippedStore);
+                    _skippedStore = null;
+                }
             }
         }
 
@@ -487,9 +502,10 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
                 }
                 if (frame.Folder.DefaultItemType == MSOutlook.OlItemType.olMailItem) _storeFolders.Add(FolderRefOf(frame.Folder));
                 frame.Children = frame.Folder.Folders;
+                frame.ChildCount = frame.Children.Count;
                 if (frame.Depth <= 0)
                 {
-                    if (frame.Children.Count != 0) _storeComplete = false;
+                    if (frame.ChildCount != 0) _storeComplete = false;
                     return false;
                 }
                 return true;
@@ -532,6 +548,8 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
 
         private void Release()
         {
+            ComObjects.Release(_skippedStore);
+            _skippedStore = null;
             while (_stack.Count > 0)
             {
                 var frame = _stack.Pop();
@@ -626,33 +644,50 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
     }
 
 
-    public ArchiveBody? ReadForArchive(string entryId, string storeId)
+    public async Task<ArchiveBody?> ReadForArchiveAsync(string entryId, string storeId, bool includeContent, CancellationToken ct)
     {
         EnsureUiThread();
-        return WithMailById(entryId, storeId, mail =>
+        int uiThread = Environment.CurrentManagedThreadId;
+        var slice = new UiSlice();
+        ct.ThrowIfCancellationRequested();
+        MSOutlook.MailItem? mail;
+        using (UiThreadWatch.Activity("archive indexing: open mail")) mail = OpenMailById(entryId, storeId);
+        if (mail == null) return null;
+        try
         {
             var body = new ArchiveBody();
-            body.ModifiedUtc = mail.LastModificationTime.ToUniversalTime();
-            string messageClass = mail.MessageClass ?? string.Empty;
-            if (mail.DownloadState == MSOutlook.OlDownloadState.olHeaderOnly ||
-                messageClass.StartsWith("IPM.Note.SMIME", StringComparison.OrdinalIgnoreCase) ||
-                messageClass.StartsWith("IPM.Note.Secure", StringComparison.OrdinalIgnoreCase))
+            await slice.NextAsync(uiThread, ct);
+            using (UiThreadWatch.Activity("archive indexing: read mail state"))
             {
-                body.Unavailable = true;
+                body.ModifiedUtc = mail.LastModificationTime.ToUniversalTime();
+                if (!includeContent) return body;
+                string messageClass = mail.MessageClass ?? string.Empty;
                 body.Retryable = mail.DownloadState == MSOutlook.OlDownloadState.olHeaderOnly;
+                body.Unavailable = body.Retryable || messageClass.StartsWith("IPM.Note.SMIME", StringComparison.OrdinalIgnoreCase) ||
+                    messageClass.StartsWith("IPM.Note.Secure", StringComparison.OrdinalIgnoreCase);
             }
-            else
+
+            if (!body.Unavailable)
             {
-                body.Text = mail.Body ?? string.Empty;
+                await slice.NextAsync(uiThread, ct);
+                using (UiThreadWatch.Activity("archive indexing: read mail body")) body.Text = mail.Body ?? string.Empty;
             }
 
             MSOutlook.Recipients? recipients = null;
             try
             {
-                recipients = mail.Recipients;
-                body.RecipientsLimited = recipients.Count > MaxArchiveRecipients;
-                for (int i = 1; i <= recipients.Count && body.Recipients.Count < MaxArchiveRecipients; i++)
+                await slice.NextAsync(uiThread, ct);
+                int count;
+                using (UiThreadWatch.Activity("archive indexing: open recipients"))
                 {
+                    recipients = mail.Recipients;
+                    count = recipients.Count;
+                }
+                body.RecipientsLimited = count > MaxArchiveRecipients;
+                for (int i = 1; i <= count && body.Recipients.Count < MaxArchiveRecipients; i++)
+                {
+                    await slice.NextAsync(uiThread, ct);
+                    using var activity = UiThreadWatch.Activity("archive indexing: read recipient");
                     MSOutlook.Recipient? r = null;
                     try
                     {
@@ -671,7 +706,7 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
                     }
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 OnlyWorkspaceLog.Logger.Debug(ex, "Archive: failed to read recipients");
                 body.RecipientsLimited = true;
@@ -684,10 +719,18 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
             MSOutlook.Attachments? attachments = null;
             try
             {
-                attachments = mail.Attachments;
-                body.AttachmentsLimited = attachments.Count > MaxArchiveAttachments;
-                for (int i = 1; i <= attachments.Count && body.AttachmentNames.Count < MaxArchiveAttachments; i++)
+                await slice.NextAsync(uiThread, ct);
+                int count;
+                using (UiThreadWatch.Activity("archive indexing: open attachments"))
                 {
+                    attachments = mail.Attachments;
+                    count = attachments.Count;
+                }
+                body.AttachmentsLimited = count > MaxArchiveAttachments;
+                for (int i = 1; i <= count && body.AttachmentNames.Count < MaxArchiveAttachments; i++)
+                {
+                    await slice.NextAsync(uiThread, ct);
+                    using var activity = UiThreadWatch.Activity("archive indexing: read attachment metadata");
                     MSOutlook.Attachment? attachment = null;
                     try
                     {
@@ -707,7 +750,7 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
                     }
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 OnlyWorkspaceLog.Logger.Debug(ex, "Archive: failed to read attachments");
                 body.AttachmentsLimited = true;
@@ -717,6 +760,7 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
                 ComObjects.Release(attachments);
             }
             return body;
-        });
+        }
+        finally { ComObjects.Release(mail); }
     }
 }

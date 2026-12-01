@@ -85,7 +85,7 @@ public sealed class ArchiveIndexerInterruptionTests : IDisposable
                     else SynchronizationContext.Current!.Post(_ => outlook.Quit(indexer), null); // runs at the first await
                 };
                 await TickUntilAsync(indexer, () => Task.FromResult(outlook.Stopped));
-                // In particular no second ReadForArchive (the unchanged-message check) and no save.
+                // In particular no second ReadForArchiveAsync (the unchanged-message check) and no save.
                 Assert.Empty(outlook.CallsAfterQuit);
             }
             Assert.Single(outlook.CopyDirectories);
@@ -99,7 +99,7 @@ public sealed class ArchiveIndexerInterruptionTests : IDisposable
             engine = await StartEngineAsync();
             var resumed = new FakeOutlook(new[] { mail }, _copies);
             using (var indexer = NewIndexer(resumed, attachments: true)) await TickUntilIdleAsync(indexer);
-            Assert.Equal(2, resumed.Calls.Count(c => c == "ReadForArchive a1"));
+            Assert.Equal(2, resumed.Calls.Count(c => c == "ReadForArchiveAsync a1"));
             Assert.All(resumed.CopyDirectories, d => Assert.False(Directory.Exists(d)));
             stats = await Client().GetStatsAsync();
             Assert.Equal(1, stats.BodiesIndexed);
@@ -157,7 +157,7 @@ public sealed class ArchiveIndexerInterruptionTests : IDisposable
             Assert.Equal("Body of b", shared.Text);
             Assert.Equal(2, shared.Attachments.Count);
             Assert.All(shared.Attachments, file => Assert.Equal(extracted, file.Text));
-            Assert.Contains(outlook.Calls, call => call == "ReadForArchive a");
+            Assert.Contains(outlook.Calls, call => call == "ReadForArchiveAsync a");
             Assert.Equal(0, outlook.OffUiThread);
             await StopEngineAsync(engine);
         });

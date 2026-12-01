@@ -12,7 +12,7 @@ namespace OnlyWorkspace.Outlook.Services;
 /// </summary>
 internal sealed class UiSlice
 {
-    private const int SliceMs = 40;
+    internal const int SliceMs = 40;
     private readonly Stopwatch _sw = Stopwatch.StartNew();
 
     public async Task YieldIfDueAsync(CancellationToken ct)

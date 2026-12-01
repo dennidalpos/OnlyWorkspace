@@ -22,10 +22,11 @@ public sealed class WatchedArchiveMailSourceTests
         public IArchiveFolderWalk WalkArchiveFolders(StoreScope stores) => Note<IArchiveFolderWalk>(new SpyWalk(this));
         public IArchiveHeaderReader? OpenArchiveReader(string folderEntryId, string storeId, DateTime? newerThanUtc, DateTime? olderThanUtc, DateTime? modifiedSinceUtc = null, DateTime? modifiedUntilUtc = null) =>
             Note(Reader);
-        public ArchiveBody? ReadForArchive(string entryId, string storeId) => Note<ArchiveBody?>(null);
+        public Task<ArchiveBody?> ReadForArchiveAsync(string entryId, string storeId, bool includeContent, CancellationToken ct) =>
+            Task.FromResult(Note<ArchiveBody?>(null));
         public bool? ArchiveItemExists(string entryId, string storeId) => Note<bool?>(false);
-        public AttachmentCopies? CopyAttachments(string entryId, string? storeId, Func<AttachmentFacts, bool> shouldSave, int fromIndex = 1, int maxCopies = int.MaxValue) =>
-            Note<AttachmentCopies?>(null);
+        public Task<AttachmentCopies?> CopyAttachmentsAsync(string entryId, string? storeId, Func<AttachmentFacts, bool> shouldSave, CancellationToken ct) =>
+            Task.FromResult(Note<AttachmentCopies?>(null));
         public StoreOwnEntry? GuessStoreOwnAddresses(string storeId) => Note<StoreOwnEntry?>(null);
         public void SetStoreOwnAddresses(IReadOnlyCollection<string> addresses, IReadOnlyCollection<string> names) => Note(0);
     }
@@ -52,7 +53,7 @@ public sealed class WatchedArchiveMailSourceTests
     }
 
     [Fact]
-    public void EveryCallCarriesItsNameWhileItRunsAndLeavesNoneBehind()
+    public async Task EveryCallCarriesItsNameWhileItRunsAndLeavesNoneBehind()
     {
         var spy = new Spy();
         var source = new WatchedArchiveMailSource(spy);
@@ -60,16 +61,16 @@ public sealed class WatchedArchiveMailSourceTests
         Assert.Equal("profile", source.GetProfileName());
         Assert.Equal(new[] { "a@x.it" }, source.GetOwnAddressList());
         Assert.Empty(source.EnumerateStores());
-        Assert.Null(source.ReadForArchive("e", "s"));
+        Assert.Null(await source.ReadForArchiveAsync("e", "s", true, default));
         Assert.False(source.ArchiveItemExists("e", "s"));
-        Assert.Null(source.CopyAttachments("e", "s", _ => true));
+        Assert.Null(await source.CopyAttachmentsAsync("e", "s", _ => true, default));
         Assert.Null(source.GuessStoreOwnAddresses("s"));
         source.SetStoreOwnAddresses(new[] { "a" }, new[] { "n" });
 
         Assert.Equal(new[]
         {
-            "GetProfileName", "GetOwnAddressList", "EnumerateStores", "ReadForArchive", "ArchiveItemExists",
-            "CopyAttachments", "GuessStoreOwnAddresses", "SetStoreOwnAddresses"
+            "GetProfileName", "GetOwnAddressList", "EnumerateStores", "ReadForArchiveAsync", "ArchiveItemExists",
+            "CopyAttachmentsAsync", "GuessStoreOwnAddresses", "SetStoreOwnAddresses"
         }.Select(n => "archive indexing: " + n), spy.Seen);
         Assert.Null(UiThreadWatch.CurrentActivity);
     }

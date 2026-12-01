@@ -129,4 +129,33 @@ public sealed class HttpErrorCancellationTests
         Assert.Contains("400", error.Message);
         Assert.Contains("synthetic diagnostic", error.Message);
     }
+
+    [Fact]
+    public async Task LargeErrorBody_KeepsTheHttpStatus()
+    {
+        using var content = new UnbufferedHttpContent(new MemoryStream(Encoding.UTF8.GetBytes(new string('x', 32 * 1024))), "application/json");
+        using var response = new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = content };
+        var error = await Assert.ThrowsAsync<LlmRequestException>(() => LlmHttp.EnsureSuccessAsync(response, "Fixture", default));
+        Assert.Equal(400, error.Status);
+        Assert.InRange(error.Message.Length, 1, 200);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StreamSizeLimits_RejectAnOversizedLineOrTotal(bool singleLine)
+    {
+        string text = singleLine
+            ? new string('x', StreamLineReader.MaxLineChars + 1)
+            : string.Concat(Enumerable.Repeat(new string('x', StreamLineReader.MaxLineChars - 1) + "\n", 9));
+        using var content = new UnbufferedHttpContent(new MemoryStream(Encoding.UTF8.GetBytes(text)), "text/plain");
+        using var http = new HttpClient(new Handler(content));
+        using var request = new HttpRequestMessage(HttpMethod.Get, "http://localhost/");
+        using var reader = await StreamLineReader.OpenAsync(http, request, Profile("ollama"), (_, _) => Task.CompletedTask, default);
+        var error = await Assert.ThrowsAsync<HttpRequestException>(async () =>
+        {
+            while (await reader.ReadLineAsync() != null) { }
+        });
+        Assert.Contains(singleLine ? "Una riga" : "limite complessivo", error.Message);
+    }
 }

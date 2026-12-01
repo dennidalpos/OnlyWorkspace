@@ -859,30 +859,27 @@ public sealed partial class MainConfigForm : Form
         }
 
         string secretsFile = Path.Combine(AppPaths.SecretsDirectoryFor(_configDir), "secrets.bin");
-        if (File.Exists(secretsFile))
+        try
         {
-            try
+            ConfigurationBackupService.LoadVault(_vault, secretsFile, AppPaths.IsStandardConfigDirectory(_configDir) ? _config.UserVaultRevision : null);
+            foreach (var p in _config.Profiles)
             {
-                _vault.Load(secretsFile);
-                foreach (var p in _config.Profiles)
+                if (!string.IsNullOrEmpty(p.SecretRef))
                 {
-                    if (!string.IsNullOrEmpty(p.SecretRef))
-                    {
-                        var sec = _vault.GetSecret(p.SecretRef);
-                        if (sec != null) _inMemorySecrets[p.Id] = sec;
-                    }
-                    if (!string.IsNullOrEmpty(p.WebSearchSecretRef))
-                    {
-                        var webSecret = _vault.GetSecret(p.WebSearchSecretRef);
-                        if (webSecret != null) _inMemoryWebSecrets[p.Id] = webSecret;
-                    }
+                    var sec = _vault.GetSecret(p.SecretRef);
+                    if (sec != null) _inMemorySecrets[p.Id] = sec;
+                }
+                if (!string.IsNullOrEmpty(p.WebSearchSecretRef))
+                {
+                    var webSecret = _vault.GetSecret(p.WebSearchSecretRef);
+                    if (webSecret != null) _inMemoryWebSecrets[p.Id] = webSecret;
                 }
             }
-            catch (Exception ex)
-            {
-                _loadProblem ??= "secrets.bin (chiavi API cifrate) non è leggibile su questo PC: " + ErrorText.For(ex);
-                LogActivity("Vault non leggibile: " + ex.Message);
-            }
+        }
+        catch (Exception ex)
+        {
+            _loadProblem ??= "secrets.bin (chiavi API cifrate) non è leggibile su questo PC: " + ErrorText.For(ex);
+            LogActivity("Vault non leggibile: " + ex.Message);
         }
 
         PopulateUiFromConfig();
@@ -1104,7 +1101,7 @@ public sealed partial class MainConfigForm : Form
             {
                 try
                 {
-                    WriteConfigFiles(_configDir);
+                    ConfigurationBackupService.SaveConfiguration(_configDir, _config, _vault);
                 }
                 catch (UnauthorizedAccessException)
                 {
@@ -1136,22 +1133,23 @@ public sealed partial class MainConfigForm : Form
         }
     }
 
-    private void WriteConfigFiles(string targetDir)
-    {
-        // For the standard folder the vault goes to this user's %LOCALAPPDATA%; the staging folder only gets config.json.
-        ConfigurationBackupService.SaveConfiguration(targetDir, _config, _vault, _configDir);
-    }
-
     /// <summary>
     /// %ProgramData%\OnlyWorkspace is admin-only: stage the files and apply them from an elevated instance (UAC).
     /// </summary>
     private async Task<bool> SaveWithElevation()
     {
         string? stagingDir = null;
+        string? pendingVault = null;
+        bool configurationApplied = false;
+        bool cancelled = false;
+        string vaultPath = Path.Combine(AppPaths.SecretsDirectoryFor(_configDir), "secrets.bin");
         try
         {
             stagingDir = ElevatedConfigWriter.CreateStagingDirectory();
-            WriteConfigFiles(stagingDir);
+            if (AppPaths.IsStandardConfigDirectory(_configDir))
+                pendingVault = ConfigurationBackupService.StageStandardSave(stagingDir, _config, _vault, vaultPath);
+            else
+                ConfigurationBackupService.SaveConfiguration(stagingDir, _config, _vault);
 
             SetStatus("In attesa dell'autorizzazione di amministratore...");
             var result = await RunElevatedAsync(
@@ -1160,10 +1158,24 @@ public sealed partial class MainConfigForm : Form
                 ConfigurationBackupService.StagedDigest(Path.Combine(stagingDir, "secrets.bin")),
                 stagingDir);
 
-            if (result.Success) return true;
+            if (result.Success)
+            {
+                configurationApplied = true;
+                if (pendingVault != null && ConfigurationBackupService.IsSelectedVault(pendingVault, vaultPath, _configService.ReadForDisplay()?.UserVaultRevision))
+                {
+                    try { ConfigurationBackupService.PublishStandardVault(pendingVault, vaultPath); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        LogActivity("Le chiavi aggiornate restano attive nella copia cifrata associata alla configurazione: " + pendingVault +
+                            ". Dettaglio: " + ErrorText.For(ex));
+                    }
+                }
+                return true;
+            }
 
             if (result.Cancelled)
             {
+                cancelled = true;
                 SetStatus("Salvataggio annullato: autorizzazione amministratore non concessa.", Tone.Warning);
                 LogActivity("Salvataggio annullato dall'utente (UAC).");
             }
@@ -1177,6 +1189,13 @@ public sealed partial class MainConfigForm : Form
         }
         finally
         {
+            if (!configurationApplied && pendingVault != null)
+            {
+                // The elevated process may have written config.json before an interrupted return.
+                var installed = _configService.ReadForDisplay();
+                if (cancelled || (installed != null && !ConfigurationBackupService.IsSelectedVault(pendingVault, vaultPath, installed.UserVaultRevision)))
+                    ConfigurationBackupService.DiscardStandardVault(pendingVault);
+            }
             ElevatedConfigWriter.DeleteStagingDirectory(stagingDir);
         }
     }

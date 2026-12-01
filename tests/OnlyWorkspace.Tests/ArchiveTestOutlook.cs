@@ -150,10 +150,11 @@ internal sealed class FakeOutlook : IArchiveMailSource
         return reader;
     }
 
-    public ArchiveBody? ReadForArchive(string entryId, string storeId)
+    public Task<ArchiveBody?> ReadForArchiveAsync(string entryId, string storeId, bool includeContent, CancellationToken ct)
     {
-        Call(nameof(ReadForArchive) + " " + entryId);
-        return new ArchiveBody { Text = Body(entryId), ModifiedUtc = Newest };
+        ct.ThrowIfCancellationRequested();
+        Call(nameof(ReadForArchiveAsync) + " " + entryId);
+        return Task.FromResult<ArchiveBody?>(new ArchiveBody { Text = includeContent ? Body(entryId) : string.Empty, ModifiedUtc = Newest });
     }
 
     /// <summary>EntryIDs Outlook reports not found, and those it cannot tell about.</summary>
@@ -178,9 +179,10 @@ internal sealed class FakeOutlook : IArchiveMailSource
     public string AttachmentName { get; set; } = "note.txt";
     public int SavedAttachmentCopies { get; private set; }
 
-    public AttachmentCopies? CopyAttachments(string entryId, string? storeId, Func<AttachmentFacts, bool> shouldSave, int fromIndex = 1, int maxCopies = int.MaxValue)
+    public Task<AttachmentCopies?> CopyAttachmentsAsync(string entryId, string? storeId, Func<AttachmentFacts, bool> shouldSave, CancellationToken ct)
     {
-        Call(nameof(CopyAttachments) + " " + entryId);
+        ct.ThrowIfCancellationRequested();
+        Call(nameof(CopyAttachmentsAsync) + " " + entryId);
         // Same root as OutlookDataService: the indexer refuses to delete anything else.
         string directory = Path.Combine(Path.GetTempPath(), "OnlyWorkspace", "scan", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -199,24 +201,22 @@ internal sealed class FakeOutlook : IArchiveMailSource
                 copied.Add(new KeyValuePair<AttachmentFacts, string>(image, imagePath));
             }
             OnCopy?.Invoke();
-            return new AttachmentCopies(directory, new[] { image }, copied);
+            return Task.FromResult<AttachmentCopies?>(new AttachmentCopies(directory, new[] { image }, copied));
         }
         var all = new List<AttachmentFacts>();
         var saved = new List<KeyValuePair<AttachmentFacts, string>>();
-        int next = 0;
         for (int i = 1; i <= count; i++)
         {
             var facts = oversized ? new AttachmentFacts("big.txt", 31L * 1024 * 1024) : new AttachmentFacts(count == 1 ? AttachmentName : "note" + i + ".txt", 64);
             all.Add(facts);
-            if (oversized || !shouldSave(facts) || i < fromIndex || next > 0) continue;
-            if (saved.Count >= maxCopies) { next = i; continue; }
+            if (oversized || !shouldSave(facts)) continue;
             string path = Path.Combine(directory, i + "_" + facts.Name);
             File.WriteAllText(path, "Allegato " + i + " con la parola " + AttachmentWord + ".");
             SavedAttachmentCopies++;
             saved.Add(new KeyValuePair<AttachmentFacts, string>(facts, path));
         }
         OnCopy?.Invoke();
-        return new AttachmentCopies(directory, all, saved) { NextIndex = next };
+        return Task.FromResult<AttachmentCopies?>(new AttachmentCopies(directory, all, saved));
     }
 
     public IReadOnlyList<OutlookStoreInfo> EnumerateStores()

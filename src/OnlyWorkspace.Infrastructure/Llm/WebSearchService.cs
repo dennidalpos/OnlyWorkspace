@@ -290,6 +290,8 @@ public sealed class WebSearchService : IDisposable
         IReadOnlyList<ChatMessage> sealedMessages;
         try
         {
+            if (_profile.LocalRecognition && !mask.UsesLocalRecognition)
+                throw new OnlyWorkspace.Core.Privacy.DataEgressBlockedException("Riconoscimento locale richiesto per la ricerca web.");
             var masked = await Task.Run(() => mask.Mask(new[] { ChatMessage.User(raw) }, ct), ct).ConfigureAwait(false);
             // Same seal as the dispatcher: only the output of this map, checked as the clients check it, can be sent.
             sealedMessages = OnlyWorkspace.Core.Privacy.CloudRequestGuard.SealMasked(_profile, masked, null, mask);
@@ -461,10 +463,9 @@ public sealed class WebSearchService : IDisposable
         ct.ThrowIfCancellationRequested();
         if (webKey || _profile.IsExternal) _externalRequestStarting?.Invoke();
         using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
-        var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-            await LlmHttp.EnsureSuccessAsync(response, Caps.DisplayName + " Web Search", ct).ConfigureAwait(false);
-        return JsonDocument.Parse(body);
+        await LlmHttp.EnsureSuccessAsync(response, Caps.DisplayName + " Web Search", ct).ConfigureAwait(false);
+        using var body = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+        return await JsonDocument.ParseAsync(body, cancellationToken: ct).ConfigureAwait(false);
     }
 
     private string ProviderUrl(string relative)

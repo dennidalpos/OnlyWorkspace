@@ -40,7 +40,6 @@ public interface IOutlookDataService : IArchiveMailSource
     Task<SelectedEmailInfo?> GetCurrentSelectedEmailAsync(object? contextWindow = null, CancellationToken ct = default);
     Task<SelectedEmailInfo?> GetEmailByEntryIdAsync(string entryId, string? storeId = null, CancellationToken ct = default);
     EmailSecurityData? GetEmailSecurityData(object? contextWindow, string? entryId = null, string? storeId = null);
-    Task<AttachmentCopies?> CopyAttachmentsAsync(string entryId, string? storeId, Func<AttachmentFacts, bool> shouldSave, CancellationToken ct = default);
     Task<AttachmentCopies?> CopyDraftAttachmentsAsync(object? contextWindow, Func<AttachmentFacts, bool> shouldSave, CancellationToken ct = default);
     IMailHeaderScan BeginUnreadInboxScan(StoreScope scope);
     IReadOnlyList<string> GetCategoryNames();

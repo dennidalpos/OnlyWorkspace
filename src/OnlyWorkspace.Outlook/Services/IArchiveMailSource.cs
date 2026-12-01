@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using OnlyWorkspace.Core.Archive;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Security;
@@ -15,10 +17,10 @@ public interface IArchiveMailSource
     IReadOnlyCollection<string> GetOwnAddressList();
     IArchiveFolderWalk WalkArchiveFolders(StoreScope stores);
     IArchiveHeaderReader? OpenArchiveReader(string folderEntryId, string storeId, DateTime? newerThanUtc, DateTime? olderThanUtc, DateTime? modifiedSinceUtc = null, DateTime? modifiedUntilUtc = null);
-    ArchiveBody? ReadForArchive(string entryId, string storeId);
+    Task<ArchiveBody?> ReadForArchiveAsync(string entryId, string storeId, bool includeContent, CancellationToken ct);
     /// <summary>True when the item opens, false when Outlook reports it not found, null when it cannot tell.</summary>
     bool? ArchiveItemExists(string entryId, string storeId);
-    AttachmentCopies? CopyAttachments(string entryId, string? storeId, Func<AttachmentFacts, bool> shouldSave, int fromIndex = 1, int maxCopies = int.MaxValue);
+    Task<AttachmentCopies?> CopyAttachmentsAsync(string entryId, string? storeId, Func<AttachmentFacts, bool> shouldSave, CancellationToken ct = default);
     IReadOnlyList<OutlookStoreInfo> EnumerateStores();
     /// <summary>Guess of the user's addresses in a store without an account; null when its Sent Items cannot be read.</summary>
     StoreOwnEntry? GuessStoreOwnAddresses(string storeId);
@@ -31,7 +33,7 @@ public interface IArchiveMailSource
 /// </summary>
 public interface IArchiveFolderWalk : IDisposable
 {
-    /// <summary>Lists up to <paramref name="max"/> more folders; true once every store has been listed.</summary>
+    /// <summary>Advances up to <paramref name="max"/> steps within the UI slice; true once every store has been listed.</summary>
     bool Step(int max);
     IReadOnlyList<MailFolderRef> Folders { get; }
     /// <summary>

@@ -54,7 +54,7 @@ public sealed class ArchiveIndexer : IArchiveIndexer, IDisposable
     private const int IdleMs = 10000;
     // Indicizza ora while the user is at the PC: the same slices, further apart, so Outlook keeps most of its UI thread.
     private const int NowIntervalMs = 500;
-    private const int SliceMs = 40;
+    private const int SliceMs = UiSlice.SliceMs;
     // Folders listed per call inside a slice: a few milliseconds each on a local store.
     private const int FolderListBatch = 20;
     private const string MetaPaused = ArchiveScope.PausedKey;
@@ -608,11 +608,7 @@ public sealed class ArchiveIndexer : IArchiveIndexer, IDisposable
                 if (_stopping) return false;
                 _folderWalk = _data.WalkArchiveFolders(stores);
             }
-            var sw = Stopwatch.StartNew();
-            bool listed;
-            do listed = _folderWalk.Step(FolderListBatch);
-            while (!listed && !_stopping && sw.ElapsedMilliseconds < SliceMs);
-            if (!listed) return false;
+            if (!_folderWalk.Step(FolderListBatch)) return false;
             _folderList = _folderWalk.Folders;
             _completedStores = _folderWalk.CompleteStores;
             _folderIssues = _folderWalk.Issues;
@@ -865,32 +861,20 @@ public sealed class ArchiveIndexer : IArchiveIndexer, IDisposable
         using var read = CancellationTokenSource.CreateLinkedTokenSource(ct);
         read.CancelAfter(TimeSpan.FromMinutes(2));
         ct = read.Token;
-        var body = _data.ReadForArchive(entryId, storeId);
-        ct.ThrowIfCancellationRequested();
-        if (body == null || body.Unavailable) return body;
-        if (!includeAttachments) return body;
-        Func<AttachmentFacts, bool> wanted = facts => (!facts.IsInline || facts.IsPecReceiptData) && AttachmentTextFormats.ArchiveReferenceReason(facts.Extension, facts.DetectedType) == null;
-        var copies = _data.CopyAttachments(entryId, storeId, wanted, 1, CopiesPerCall);
-        if (copies == null) { ct.ThrowIfCancellationRequested(); body.AttachmentsLimited = true; return body; }
-        var directories = new List<string> { copies.Directory };
+        AttachmentCopies? copies = null;
         _attachmentReads.Add(read);
         try
         {
+            var body = await _data.ReadForArchiveAsync(entryId, storeId, includeContent: true, ct);
+            ct.ThrowIfCancellationRequested();
+            if (body == null || body.Unavailable || !includeAttachments) return body;
+            Func<AttachmentFacts, bool> wanted = facts => (!facts.IsInline || facts.IsPecReceiptData) &&
+                AttachmentTextFormats.ArchiveReferenceReason(facts.Extension, facts.DetectedType) == null;
+            copies = await _data.CopyAttachmentsAsync(entryId, storeId, wanted, ct);
+            if (copies == null) { ct.ThrowIfCancellationRequested(); body.AttachmentsLimited = true; return body; }
             // Cancelled during the copy: the finally still deletes the copies.
             ct.ThrowIfCancellationRequested();
             var paths = copies.Saved.ToDictionary(p => p.Key, p => p.Value);
-            // No limit on the number of attachments: the rest is copied a slice at a time, yielding the UI thread between slices.
-            int uiThread = Environment.CurrentManagedThreadId;
-            var slice = new UiSlice();
-            for (int next = copies.NextIndex; next > 0;)
-            {
-                await slice.NextAsync(uiThread, ct);
-                var more = _data.CopyAttachments(entryId, storeId, wanted, next, CopiesPerCall);
-                if (more == null || more.All.Count != copies.All.Count) throw new InvalidOperationException("L'email è cambiata durante la lettura degli allegati; riprovare.");
-                directories.Add(more.Directory);
-                foreach (var pair in more.Saved) paths[copies.All[IndexOf(more.All, pair.Key)]] = pair.Value;
-                next = more.NextIndex;
-            }
             foreach (var facts in copies.All)
             {
                 ct.ThrowIfCancellationRequested();
@@ -900,30 +884,21 @@ public sealed class ArchiveIndexer : IArchiveIndexer, IDisposable
             }
             // Extraction yields to the UI; the message may have changed meanwhile.
             ct.ThrowIfCancellationRequested();
-            var current = _data.ReadForArchive(entryId, storeId);
+            var current = await _data.ReadForArchiveAsync(entryId, storeId, includeContent: false, ct);
             if (current == null || current.ModifiedUtc != body.ModifiedUtc) throw new InvalidOperationException("L'email è cambiata durante la lettura degli allegati; riprovare.");
             return body;
         }
         finally
         {
             _attachmentReads.Remove(read);
-            string root = Path.GetFullPath(OnlyWorkspace.Core.AppPaths.ScanDirectory) + Path.DirectorySeparatorChar;
-            foreach (var copy in directories)
+            if (copies != null)
             {
-                string directory = Path.GetFullPath(copy);
+                string root = Path.GetFullPath(OnlyWorkspace.Core.AppPaths.ScanDirectory) + Path.DirectorySeparatorChar;
+                string directory = Path.GetFullPath(copies.Directory);
                 if (!directory.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Unexpected archive attachment directory.");
                 if (Directory.Exists(directory)) Directory.Delete(directory, true);
             }
         }
-    }
-
-    // Copies per Outlook call: a copy can be 30 MB, and Outlook disables an add-in that holds its UI thread.
-    private const int CopiesPerCall = 2;
-
-    private static int IndexOf(IReadOnlyList<AttachmentFacts> list, AttachmentFacts facts)
-    {
-        for (int i = 0; i < list.Count; i++) if (ReferenceEquals(list[i], facts)) return i;
-        throw new InvalidOperationException("Allegato copiato fuori dall'elenco.");
     }
 
     // --- commands from the pane (UI thread) -------------------------------------------------------------

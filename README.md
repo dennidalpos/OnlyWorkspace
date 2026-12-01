@@ -33,7 +33,7 @@ dotnet test tests/OnlyWorkspace.Tests -c Release --no-build -f net48 --nologo
 dotnet test tests/OnlyWorkspace.Tests -c Release --no-build -f net10.0-windows --nologo
 ```
 
-Run the two test runtimes in sequence. `pwsh scripts/build-installer.ps1 -Unsigned` (NSIS 3.13) builds an unsigned setup; see the [developer guide](docs/developer-guide.md#build-and-isolated-outputs) for signing and isolated outputs. The CI workflow has not completed a run yet: build and test locally.
+Run the two test runtimes in sequence. `pwsh scripts/build-installer.ps1 -Unsigned` (NSIS 3.13) builds an unsigned setup. CI runs on `main` publish an unsigned candidate and a build receipt after the checks pass. Match the receipt's full commit and SHA-256 to the setup you intend to verify. See the [developer guide](docs/developer-guide.md#packaging-dependencies-and-ui-vocabulary) for signing, build receipts and installed qualification.
 
 ## Documentation and security
 

@@ -36,6 +36,9 @@ public sealed class WorkspaceLoggingConfig
 public sealed class WorkspaceConfig
 {
     public int SchemaVersion { get; set; } = 1;
+    /// <summary>Identifies the per-user vault prepared for this configuration save, if it is still pending.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? UserVaultRevision { get; set; }
     public string DefaultProfile { get; set; } = "ollama-lan";
     /// <summary>Windows OCR of scanned PDF pages and attached images, in the archive and in the pane (E8).</summary>
     public bool AttachmentOcr { get; set; } = true;
