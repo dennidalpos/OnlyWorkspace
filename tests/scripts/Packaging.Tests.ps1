@@ -194,15 +194,29 @@ try {
     if ($setupLines -match 'EdgeWebView\\Application') { throw 'The WebView2 folder alone still counts as an installed runtime.' }
     $criticalCommands = 0
     for ($i = 0; $i -lt $setupLines.Count; $i++) {
-        if ($setupLines[$i] -notmatch "nsExec::ExecToLog '.*(certutil\.exe -addstore|regasm\.exe`" /codebase|icacls\.exe)") { continue }
+        if ($setupLines[$i] -notmatch "nsExec::ExecToLog '.*(certutil\.exe`" -addstore|regasm\.exe`" /codebase|icacls\.exe|ProgramDataCheck\.ps1)") { continue }
         $criticalCommands++
         if ($setupLines[$i + 1] -notmatch '^\s*!insertmacro CheckExecResult ') { throw "Unchecked setup command: $($setupLines[$i].Trim())" }
     }
-    if ($criticalCommands -ne 5) { throw "Expected 5 critical setup commands, found $criticalCommands." }
+    if ($criticalCommands -ne 9) { throw "Expected 9 critical setup commands, found $criticalCommands." }
     if ($setupLines -match 'addstore.*"Root"') { throw 'The setup adds the certificate to Root.' }
-    # Shared config.json: inheritance cut, Administrators/SYSTEM full control, Users read-only; files are reset to inherit it (#164).
+    # #54: CreateProcess looks in the setup's own folder (e.g. Downloads) first, so every program the setup or the
+    # uninstaller starts has a quoted absolute path from a folder only administrators write. !uninstfinalize runs at build time.
+    $execLines = @($setupLines | Where-Object { $_ -match '^\s*(nsExec::Exec\w*|Exec|ExecWait|ExecShell\w*)\s' })
+    if ($execLines.Count -lt 20) { throw "Expected the setup's command lines, found $($execLines.Count)." }
+    foreach ($line in $execLines) {
+        if ($line -notmatch "^\s*\S+\s+'`"\`$(SYSDIR|WINDIR|PLUGINSDIR)\\") { throw "Setup command without an absolute system path: $($line.Trim())" }
+    }
+    # Shared config.json: owner Administrators, DACL cleared, inheritance cut, Administrators/SYSTEM full control,
+    # Users read-only; files are reset to inherit it (#164). A foreign owner or a link stops the setup before and after (#54).
     $aclLine = @($setupLines | Where-Object { $_.Contains('/inheritance:r') })
-    if ($aclLine.Count -ne 1 -or !$aclLine[0].Contains('icacls.exe "$ProgramDataDir\OnlyWorkspace"')) { throw 'The setup does not set a single explicit ACL on ProgramData\OnlyWorkspace.' }
+    if ($aclLine.Count -ne 1 -or !$aclLine[0].Contains('icacls.exe" "$ProgramDataDir\OnlyWorkspace"')) { throw 'The setup does not set a single explicit ACL on ProgramData\OnlyWorkspace.' }
+    $dataSteps = @($setupLines | Where-Object { $_ -match '^\s*nsExec::ExecToLog .*\$ProgramDataDir\\OnlyWorkspace' } | ForEach-Object {
+        if ($_ -match 'ProgramDataCheck\.ps1') { 'check' } elseif ($_ -match '/setowner \*S-1-5-32-544''') { 'owner' }
+        elseif ($_ -match 'OnlyWorkspace" /reset''') { 'clear' } elseif ($_ -match '/inheritance:r') { 'grant' }
+        elseif ($_ -match '\\\*" /reset /T /Q') { 'files' } else { 'other' } })
+    if (($dataSteps -join ',') -notlike 'check,owner,clear,grant,check,files,*') { throw "Unexpected ProgramData protection order: $($dataSteps -join ',')" }
+    if (!($setupLines -match '^\s*File "ProgramDataCheck\.ps1"')) { throw 'The setup does not ship ProgramDataCheck.ps1.' }
     $aclGrants = @(($aclLine[0] -split ' ') | Where-Object { $_ -like '`*S-1-*' } | ForEach-Object { $_.TrimEnd("'") } | Sort-Object)
     $expectedGrants = @('*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-32-545:(OI)(CI)RX') | Sort-Object
     if (($aclGrants -join '|') -ne ($expectedGrants -join '|')) { throw "Unexpected ProgramData ACL grants: $($aclGrants -join ' ')" }
@@ -593,6 +607,38 @@ SectionEnd
     }
     finally { Remove-Item -Path "HKCU:\$policyRoot" -Recurse -Force -ErrorAction SilentlyContinue }
     Write-Output 'PASS policy script: Revert removes only the values Apply created'
+
+    # #54: ProgramDataCheck.ps1 in Windows PowerShell 5.1 on a synthetic folder. The fixture's owner is this
+    # account (or Administrators when elevated); a copy that allows only SYSTEM stands in for a foreign owner.
+    $dataCheck = Join-Path $repoRoot 'installer\ProgramDataCheck.ps1'
+    $dataCheckSource = [IO.File]::ReadAllText($dataCheck)
+    $allowedLine = "`$allowed = @('S-1-5-32-544', 'S-1-5-18', [Security.Principal.WindowsIdentity]::GetCurrent().User.Value)"
+    if (!$dataCheckSource.Contains($allowedLine)) { throw 'ProgramDataCheck.ps1 no longer allows only Administrators, SYSTEM and the setup account.' }
+    $systemOnlyCheck = Join-Path $checksFixture 'ProgramDataCheck-system-only.ps1'
+    [IO.File]::WriteAllText($systemOnlyCheck, $dataCheckSource.Replace($allowedLine, "`$allowed = @('S-1-5-18')"))
+    $dataRoot = Join-Path $checksFixture 'programdata\OnlyWorkspace'
+    [void][IO.Directory]::CreateDirectory((Join-Path $dataRoot 'prompts'))
+    [IO.File]::WriteAllText((Join-Path $dataRoot 'config.json'), '{}')
+    function Invoke-DataCheck([string]$Script, [string]$Path) {
+        $process = Start-Process -FilePath $windowsPowerShell -ArgumentList "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$Script`" -Path `"$Path`"" -WindowStyle Hidden -PassThru
+        if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'ProgramDataCheck.ps1 timed out.' }
+        $process.ExitCode
+    }
+    if (($code = Invoke-DataCheck $dataCheck $dataRoot) -ne 0) { throw "ProgramDataCheck rejected a folder owned by the setup account: exit $code" }
+    if (($code = Invoke-DataCheck $systemOnlyCheck $dataRoot) -ne 3) { throw "ProgramDataCheck accepted a foreign owner: exit $code" }
+    if (($code = Invoke-DataCheck $dataCheck (Join-Path $checksFixture 'programdata\missing')) -ne 3) { throw "ProgramDataCheck accepted a missing folder: exit $code" }
+    $junctionTarget = Join-Path $checksFixture 'programdata\elsewhere'
+    [void][IO.Directory]::CreateDirectory($junctionTarget)
+    $null = New-Item -ItemType Junction -Path (Join-Path $dataRoot 'prompts\link') -Target $junctionTarget
+    try {
+        if (($code = Invoke-DataCheck $dataCheck $dataRoot) -ne 3) { throw "ProgramDataCheck accepted a nested junction: exit $code" }
+        $rootJunction = Join-Path $checksFixture 'programdata\OnlyWorkspace-link'
+        $null = New-Item -ItemType Junction -Path $rootJunction -Target $junctionTarget
+        try { if (($code = Invoke-DataCheck $dataCheck $rootJunction) -ne 3) { throw "ProgramDataCheck accepted a junction as the folder: exit $code" } }
+        finally { [IO.Directory]::Delete($rootJunction, $false) }
+    }
+    finally { [IO.Directory]::Delete((Join-Path $dataRoot 'prompts\link'), $false) }
+    Write-Output 'PASS ProgramData check: foreign owners, links and missing folders stop the setup'
 }
 finally {
     $certificate.Dispose()

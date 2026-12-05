@@ -404,9 +404,13 @@ public sealed class TrayApplicationContext : ApplicationContext
     {
         try
         {
+            // Not created here (#54): made by the unelevated tray the folder would belong to the user, who keeps
+            // control of the shared config.json. The setup and the elevated writer create it with its ACL.
             if (!Directory.Exists(_configDir))
             {
-                Directory.CreateDirectory(_configDir);
+                CopyableMessageBox.Show("La cartella di configurazione non esiste ancora: la creano il setup o il primo salvataggio della configurazione.",
+                    "Cartella dati", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
             }
             Process.Start(new ProcessStartInfo
             {

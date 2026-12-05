@@ -58,6 +58,33 @@ public sealed class ConfigToolImportTests : IDisposable
         Assert.False(profile.PseudonymizeAmounts); Assert.False(profile.PseudonymizeDates);
     }
 
+    [Fact]
+    public void ImportIntoAMissingFolder_CreatesItWithTheInstallerAcl()
+    {
+        // #54: the folder used to be created with ProgramData's inherited create-file right for every user.
+        var result = Run("{\"profiles\":[" + Profile("first") + "]}");
+#if NETFRAMEWORK
+        var acl = Directory.GetAccessControl(Target);
+#else
+        var acl = new DirectoryInfo(Target).GetAccessControl();
+#endif
+        Assert.True(acl.AreAccessRulesProtected);
+        var rules = acl.GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier))
+            .Cast<System.Security.AccessControl.FileSystemAccessRule>()
+            .ToDictionary(r => r.IdentityReference.Value, r => r.FileSystemRights);
+        Assert.Equal(new[] { "S-1-5-18", "S-1-5-32-544", "S-1-5-32-545" }, rules.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        Assert.Equal(0, (int)(rules["S-1-5-32-545"] & (System.Security.AccessControl.FileSystemRights.WriteData | System.Security.AccessControl.FileSystemRights.AppendData)));
+        // Without elevation the protected folder refuses the write: the import fails instead of leaving a user-writable config.
+        bool elevated = new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent())
+            .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+        if (elevated) Assert.True(result.Exit == 0, result.Output);
+        else
+        {
+            Assert.True(result.Exit != 0, result.Output);
+            Assert.False(File.Exists(ConfigPath));
+        }
+    }
+
     public static IEnumerable<object[]> Casing()
     {
         // Each key is matched independently: lower, mixed and upper on all three are enough.

@@ -119,7 +119,7 @@ Restano sul PC, se presenti: per ogni utente Windows la cartella LocalAppData\On
 ; un messaggio informativo (tradotto). Niente cmd/find: le virgolette annidate facevano fallire find.
 !macro EnsureProcessClosed IMAGE MESSAGE
     ${Do}
-        nsExec::ExecToStack 'tasklist /FO CSV /NH /FI "IMAGENAME eq ${IMAGE}"'
+        nsExec::ExecToStack '"$SYSDIR\tasklist.exe" /FO CSV /NH /FI "IMAGENAME eq ${IMAGE}"'
         Pop $0
         Pop $1
         StrCpy $1 $1 1
@@ -137,13 +137,13 @@ Restano sul PC, se presenti: per ogni utente Windows la cartella LocalAppData\On
 ; $RestartConfigTool = 1 se era in esecuzione. Eventuali modifiche non salvate nella sua finestra vanno perse.
 !macro CloseConfigToolIfSilent
     ${If} ${Silent}
-        nsExec::ExecToStack 'tasklist /FO CSV /NH /FI "IMAGENAME eq OnlyWorkspace.ConfigTool.exe"'
+        nsExec::ExecToStack '"$SYSDIR\tasklist.exe" /FO CSV /NH /FI "IMAGENAME eq OnlyWorkspace.ConfigTool.exe"'
         Pop $0
         Pop $1
         StrCpy $1 $1 1
         ${If} $1 == '"'
             StrCpy $RestartConfigTool "1"
-            nsExec::ExecToStack 'taskkill /F /IM OnlyWorkspace.ConfigTool.exe'
+            nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM OnlyWorkspace.ConfigTool.exe'
             Pop $0
             Pop $1
             Sleep 1500
@@ -156,7 +156,7 @@ Restano sul PC, se presenti: per ogni utente Windows la cartella LocalAppData\On
 ; PSModulePath di macchina: se il setup parte da PowerShell 7 quello ereditato impedisce di caricare i moduli di 5.1.
 !macro DownloadVerified URL FILE
     InitPluginsDir
-    nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$$ErrorActionPreference = \"Stop\"; $$env:PSModulePath = [Environment]::GetEnvironmentVariable(\"PSModulePath\", \"Machine\"); [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $$f = \"${FILE}\"; (New-Object Net.WebClient).DownloadFile(\"${URL}\", $$f); $$s = Get-AuthenticodeSignature -LiteralPath $$f; if ($$s.Status -ne \"Valid\" -or $$s.SignerCertificate.Subject -notlike \"*O=Microsoft Corporation*\") { Remove-Item -LiteralPath $$f -Force; Write-Output \"Firma Authenticode non valida o non di Microsoft.\"; exit 3 }"'
+    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "$$ErrorActionPreference = \"Stop\"; $$env:PSModulePath = [Environment]::GetEnvironmentVariable(\"PSModulePath\", \"Machine\"); [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $$f = \"${FILE}\"; (New-Object Net.WebClient).DownloadFile(\"${URL}\", $$f); $$s = Get-AuthenticodeSignature -LiteralPath $$f; if ($$s.Status -ne \"Valid\" -or $$s.SignerCertificate.Subject -notlike \"*O=Microsoft Corporation*\") { Remove-Item -LiteralPath $$f -Force; Write-Output \"Firma Authenticode non valida o non di Microsoft.\"; exit 3 }"'
     Pop $0
 !macroend
 
@@ -171,6 +171,7 @@ Restano sul PC, se presenti: per ogni utente Windows la cartella LocalAppData\On
 !define POLICY_KEY "Software\Policies\Microsoft\Office\16.0\Outlook"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\OnlyWorkspace"
 !define SETUP_RETRY_HINT "OnlyWorkspace resta disinstallabile da App e Funzionalita'; correggere la causa e ripetere il setup."
+!define PROGRAMDATA_OWNER_HINT "La cartella ProgramData\OnlyWorkspace contiene elementi di un altro proprietario o collegamenti: verificarne il contenuto, eliminarla o correggerla, poi ripetere il setup. La configurazione non e' stata modificata."
 
 ; Policy del nuovo Outlook: se il valore non esisteva lo annota in UNINST_KEY, cosi' la disinstallazione
 ; toglie solo cio' che ha scritto il setup e lascia una policy aziendale preesistente.
@@ -300,6 +301,7 @@ Section "Add-in OnlyWorkspace" SecOnlyWorkspace
     InitPluginsDir
     SetOutPath "$PLUGINSDIR"
     File "ProgramFiles.ps1"
+    File "ProgramDataCheck.ps1"
     SetOutPath "$PLUGINSDIR\payload"
     ClearErrors
     File /r "${PUBLISH_DIR}\*.*"
@@ -332,10 +334,10 @@ Section "Add-in OnlyWorkspace" SecOnlyWorkspace
     ; Certificato pubblico solo tra gli editori attendibili: nessuna autorita' radice aggiunta al computer.
     ; Le versioni precedenti lo avevano messo anche in Root: lo si toglie (se manca, non e' un errore).
     DetailPrint "Rimozione del certificato OnlyApps dall'archivio Root lasciato da versioni precedenti..."
-    nsExec::ExecToLog 'certutil.exe -delstore "Root" "OnlyApps Code Signing"'
+    nsExec::ExecToLog '"$SYSDIR\certutil.exe" -delstore "Root" "OnlyApps Code Signing"'
     !insertmacro LogExecResult "Rimozione del certificato da Root (versioni precedenti)"
     DetailPrint "Importazione certificato pubblico OnlyApps tra gli editori attendibili..."
-    nsExec::ExecToLog 'certutil.exe -addstore -f "TrustedPublisher" "$INSTDIR\OnlyApps.cer"'
+    nsExec::ExecToLog '"$SYSDIR\certutil.exe" -addstore -f "TrustedPublisher" "$INSTDIR\OnlyApps.cer"'
     !insertmacro CheckExecResult "Importazione del certificato OnlyApps in TrustedPublisher" "${SETUP_RETRY_HINT}" ""
 
     ; Registrazione COM (RegAsm, IDTExtensibility2) e chiave Add-in in entrambe le viste del registro:
@@ -399,10 +401,22 @@ Function SetupConfiguration
     ; riporta ai soli permessi ereditati i file gia' presenti (aggiornamento).
     ; Un errore ferma il setup prima di scrivere la configurazione, che resta com'era. Niente /C: con /C icacls
     ; esce con 0 anche se un file non e' stato elaborato.
+    ; ProgramData lascia creare cartelle a ogni utente, che ne resta proprietario: una cartella o un file con un
+    ; altro proprietario, o un collegamento, ferma il setup prima e dopo la protezione (ProgramDataCheck.ps1).
+    ; Proprietario Administrators e DACL azzerata (/reset) prima delle concessioni: non restano ACE di altri.
     CreateDirectory "$ProgramDataDir\OnlyWorkspace"
-    nsExec::ExecToLog 'icacls.exe "$ProgramDataDir\OnlyWorkspace" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX'
+    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\ProgramDataCheck.ps1" -Path "$ProgramDataDir\OnlyWorkspace"'
+    !insertmacro CheckExecResult "Controllo del proprietario di ProgramData\OnlyWorkspace" "${PROGRAMDATA_OWNER_HINT}" ""
+    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$ProgramDataDir\OnlyWorkspace" /setowner *S-1-5-32-544'
+    !insertmacro CheckExecResult "Proprietario della cartella ProgramData\OnlyWorkspace (icacls)" "La configurazione esistente non e' stata modificata." ""
+    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$ProgramDataDir\OnlyWorkspace" /reset'
+    !insertmacro CheckExecResult "Azzeramento dei permessi di ProgramData\OnlyWorkspace (icacls)" "La configurazione esistente non e' stata modificata." ""
+    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$ProgramDataDir\OnlyWorkspace" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX'
     !insertmacro CheckExecResult "Protezione della cartella ProgramData\OnlyWorkspace (icacls)" "La configurazione esistente non e' stata modificata." ""
-    nsExec::ExecToLog 'icacls.exe "$ProgramDataDir\OnlyWorkspace\*" /reset /T /Q'
+    ; Seconda verifica: niente creato da altri tra il primo controllo e la protezione.
+    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\ProgramDataCheck.ps1" -Path "$ProgramDataDir\OnlyWorkspace"'
+    !insertmacro CheckExecResult "Controllo del proprietario di ProgramData\OnlyWorkspace" "${PROGRAMDATA_OWNER_HINT}" ""
+    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$ProgramDataDir\OnlyWorkspace\*" /reset /T /Q'
     !insertmacro CheckExecResult "Ripristino dei permessi dei file in ProgramData\OnlyWorkspace (icacls)" "La configurazione esistente non e' stata modificata." ""
 
     ${If} $ConfigParam != ""
@@ -496,9 +510,9 @@ Section "Uninstall"
 
     ; Rimozione certificato OnlyApps dagli archivi della macchina
     DetailPrint "Rimozione certificato OnlyApps da Root e TrustedPublisher..."
-    nsExec::ExecToLog 'certutil.exe -delstore "Root" "OnlyApps Code Signing"'
+    nsExec::ExecToLog '"$SYSDIR\certutil.exe" -delstore "Root" "OnlyApps Code Signing"'
     !insertmacro LogExecResult "Rimozione del certificato da Root"
-    nsExec::ExecToLog 'certutil.exe -delstore "TrustedPublisher" "OnlyApps Code Signing"'
+    nsExec::ExecToLog '"$SYSDIR\certutil.exe" -delstore "TrustedPublisher" "OnlyApps Code Signing"'
     !insertmacro LogExecResult "Rimozione del certificato da TrustedPublisher"
 
     ; Rimozione eventuale avvio automatico tray in HKCU

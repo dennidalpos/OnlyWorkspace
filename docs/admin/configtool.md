@@ -97,7 +97,7 @@ Un `secrets.bin` presente di zero byte è danneggiato: il caricamento fallisce s
 | Comando | Azione |
 | --- | --- |
 | `validate <config.json>` | Valida schema e policy |
-| `import <source.json> [target_dir] [--skip-test]` | Valida e importa la coppia configurazione/vault; senza `--skip-test` prova le connessioni |
+| `import <source.json> [target_dir] [--skip-test]` | Valida e importa la coppia configurazione/vault; senza `--skip-test` prova le connessioni. Una cartella di destinazione mancante viene creata con i permessi del setup (scrittura solo amministratori e SYSTEM): l'import va eseguito elevato |
 | `show [config_path]` | Mostra la configurazione con segreti mascherati |
 | `test [config_path]` | Prova gli endpoint dei profili |
 | `backup [dest.owbak] [config_dir]` | Salva `config.json`; con la cartella standard le chiavi (per utente) restano fuori e si reinseriscono dopo un ripristino, con una cartella scelta salva anche `secrets.bin` |

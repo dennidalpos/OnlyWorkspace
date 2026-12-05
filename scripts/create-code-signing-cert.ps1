@@ -68,8 +68,9 @@ try {
     }
 }
 finally {
-    # Rimuove il certificato temporaneo da Cert:\CurrentUser\My per evitare proliferazione
-    Remove-Item -Path "Cert:\CurrentUser\My\$($cert.Thumbprint)" -Force -ErrorAction SilentlyContinue
+    # Rimuove il certificato temporaneo da Cert:\CurrentUser\My con la sua chiave privata: senza -DeleteKey la chiave
+    # resterebbe nell'archivio chiavi dell'utente, fuori dal PFX protetto da password.
+    Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey -Force -ErrorAction SilentlyContinue
 }
 
 Write-Host "==> Operazione completata con successo." -ForegroundColor Green

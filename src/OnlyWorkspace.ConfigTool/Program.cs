@@ -411,10 +411,8 @@ internal static class Program
 
         if (!AuthenticateWrite(targetDir)) return 1;
 
-        if (!Directory.Exists(targetDir))
-        {
-            Directory.CreateDirectory(targetDir);
-        }
+        // The installer's ACL, not ProgramData's inherited create-file right for every user (#54).
+        ElevatedConfigWriter.EnsureProtectedDirectory(targetDir);
 
         string rawJson = File.ReadAllText(srcPath);
         using var doc = JsonDocument.Parse(rawJson);
