@@ -216,7 +216,7 @@ internal static class Program
     /// </summary>
     private static int HandleInstallModel(string[] args) => IsElevated() ? InstallModel(args) : 1;
 
-    internal static int InstallModel(string[] args, string? targetOverride = null)
+    internal static int InstallModel(string[] args, string? targetOverride = null, OnlyWorkspace.Infrastructure.Privacy.PiiModelSource? sourceOverride = null)
     {
         if (args.Length != 2) return 1;
         string stagingDir = Path.GetFullPath(args[1]);
@@ -226,7 +226,10 @@ internal static class Program
         {
             string? target = targetOverride ?? OnlyWorkspace.Infrastructure.Privacy.PiiRecognizerClient.InstalledModelDirectory();
             if (target == null) throw new InvalidOperationException("Riconoscitore locale non installato.");
-            OnlyWorkspace.Infrastructure.Privacy.PiiModelInstaller.Install(stagingDir, target);
+            // Verified against the model fixed in the product, never against the user's model.json alone (#57).
+            var expected = sourceOverride ?? OnlyWorkspace.Infrastructure.Privacy.PiiModelSource.Default
+                ?? throw new InvalidOperationException("Nessun modello previsto in questa versione.");
+            OnlyWorkspace.Infrastructure.Privacy.PiiModelInstaller.Install(stagingDir, target, expected);
             ElevatedConfigWriter.WriteResult(stagingDir, ElevatedConfigWriter.ResultFileName, "OK");
             return 0;
         }

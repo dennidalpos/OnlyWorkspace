@@ -128,7 +128,7 @@ public sealed class PiiModelInstallerTests : IDisposable
         File.WriteAllText(Path.Combine(staging, "planted.txt"), "not listed");
         Directory.CreateDirectory(target);
         File.WriteAllText(Path.Combine(target, "old.bin"), "previous model");
-        PiiModelInstaller.Install(staging, target);
+        PiiModelInstaller.Install(staging, target, source);
         Assert.Equal(new[] { "config.json", "model.json", "model.onnx", "tokenizer.json" }, Directory.GetFiles(target).Select(Path.GetFileName).OrderBy(n => n).ToArray());
         Assert.False(Directory.Exists(target + ".old")); Assert.False(Directory.Exists(target + ".new"));
         PiiModelPackage.Verify(target);
@@ -140,7 +140,7 @@ public sealed class PiiModelInstallerTests : IDisposable
         var source = Source(); string staging = Path.Combine(_root, "staging"), target = Path.Combine(_root, "recognizer", "model");
         Assert.Equal(PiiModelState.Missing, PiiModelStatus.Check(target, source).State);
         await PiiModelInstaller.DownloadAsync(source, staging, Host(source));
-        PiiModelInstaller.Install(staging, target);
+        PiiModelInstaller.Install(staging, target, source);
         var ready = PiiModelStatus.Check(target, source);
         Assert.Equal(PiiModelState.Ready, ready.State); Assert.False(ready.NeedsInstall);
 
@@ -162,14 +162,71 @@ public sealed class PiiModelInstallerTests : IDisposable
         try
         {
             await PiiModelInstaller.DownloadAsync(source, staging, Host(source));
-            Assert.Equal(0, OnlyWorkspace.ConfigTool.Program.InstallModel(new[] { "install-model", staging }, target));
+            Assert.Equal(0, OnlyWorkspace.ConfigTool.Program.InstallModel(new[] { "install-model", staging }, target, source));
             PiiModelPackage.Verify(target);
             Assert.Equal("OK", File.ReadAllText(Path.Combine(staging, "result.txt")));
             string notStaging = Path.Combine(_root, "elsewhere"); Directory.CreateDirectory(notStaging);
-            Assert.NotEqual(0, OnlyWorkspace.ConfigTool.Program.InstallModel(new[] { "install-model", notStaging }, Path.Combine(_root, "other")));
+            Assert.NotEqual(0, OnlyWorkspace.ConfigTool.Program.InstallModel(new[] { "install-model", notStaging }, Path.Combine(_root, "other"), source));
             Assert.False(Directory.Exists(Path.Combine(_root, "other")));
         }
         finally { OnlyWorkspace.ConfigTool.Services.ElevatedConfigWriter.DeleteStagingDirectory(staging); }
+    }
+
+    /// <summary>The staging folder belongs to the user: a model.json rewritten for other weights is self-consistent.</summary>
+    private static void ReplaceWithForeignModel(string staging)
+    {
+        byte[] foreign = Encoding.UTF8.GetBytes("weights chosen by the user");
+        File.WriteAllBytes(Path.Combine(staging, "model.onnx"), foreign);
+        string manifest = Path.Combine(staging, PiiModelPackage.ManifestFileName);
+        var package = System.Text.Json.JsonSerializer.Deserialize<PiiModelPackage>(File.ReadAllText(manifest))!;
+        package.Sha256 = Hash(foreign);
+        File.WriteAllText(manifest, System.Text.Json.JsonSerializer.Serialize(package));
+        PiiModelPackage.Verify(staging);
+    }
+
+    [Fact]
+    public async Task Install_RefusesASelfConsistentStagingWithAnotherModel()
+    {
+        // #57: the elevated step used to trust the model.json of the user's own staging folder.
+        var source = Source(); string staging = Path.Combine(_root, "staging"), target = Path.Combine(_root, "recognizer", "model");
+        await PiiModelInstaller.DownloadAsync(source, staging, Host(source));
+        ReplaceWithForeignModel(staging);
+        Directory.CreateDirectory(target);
+        File.WriteAllText(Path.Combine(target, "old.bin"), "previous model");
+        Assert.Throws<DataEgressBlockedException>(() => PiiModelInstaller.Install(staging, target, source));
+        Assert.Equal("previous model", File.ReadAllText(Path.Combine(target, "old.bin")));
+        Assert.False(Directory.Exists(target + ".new"));
+    }
+
+    [Fact]
+    public async Task InstallModelCommand_RefusesAModelOtherThanTheFixedOne()
+    {
+        var source = Source(); string target = Path.Combine(_root, "recognizer", "model");
+        string staging = OnlyWorkspace.ConfigTool.Services.ElevatedConfigWriter.CreateStagingDirectory();
+        try
+        {
+            await PiiModelInstaller.DownloadAsync(source, staging, Host(source));
+            ReplaceWithForeignModel(staging);
+            Assert.NotEqual(0, OnlyWorkspace.ConfigTool.Program.InstallModel(new[] { "install-model", staging }, target, source));
+            Assert.False(Directory.Exists(target));
+        }
+        finally { OnlyWorkspace.ConfigTool.Services.ElevatedConfigWriter.DeleteStagingDirectory(staging); }
+    }
+
+    [Fact]
+    public async Task Client_WithTheFixedSource_RefusesAnIntactButDifferentModel()
+    {
+        var source = Source(); string staging = Path.Combine(_root, "staging");
+        await PiiModelInstaller.DownloadAsync(source, staging, Host(source));
+        ReplaceWithForeignModel(staging);
+        using var client = new PiiRecognizerClient(staging, new UnusedChannels(), null, source);
+        var ex = Assert.Throws<DataEgressBlockedException>(() => _ = client.ModelRevision);
+        Assert.Contains("diverso da quello previsto", ex.Message);
+    }
+
+    private sealed class UnusedChannels : INerChannelFactory
+    {
+        public INerChannel Open(PiiModelPackage model, CancellationToken token) => throw new InvalidOperationException("No process for a refused model.");
     }
 
     [Fact]
@@ -193,7 +250,7 @@ public sealed class PiiModelInstallerTests : IDisposable
         Directory.CreateDirectory(target);
         File.WriteAllText(Path.Combine(target, "old.bin"), "previous model");
         File.WriteAllText(Path.Combine(staging, "model.onnx"), "tampered after the download");
-        Assert.Throws<DataEgressBlockedException>(() => PiiModelInstaller.Install(staging, target));
+        Assert.Throws<DataEgressBlockedException>(() => PiiModelInstaller.Install(staging, target, source));
         Assert.Equal("previous model", File.ReadAllText(Path.Combine(target, "old.bin")));
         Assert.False(Directory.Exists(target + ".new"));
     }

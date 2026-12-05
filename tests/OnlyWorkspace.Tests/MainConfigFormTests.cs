@@ -553,6 +553,62 @@ public sealed class MainConfigFormTests
         });
     }
 
+    /// <summary>Another writer (another window, a restore, a consent withdrawn) changes config.json behind this window.</summary>
+    private static void ChangeBehindTheWindow(string directory, string displayName)
+    {
+        var service = new FileConfigurationService(directory, directory);
+        var config = service.LoadConfiguration();
+        config.Profiles.Single(p => p.Id == "a").DisplayName = displayName;
+        service.SaveConfiguration(config);
+    }
+
+    [Fact]
+    public void ReopenedWindowWithoutEdits_ReloadsAFileChangedElsewhere()
+    {
+        // #57: the window reopened from the tray kept the old values and a later save wrote them back.
+        OnSta(directory =>
+        {
+            Write(directory, new WorkspaceConfig { DefaultProfile = "a", Profiles = new() { Local("a") } }, new() { ["profile_a_token"] = "s1" });
+            using var form = new MainConfigForm(directory, null, directory);
+            Assert.False(form.ReloadIfChangedOnDisk());
+            ChangeBehindTheWindow(directory, "changed elsewhere");
+            Assert.True(form.ReloadIfChangedOnDisk());
+            Assert.Equal("changed elsewhere", Field<TextBox>(form, "_txtDisplayName").Text);
+            Assert.Equal(true, Call(form, "SaveActiveConfiguration"));
+            Assert.Equal("changed elsewhere", new FileConfigurationService(directory, directory).LoadConfiguration().Profiles.Single().DisplayName);
+        });
+    }
+
+    [Theory]
+    [InlineData(DialogResult.Cancel)]
+    [InlineData(DialogResult.Yes)]
+    [InlineData(DialogResult.No)]
+    public void SaveAfterAChangeElsewhere_AsksBeforeOverwriting(DialogResult choice)
+    {
+        OnSta(directory =>
+        {
+            Write(directory, new WorkspaceConfig { DefaultProfile = "a", Profiles = new() { Local("a") } }, new() { ["profile_a_token"] = "s1" });
+            using var form = new MainConfigForm(directory, null, directory);
+            int asked = 0;
+            form.ConfigChangedChoice = () => { asked++; return choice; };
+            Field<TextBox>(form, "_txtDisplayName").Text = "edited here";
+            Assert.False(form.ReloadIfChangedOnDisk());
+            ChangeBehindTheWindow(directory, "changed elsewhere");
+
+            Assert.Equal(choice == DialogResult.No, Call(form, "SaveActiveConfiguration"));
+            Assert.Equal(1, asked);
+            string onDisk = new FileConfigurationService(directory, directory).LoadConfiguration().Profiles.Single().DisplayName;
+            Assert.Equal(choice == DialogResult.No ? "edited here" : "changed elsewhere", onDisk);
+            if (choice == DialogResult.Yes) Assert.Equal("changed elsewhere", Field<TextBox>(form, "_txtDisplayName").Text);
+            // The file just written or reloaded is the new reference: the next save does not ask again.
+            if (choice != DialogResult.Cancel)
+            {
+                Assert.Equal(true, Call(form, "SaveActiveConfiguration"));
+                Assert.Equal(1, asked);
+            }
+        });
+    }
+
     [Fact]
     public void RenamedProfile_MovesItsKey()
     {

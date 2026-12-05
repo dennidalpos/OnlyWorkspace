@@ -38,7 +38,8 @@ public sealed class PiiModelStatus
         return new PiiModelStatus(PiiModelState.Ready, package.Revision);
     }
 
-    private static bool Matches(PiiModelPackage package, PiiModelSource source)
+    /// <summary>The manifest names exactly the files and hashes of <paramref name="source"/>.</summary>
+    public static bool Matches(PiiModelPackage package, PiiModelSource source)
     {
         var model = source.Files.Find(f => string.Equals(f.LocalName, source.ModelFile, StringComparison.OrdinalIgnoreCase));
         if (model == null || !string.Equals(package.File, model.LocalName, StringComparison.OrdinalIgnoreCase) ||

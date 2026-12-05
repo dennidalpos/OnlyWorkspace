@@ -37,6 +37,10 @@ public sealed partial class MainConfigForm : Form
     private ProfileEditor? _profileEditor;
     private ProfileEditor Profiles => _profileEditor ??= new ProfileEditor(() => _config, _inMemorySecrets, _inMemoryWebSecrets);
     private bool _isDirty;
+    /// <summary>SHA-256 of config.json when this window last read or wrote it: another writer is detected before a save (#57).</summary>
+    private string? _loadedDigest;
+    /// <summary>Answer to "config.json changed since it was loaded": Yes reloads, No overwrites, anything else cancels. Replaced in tests.</summary>
+    internal Func<DialogResult>? ConfigChangedChoice;
     private bool _isLocked;
     private readonly Dictionary<Control, bool> _lockedControls = new();
     private bool _isLoading;
@@ -826,8 +830,28 @@ public sealed partial class MainConfigForm : Form
         return card;
     }
 
+    private string ConfigFileDigest()
+    {
+        try { return ConfigurationBackupService.StagedDigest(Path.Combine(_configDir, "config.json")); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "?"; }
+    }
+
+    /// <summary>
+    /// A window shown again from the tray keeps what it loaded earlier: without unsaved edits it reads the file again
+    /// when another writer changed it (for example a consent withdrawn elsewhere), so a later save cannot undo that (#57).
+    /// </summary>
+    internal bool ReloadIfChangedOnDisk()
+    {
+        if (_isDirty || _elevationBusy || ConfigFileDigest() == _loadedDigest) return false;
+        LoadActiveConfiguration();
+        LogActivity("Configurazione ricaricata: il file era cambiato mentre la finestra era nascosta.");
+        return true;
+    }
+
     private void LoadActiveConfiguration()
     {
+        // Read before the load: a change made while loading also counts as a change at save time.
+        _loadedDigest = ConfigFileDigest();
         _loadProblem = null;
         _fileShown = false;
         _inMemorySecrets.Clear();
@@ -1095,6 +1119,23 @@ public sealed partial class MainConfigForm : Form
         foreach (var warning in validation.Warnings) LogActivity("[AVVISO] " + warning);
 
         string configPath = Path.Combine(_configDir, "config.json");
+        if (ConfigFileDigest() != _loadedDigest)
+        {
+            var choice = ConfigChangedChoice?.Invoke() ?? CopyableMessageBox.Show(this,
+                "config.json è stato modificato da un altro programma o da un'altra finestra dopo che questa lo ha letto " +
+                "(ad esempio un consenso ritirato). Salvando ora quelle modifiche andrebbero perse.\n\n" +
+                "• Ricarica: mostra il file attuale e scarta le modifiche di questa finestra.\n" +
+                "• Sovrascrivi: salva comunque i valori di questa finestra.\n• Annulla: non salva.",
+                "Configurazione cambiata", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, "Ricarica", "Sovrascrivi", "Annulla");
+            if (choice == DialogResult.Yes)
+            {
+                LoadActiveConfiguration();
+                LogActivity("Salvataggio annullato: ricaricata la configurazione modificata altrove.");
+                return false;
+            }
+            if (choice != DialogResult.No) return false;
+            LogActivity("[AVVISO] config.json era cambiato altrove: sovrascritto su scelta dell'utente.");
+        }
         try
         {
             if (!_requiresElevation)
@@ -1116,6 +1157,7 @@ public sealed partial class MainConfigForm : Form
             }
 
             _isDirty = false;
+            _loadedDigest = ConfigFileDigest();
             UpdateTitle();
             _trayContext?.UpdateProfileStatus();
 

@@ -282,7 +282,11 @@ public sealed class TrayApplicationContext : ApplicationContext
         }
 
         bool reopened = !_mainForm.Visible;
-        if (reopened) _mainForm.ResetViewForReopen();
+        if (reopened)
+        {
+            _mainForm.ReloadIfChangedOnDisk();
+            _mainForm.ResetViewForReopen();
+        }
         _mainForm.Show();
         _mainForm.EnsureOnScreen();
         _mainForm.Activate();

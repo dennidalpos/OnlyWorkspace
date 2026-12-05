@@ -35,14 +35,17 @@ public sealed class PiiRecognizerClient : INerRecognizer, IDisposable
     private INerChannel? _channel;
     private PiiModelPackage? _verified;
     private string _stamp = string.Empty;
+    private readonly PiiModelSource? _expected;
 
     /// <summary>Extra time for the first request on a freshly started process only (JIT, hash check and load of the 1.2 GB model, pipe: about 18 s measured); #298, #289.</summary>
     public static readonly TimeSpan DefaultColdStartMargin = TimeSpan.FromSeconds(30);
     private readonly TimeSpan _coldStartMargin;
 
-    public PiiRecognizerClient(string modelDirectory, INerChannelFactory channels, TimeSpan? coldStartMargin = null)
+    /// <param name="expected">The model fixed in the product: an intact folder with another manifest is refused (#57). Null checks only the manifest.</param>
+    public PiiRecognizerClient(string modelDirectory, INerChannelFactory channels, TimeSpan? coldStartMargin = null, PiiModelSource? expected = null)
     {
         _modelDirectory = modelDirectory ?? throw new ArgumentNullException(nameof(modelDirectory));
+        _expected = expected;
         _channels = channels ?? throw new ArgumentNullException(nameof(channels));
         _coldStartMargin = coldStartMargin ?? DefaultColdStartMargin;
     }
@@ -51,7 +54,7 @@ public sealed class PiiRecognizerClient : INerRecognizer, IDisposable
     public static PiiRecognizerClient? CreateInstalled(string modelDirectory)
     {
         var helper = FindHelper();
-        return helper == null ? null : new PiiRecognizerClient(modelDirectory, new PiiRecognizerProcess(helper, modelDirectory));
+        return helper == null ? null : new PiiRecognizerClient(modelDirectory, new PiiRecognizerProcess(helper, modelDirectory), null, PiiModelSource.Default);
     }
 
     /// <summary>The model folder next to the recognizer: under the install folder, so only an administrator can replace it.</summary>
@@ -106,6 +109,8 @@ public sealed class PiiRecognizerClient : INerRecognizer, IDisposable
         Close();
         _verified = null;
         var verified = PiiModelPackage.Verify(_modelDirectory);
+        if (_expected != null && !PiiModelStatus.Matches(verified, _expected))
+            throw new DataEgressBlockedException("Modello del riconoscimento locale diverso da quello previsto: nessun dato inviato.");
         _verified = verified;
         _stamp = Stamp(manifest) + "|" + Stamp(verified.Path);
         return verified;

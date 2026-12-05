@@ -80,10 +80,14 @@ public static class PiiModelInstaller
     /// <summary>
     /// Replaces <paramref name="targetDir"/> with the verified content of <paramref name="stagingDir"/>. The old folder is put back
     /// if anything fails. Run elevated: the target is under the install folder, which only administrators can write.
+    /// The staging folder, model.json included, belongs to the user: the copy must be the model fixed in
+    /// <paramref name="expected"/> (Ready), not just match its own manifest (#57).
     /// </summary>
-    public static void Install(string stagingDir, string targetDir)
+    public static void Install(string stagingDir, string targetDir, PiiModelSource expected)
     {
-        PiiModelPackage.Verify(stagingDir);
+        if (expected == null) throw new ArgumentNullException(nameof(expected));
+        if (!PiiModelStatus.Matches(PiiModelPackage.Verify(stagingDir), expected))
+            throw new DataEgressBlockedException("Il modello scaricato non è quello previsto dal prodotto: nessuna installazione.");
         string fresh = targetDir.TrimEnd('\\') + ".new", old = targetDir.TrimEnd('\\') + ".old";
         DeleteTree(fresh); DeleteTree(old);
         Directory.CreateDirectory(fresh);
@@ -94,7 +98,8 @@ public static class PiiModelInstaller
             var names = new List<string> { PiiModelPackage.ManifestFileName, package.File };
             names.AddRange(package.Companions.Keys);
             foreach (var name in names) File.Copy(Path.Combine(stagingDir, name), Path.Combine(fresh, name));
-            PiiModelPackage.Verify(fresh);
+            if (PiiModelStatus.Check(fresh, expected).State != PiiModelState.Ready)
+                throw new DataEgressBlockedException("Il modello copiato non è quello previsto dal prodotto: nessuna installazione.");
         }
         catch { DeleteTree(fresh); throw; }
         bool moved = false;
