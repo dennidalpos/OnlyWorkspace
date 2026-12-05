@@ -91,6 +91,10 @@ public sealed class ArchiveSearchFormTests
                 var from = (DateFilterBox)fields["FactDueFrom"]; from.Value = new DateTime(2026, 11, 1); from.Checked = true;
                 var to = (DateFilterBox)fields["FactDueTo"]; to.Value = new DateTime(2026, 11, 30); to.Checked = true;
                 var query = form.CreateQuery();
+                // #53: the search reads only the saved mailbox choice; without one it reads none, never all.
+                Assert.True(query.Stores.IsNone);
+                var scoped = form.CreateQuery(OnlyWorkspace.Core.Archive.StoreScope.Only(new[] { "store-allowed" }));
+                Assert.True(scoped.Stores.Allows("store-allowed")); Assert.False(scoped.Stores.Allows("store-excluded"));
                 Assert.Equal(2, query.FactFilters.Count);
                 Assert.Equal(1000m, query.FactFilters[0].AmountMin); Assert.Equal(1000.01m, query.FactFilters[0].AmountMax); Assert.Equal("EUR", query.FactFilters[0].Currency);
                 Assert.Equal(OnlyWorkspace.Core.Archive.ArchiveFactKind.Deadline, query.FactFilters[1].Kind);

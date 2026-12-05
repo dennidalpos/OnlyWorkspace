@@ -94,8 +94,12 @@ public partial class TaskPaneCoordinator
     /// <summary>
     /// Emails read by the latest analysis: its follow-up questions are answered on them without reading the mailbox
     /// again. Only one is kept (whole originals can be large) and a new chat or conversation drops it.
+    /// The policy key of the profile that read them travels with them: a question after a change of profile or data
+    /// policy would send texts read under other permissions (#53), so it is refused and the emails are dropped.
     /// </summary>
-    private (string Id, MailEvidencePack Pack)? _analysisEvidence;
+    private (string Id, MailEvidencePack Pack, string PolicyKey)? _analysisEvidence;
+
+    internal const string AnalysisPolicyChangedMessage = "La destinazione o i permessi dei dati sono cambiati dopo l'analisi: le email lette non vengono riusate. Avvia una nuova ricerca.";
 
     private bool AttachmentContentAllowed(LlmProfileConfig profile) => profile.SendsAttachmentText;
 
@@ -969,7 +973,7 @@ public partial class TaskPaneCoordinator
                         result.Append("\n\n").Append(answerText);
                         PostStream(turn, new { type = "stream_chunk", chunk = "\n\n" + answerText });
                         analysisId = Guid.NewGuid().ToString("N");
-                        _analysisEvidence = (analysisId, pack);
+                        _analysisEvidence = (analysisId, pack, ConversationPolicy.Key(activeProfile));
                     }, chunk => PostStream(turn, new { type = "stream_chunk", chunk }));
                 }
             }
@@ -1153,6 +1157,13 @@ public partial class TaskPaneCoordinator
         if (analysisId == null || _analysisEvidence is not { } kept || kept.Id != analysisId)
         {
             Toast("L'analisi originale non è più disponibile. Avvia una nuova ricerca.", "error");
+            return;
+        }
+        var current = GetActiveProfile();
+        if (current == null || ConversationPolicy.Key(current) != kept.PolicyKey)
+        {
+            _analysisEvidence = null;
+            Toast(AnalysisPolicyChangedMessage, "error");
             return;
         }
         var pack = kept.Pack;

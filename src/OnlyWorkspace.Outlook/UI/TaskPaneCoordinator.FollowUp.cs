@@ -64,6 +64,8 @@ public partial class TaskPaneCoordinator
                     },
                     GetArchivedBodyAsync = async (reference, token) =>
                     {
+                        // A reference outside the allowed mailboxes is not read, whatever produced it (#53).
+                        if (reference.EntryId != selected.EntryId && !(await AllowedStoresAsync()).Allows(reference.StoreId)) return null;
                         var archive = _owner.CurrentArchive?.Db;
                         var stored = archive == null ? null : await archive.GetOriginalAsync(reference.EntryId, reference.StoreId ?? "", token);
                         if (stored == null) return null;
@@ -101,6 +103,9 @@ public partial class TaskPaneCoordinator
             finally { _owner.EndOperation(cts); }
         }
 
+        private async Task<StoreScope> AllowedStoresAsync() =>
+            _owner.CurrentArchive is { } indexer ? await indexer.GetAllowedSearchStoresAsync() : StoreScope.None();
+
         private static FollowUpMail FollowUpMailOf(SelectedEmailInfo email, bool includeThread) => new()
         {
             EntryId = email.EntryId,
@@ -118,27 +123,15 @@ public partial class TaskPaneCoordinator
         {
             var archive = _owner.CurrentArchive is { } indexer ? await indexer.OpenForSearchAsync() : null;
             if (archive == null) return null;
+            // Only the mailboxes the user allowed: an excluded one is never searched or read before the purge (#53).
+            var allowed = await AllowedStoresAsync();
+            if (allowed.IsNone) return null;
 
             var party = await archive.CounterpartyOfEmailAsync(email.EntryId, email.StoreId, ct);
             if (!party.HasValue && !string.IsNullOrWhiteSpace(email.SenderEmail)) party = await archive.CounterpartyOfAsync(email.SenderEmail, ct);
-            var subject = FollowUpMatcher.NormalizeSubject(email.Subject);
-            var references = FollowUpMatcher.References(email.Subject + "\n" + email.Body);
             var candidates = new List<ArchiveHit>();
-            if (subject.Length >= 4) candidates.AddRange(await archive.SearchAsync(new ArchiveQuery
-            {
-                CounterpartyId = party,
-                Subject = subject,
-                ToUtc = email.ReceivedTime.ToUniversalTime().AddSeconds(-1),
-                Max = 60
-            }, ct));
-            foreach (var reference in references.Take(2))
-                candidates.AddRange(await archive.SearchAsync(new ArchiveQuery
-                {
-                    CounterpartyId = party,
-                    Text = reference,
-                    ToUtc = email.ReceivedTime.ToUniversalTime().AddSeconds(-1),
-                    Max = 30
-                }, ct));
+            foreach (var query in FollowUpMatcher.ArchiveQueries(email.Subject, email.Body, party, email.ReceivedTime, allowed))
+                candidates.AddRange((await archive.SearchAsync(query, ct)).Where(hit => allowed.Allows(hit.StoreId)));
             return new FollowUpArchiveResult { SameParty = party.HasValue, Candidates = candidates };
         }
     }

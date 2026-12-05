@@ -17,6 +17,26 @@ public sealed class FollowUpMatcherTests
     }
 
     [Fact]
+    public void ArchiveQueries_ReadOnlyTheAllowedMailboxes()
+    {
+        // #53: the queries used to leave Stores at its default (all), so excluded mailboxes were searched and read.
+        var allowed = OnlyWorkspace.Core.Archive.StoreScope.Only(new[] { "store-allowed" });
+        var received = new DateTime(2026, 11, 20, 10, 0, 0, DateTimeKind.Utc);
+        var queries = FollowUpMatcher.ArchiveQueries("Re: Ordine 778899", "Rif. ABC-1234", 7, received, allowed);
+        Assert.Equal(3, queries.Count);
+        Assert.All(queries, q =>
+        {
+            Assert.False(q.Stores.IsAll);
+            Assert.True(q.Stores.Allows("store-allowed"));
+            Assert.False(q.Stores.Allows("store-excluded"));
+            Assert.Equal(7, q.CounterpartyId);
+            Assert.Equal(received.AddSeconds(-1), q.ToUtc);
+        });
+        Assert.NotSame(queries[0].Stores, allowed);
+        Assert.Empty(FollowUpMatcher.ArchiveQueries("Re: Ordine 778899", "Rif. ABC-1234", 7, received, OnlyWorkspace.Core.Archive.StoreScope.None()));
+    }
+
+    [Fact]
     public void CommonWords_AreNotReferences_AndItalianPrefixesAreRemoved()
     {
         Assert.Empty(FollowUpMatcher.References("Con riferimento alla vostra, ho inviato quanto ordinato. Ordine della settimana, possibile?"));

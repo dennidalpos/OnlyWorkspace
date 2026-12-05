@@ -760,7 +760,20 @@ try {
 
     # A114: only the latest analysis keeps its emails; Nuova chat and another conversation drop them.
     $evidenceField = $type.GetField('_analysisEvidence', $flags)
-    $kept = [ValueTuple[string,OnlyWorkspace.Core.Agents.MailEvidencePack]]::new('a114', $pack)
+    $evidenceKey = [OnlyWorkspace.Core.Privacy.ConversationPolicy]::Key((Call 'GetActiveProfile' @()))
+    $kept = [ValueTuple[string,OnlyWorkspace.Core.Agents.MailEvidencePack,string]]::new('a114', $pack, $evidenceKey)
+    # #53: emails read under another profile or data policy are never reused, and a policy change drops them.
+    $evidenceField.SetValue($script:coordinator, [ValueTuple[string,OnlyWorkspace.Core.Agents.MailEvidencePack,string]]::new('a53', $pack, 'stale-policy'))
+    $beforeStale = $pending.Count
+    $staleQuestion = Call 'ExecuteAnalysisQuestionAsync' @('Quanto resta?', 'a53')
+    if ($null -ne $staleQuestion) { [void](Wait-PaneTask $staleQuestion) }
+    $staleMessages = @($pending | Select-Object -Skip $beforeStale | ForEach-Object { $_ | ConvertFrom-Json })
+    Assert-Pass ($null -eq $evidenceField.GetValue($script:coordinator)) 'Analysis emails survived a policy change'
+    Assert-Pass (@($staleMessages | Where-Object { $_.type -eq 'toast' -and $_.message -like '*permessi dei dati sono cambiati*' }).Count -eq 1) 'A question after a policy change was not refused'
+    Assert-Pass (@($staleMessages | Where-Object { $_.type -eq 'stream_start' }).Count -eq 0) 'A question started on emails read under another policy'
+    $evidenceField.SetValue($script:coordinator, $kept)
+    $null = Call 'InvalidatePolicyOperations' @()
+    Assert-Pass ($null -eq $evidenceField.GetValue($script:coordinator)) 'A policy invalidation kept the analysis emails'
     $evidenceField.SetValue($script:coordinator, $kept)
     $null = Call 'StartNewChat' @()
     Assert-Pass ($null -eq $evidenceField.GetValue($script:coordinator)) 'Nuova chat kept the analysis emails'

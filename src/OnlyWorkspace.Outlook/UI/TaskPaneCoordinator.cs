@@ -1905,6 +1905,8 @@ public partial class TaskPaneCoordinator : IDisposable
         _turn++;
         CancelActiveTask();
         _replay.ClearTurn();
+        // Emails read under the old policy (attachment text included) never feed a request under the new one (#53).
+        _analysisEvidence = null;
     }
 
     private void EnsureProfileCurrent(LlmProfileConfig profile)

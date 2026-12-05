@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using OnlyWorkspace.Core.Archive;
 
 namespace OnlyWorkspace.Core.Agents;
 
@@ -22,6 +23,23 @@ public static class FollowUpMatcher
 
     public static IReadOnlyList<string> References(string text) => ReferencePattern.Matches((text ?? string.Empty).Substring(0, Math.Min((text ?? string.Empty).Length, 6000)))
         .Cast<Match>().Select(m => m.Groups[1].Value.ToUpperInvariant()).Distinct().Take(3).ToList();
+
+    /// <summary>
+    /// The archive searches of a follow-up: same subject and up to two references, before the email, and only in the
+    /// mailboxes the user allowed (#53). Without allowed mailboxes there is nothing to search.
+    /// </summary>
+    public static IReadOnlyList<ArchiveQuery> ArchiveQueries(string subject, string body, long? counterparty, DateTime received, StoreScope allowed)
+    {
+        if (allowed == null || allowed.IsNone) return Array.Empty<ArchiveQuery>();
+        var queries = new List<ArchiveQuery>();
+        var before = received.ToUniversalTime().AddSeconds(-1);
+        StoreScope Scope() => new() { Kind = allowed.Kind, StoreIds = new List<string>(allowed.StoreIds ?? new List<string>()) };
+        string normalized = NormalizeSubject(subject);
+        if (normalized.Length >= 4) queries.Add(new ArchiveQuery { CounterpartyId = counterparty, Subject = normalized, ToUtc = before, Max = 60, Stores = Scope() });
+        foreach (var reference in References(subject + "\n" + body).Take(2))
+            queries.Add(new ArchiveQuery { CounterpartyId = counterparty, Text = reference, ToUtc = before, Max = 30, Stores = Scope() });
+        return queries;
+    }
 
     public static string? Relation(string selectedSubject, string candidateSubject, string candidatePreview,
         IReadOnlyCollection<string> references, bool sameParty)

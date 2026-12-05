@@ -402,7 +402,8 @@ public sealed class ArchiveSearchForm : Form
         if (Client is not { } client) return;
         if (reset) _offset = 0;
         int version = ++_searchVersion;
-        var query = CreateQuery();
+        // The profile's saved mailbox choice: an excluded mailbox is not shown before the purge removes it (#53).
+        var query = CreateQuery(ArchiveScope.ParseStores(await client.GetMetaAsync(ArchiveScope.StoresKey, _lifetime.Token)));
         _searchStatus.Text = "Ricerca in corso…";
         var hits = await client.SearchAsync(query);
         if (_lifetime.IsCancellationRequested || version != _searchVersion) return;
@@ -423,7 +424,8 @@ public sealed class ArchiveSearchForm : Form
         : offset > 0 ? "Nessun altro risultato"
         : "Nessun risultato: prova con meno parole o togli un filtro";
 
-    internal ArchiveQuery CreateQuery()
+    /// <param name="stores">Mailboxes the query may read; none when not given.</param>
+    internal ArchiveQuery CreateQuery(StoreScope? stores = null)
     {
         decimal? Amount(string value)
         {
@@ -432,7 +434,7 @@ public sealed class ArchiveSearchForm : Form
             if (normalized == null) throw new ArgumentException("Importo non valido o ambiguo. Usa per esempio 1000,00.");
             return decimal.Parse(normalized, CultureInfo.InvariantCulture);
         }
-        var query = new ArchiveQuery { Text = _query.Text, Max = PageSize, Offset = _offset, IncludeFacts = true };
+        var query = new ArchiveQuery { Text = _query.Text, Max = PageSize, Offset = _offset, IncludeFacts = true, Stores = stores ?? StoreScope.None() };
         decimal? min = Amount(_amountMin.Text), max = Amount(_amountMax.Text);
         if (min > max) throw new ArgumentException("L'importo minimo supera il massimo.");
         string currency = _currency.Text.Trim().ToUpperInvariant();
@@ -550,7 +552,9 @@ public sealed class ArchiveSearchForm : Form
     private async Task ShowFlowAsync()
     {
         if (Selected is not { } hit || Client is not { } client) return;
-        var flow = await client.GetFlowAsync(new ArchiveFlowSeed { Id = hit.Id, EntryId = hit.EntryId, StoreId = hit.StoreId });
+        var stores = ArchiveScope.ParseStores(await client.GetMetaAsync(ArchiveScope.StoresKey, _lifetime.Token));
+        if (!stores.Allows(hit.StoreId)) return;
+        var flow = await client.GetFlowAsync(new ArchiveFlowSeed { Id = hit.Id, EntryId = hit.EntryId, StoreId = hit.StoreId, Stores = stores });
         var names = (await client.GetStoreCoverageAsync(_lifetime.Token)).ToDictionary(s => s.StoreId, StoreLabel, StringComparer.OrdinalIgnoreCase);
         string Mailbox(string storeId) => names.TryGetValue(storeId, out var name) ? name : "cassetta non più inventariata";
         var lines = new List<string>
