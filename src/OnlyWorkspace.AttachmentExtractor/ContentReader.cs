@@ -31,6 +31,8 @@ internal static partial class ContentReader
 
         var type = FileSignature.Detect(header, read);
         var ext = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+        // Acrobat accepts the header anywhere in the first 1024 bytes (PDF Reference 1.7, Appendix H implementation notes); #56.
+        if (type == null && ext == "pdf" && PdfHeaderWithin(path)) type = "pdf";
         var text = new LimitedText(maxChars);
         result ??= new AttachmentExtraction();
         try
@@ -368,6 +370,8 @@ internal static partial class ContentReader
         return sorted.Count == 0 ? 0 : sorted[sorted.Count / 2];
     }
 
+    private const string OdfText = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
+
     /// <summary>ODF text, spreadsheet or presentation: paragraphs of content.xml (spreadsheet rows tab-separated).</summary>
     private static void ReadOpenDocument(string path, LimitedText text)
     {
@@ -379,12 +383,27 @@ internal static partial class ContentReader
         using var reader = System.Xml.XmlReader.Create(stream, new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null });
         var line = new StringBuilder();
         int rowDepth = 0;
-        while (reader.Read())
+        reader.Read();
+        for (; !reader.EOF; reader.Read())
         {
+            // Skip() already moves to the next node: the loop must not Read() past it.
+            while (reader.NodeType == System.Xml.XmlNodeType.Element && reader.LocalName == "tracked-changes" && reader.NamespaceURI == OdfText && !reader.IsEmptyElement)
+                reader.Skip();
+            if (reader.EOF) break;
             switch (reader.NodeType)
             {
                 case System.Xml.XmlNodeType.Element when reader.LocalName == "table-row" && !reader.IsEmptyElement:
                     rowDepth++;
+                    break;
+                // Tabs, line breaks and runs of spaces are elements in ODF, not text (#56).
+                case System.Xml.XmlNodeType.Element when reader.LocalName == "tab" && reader.NamespaceURI == OdfText:
+                    line.Append('\t');
+                    break;
+                case System.Xml.XmlNodeType.Element when reader.LocalName == "line-break" && reader.NamespaceURI == OdfText:
+                    line.Append(rowDepth > 0 ? ' ' : '\n');
+                    break;
+                case System.Xml.XmlNodeType.Element when reader.LocalName == "s" && reader.NamespaceURI == OdfText:
+                    line.Append(' ', int.TryParse(reader.GetAttribute("c", OdfText), out var spaces) ? Math.Max(1, Math.Min(spaces, MaxLinePadding)) : 1);
                     break;
                 case System.Xml.XmlNodeType.Text:
                 case System.Xml.XmlNodeType.SignificantWhitespace:
@@ -406,7 +425,7 @@ internal static partial class ContentReader
         {
             var value = line.ToString();
             line.Clear();
-            return text.AppendLine(value);
+            return text.AppendLines(value);
         }
     }
 
@@ -462,6 +481,14 @@ internal static partial class ContentReader
         return box.Text;
     });
 
+    private static bool PdfHeaderWithin(string path)
+    {
+        var start = new byte[1024];
+        int count;
+        using (var fs = File.OpenRead(path)) count = fs.Read(start, 0, start.Length);
+        return Encoding.ASCII.GetString(start, 0, count).IndexOf("%PDF-", StringComparison.Ordinal) >= 0;
+    }
+
     private static bool ReadWord(string path, LimitedText text)
     {
         using var document = WordprocessingDocument.Open(path, false);
@@ -470,10 +497,38 @@ internal static partial class ContentReader
         {
             foreach (var paragraph in main.Document.Body.Descendants<W.Paragraph>())
             {
-                if (!text.AppendLine(paragraph.InnerText)) break;
+                if (!text.AppendLines(WordText(paragraph))) break;
             }
         }
         return main?.VbaProjectPart != null;
+    }
+
+    /// <summary>
+    /// The paragraph as Word shows it (#56): InnerText also joined deleted revisions (w:delText), field codes
+    /// (w:instrText) and moved-from text into the value ("Prezzo 9001200"), and dropped tabs and line breaks.
+    /// </summary>
+    internal static string WordText(W.Paragraph paragraph)
+    {
+        var sb = new StringBuilder();
+        foreach (var element in paragraph.Descendants())
+        {
+            switch (element)
+            {
+                case W.Text t when !element.Ancestors<W.MoveFromRun>().Any() && !element.Ancestors<W.DeletedRun>().Any():
+                    sb.Append(t.Text);
+                    break;
+                case W.TabChar or W.PositionalTab:
+                    sb.Append('\t');
+                    break;
+                case W.Break or W.CarriageReturn:
+                    sb.Append('\n');
+                    break;
+                case W.NoBreakHyphen:
+                    sb.Append('-');
+                    break;
+            }
+        }
+        return sb.ToString();
     }
 
     private static bool ReadExcel(string path, LimitedText text)
@@ -484,6 +539,8 @@ internal static partial class ContentReader
         {
             var sharedStrings = workbook.SharedStringTablePart?.SharedStringTable?.Elements<S.SharedStringItem>().Select(i => i.InnerText).ToArray()
                                 ?? Array.Empty<string>();
+            var dates = DateStyles(workbook.WorkbookStylesPart?.Stylesheet);
+            bool date1904 = workbook.Workbook.WorkbookProperties?.Date1904?.Value == true;
             foreach (var sheet in workbook.Workbook.Sheets.Elements<S.Sheet>())
             {
                 if (sheet.Id?.Value == null || workbook.GetPartById(sheet.Id.Value) is not WorksheetPart part) continue;
@@ -493,8 +550,7 @@ internal static partial class ContentReader
                 // so a partial sheet is never taken for the whole document.
                 foreach (var row in part.Worksheet?.Descendants<S.Row>() ?? Enumerable.Empty<S.Row>())
                 {
-                    var cells = row.Elements<S.Cell>().Select(c => CellText(c, sharedStrings)).Where(v => v.Length > 0);
-                    var line = string.Join("\t", cells);
+                    var line = RowText(row, sharedStrings, dates, date1904);
                     if (line.Length > 0 && !text.AppendLine(line)) return workbook.VbaProjectPart != null;
                 }
             }
@@ -502,14 +558,106 @@ internal static partial class ContentReader
         return workbook?.VbaProjectPart != null;
     }
 
-    private static string CellText(S.Cell cell, string[] sharedStrings)
+    /// <summary>Empty columns kept between values, at most this many in a row.</summary>
+    private const int MaxEmptyColumns = 50;
+
+    /// <summary>
+    /// Cells placed by their column (#56): the empty cells used to vanish, so a value moved under the wrong
+    /// heading ("Nome  Importo" over "Rossi  1200" when the middle column was blank).
+    /// </summary>
+    internal static string RowText(S.Row row, string[] sharedStrings, IReadOnlyDictionary<uint, bool> dates, bool date1904)
+    {
+        var sb = new StringBuilder();
+        int previous = 0, written = 0;
+        bool any = false;
+        foreach (var cell in row.Elements<S.Cell>())
+        {
+            int position = ColumnOf(cell.CellReference?.Value) ?? previous + 1;
+            previous = position;
+            var value = CellText(cell, sharedStrings, dates, date1904);
+            if (value.Length == 0) continue;
+            int separators = any ? Math.Max(1, position - written) : Math.Max(0, position - 1);
+            sb.Append('\t', Math.Min(separators, MaxEmptyColumns)).Append(value);
+            written = position;
+            any = true;
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>1-based column of a reference such as "C12"; null when absent or malformed.</summary>
+    internal static int? ColumnOf(string? reference)
+    {
+        if (string.IsNullOrEmpty(reference)) return null;
+        int column = 0, i = 0;
+        for (; i < reference!.Length && i < 3 && char.IsLetter(reference[i]); i++)
+            column = column * 26 + (char.ToUpperInvariant(reference[i]) - 'A' + 1);
+        return i == 0 || column < 1 ? null : column;
+    }
+
+    private static string CellText(S.Cell cell, string[] sharedStrings, IReadOnlyDictionary<uint, bool> dates, bool date1904)
     {
         var raw = cell.CellValue?.Text ?? cell.InlineString?.InnerText ?? string.Empty;
         if (cell.DataType?.Value == S.CellValues.SharedString && int.TryParse(raw, out var index) && index >= 0 && index < sharedStrings.Length)
         {
             return sharedStrings[index];
         }
+        // Dates are serial numbers formatted by the cell style: «45632» means nothing to a reader or a search (#56).
+        if ((cell.DataType == null || cell.DataType.Value == S.CellValues.Number) && cell.StyleIndex?.Value is uint style
+            && dates.TryGetValue(style, out var timeOnly)
+            && double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var serial))
+        {
+            return SerialDate(serial, timeOnly, date1904) ?? raw;
+        }
         return raw;
+    }
+
+    internal static string? SerialDate(double serial, bool timeOnly, bool date1904)
+    {
+        if (date1904) serial += 1462;
+        if (double.IsNaN(serial) || serial < 0 || serial > 2958465) return null;
+        var value = DateTime.FromOADate(serial);
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        if (timeOnly) return value.ToString(value.Second == 0 ? "HH:mm" : "HH:mm:ss", culture);
+        return value.TimeOfDay == TimeSpan.Zero
+            ? value.ToString("dd/MM/yyyy", culture)
+            : value.ToString(value.Second == 0 ? "dd/MM/yyyy HH:mm" : "dd/MM/yyyy HH:mm:ss", culture);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex FormatLiterals =
+        new(@"""[^""]*""|\[[^\]]*\]|\\.|_.|\*.", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>Cell format indexes that show a date (false) or only a time (true).</summary>
+    internal static IReadOnlyDictionary<uint, bool> DateStyles(S.Stylesheet? stylesheet)
+    {
+        var custom = new Dictionary<uint, bool>();
+        foreach (var format in stylesheet?.NumberingFormats?.Elements<S.NumberingFormat>() ?? Enumerable.Empty<S.NumberingFormat>())
+        {
+            if (format.NumberFormatId?.Value is not uint id || format.FormatCode?.Value is not string code) continue;
+            var kind = FormatKind(code);
+            if (kind != null) custom[id] = kind.Value;
+        }
+
+        var result = new Dictionary<uint, bool>();
+        uint index = 0;
+        foreach (var cellFormat in stylesheet?.CellFormats?.Elements<S.CellFormat>() ?? Enumerable.Empty<S.CellFormat>())
+        {
+            uint id = cellFormat.NumberFormatId?.Value ?? 0;
+            if (custom.TryGetValue(id, out var timeOnly)) result[index] = timeOnly;
+            else if (id is >= 14 and <= 17 or 22) result[index] = false;
+            else if (id is >= 18 and <= 21 or >= 45 and <= 47) result[index] = true;
+            index++;
+        }
+        return result;
+    }
+
+    /// <summary>null for a number format, false for a date, true for a time without a date.</summary>
+    internal static bool? FormatKind(string code)
+    {
+        var section = FormatLiterals.Replace(code.Split(';')[0], string.Empty).ToLowerInvariant();
+        bool date = section.IndexOfAny(new[] { 'd', 'y' }) >= 0;
+        bool time = section.IndexOfAny(new[] { 'h', 's' }) >= 0;
+        if (section.Contains("general")) return null;
+        return date ? false : time ? true : null;
     }
 
     private static bool ReadPowerPoint(string path, LimitedText text)
@@ -601,6 +749,14 @@ internal static partial class ContentReader
         }
 
         /// <returns>false once the limit is reached.</returns>
+        /// <summary>Text that may hold line breaks (Word and ODF breaks inside a paragraph): one line each.</summary>
+        public bool AppendLines(string text)
+        {
+            if (text.IndexOf('\n') < 0) return AppendLine(text);
+            foreach (var line in text.Split('\n')) if (!AppendLine(line)) return false;
+            return true;
+        }
+
         public bool AppendLine(string? line)
         {
             if (!Enabled || Truncated) return false;

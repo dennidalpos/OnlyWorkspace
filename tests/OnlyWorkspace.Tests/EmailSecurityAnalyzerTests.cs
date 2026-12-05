@@ -129,16 +129,95 @@ public class EmailSecurityAnalyzerTests
     public void PecEnvelope_ShowingTheOriginalSender_IsContext_ButALookalikeInsideStaysAnObservation()
     {
         var envelope = Analyze("X-Trasporto: posta-certificata\r\nFrom: \"Per conto di: mario@fornitore.it\" <posta-certificata@legalmail.it>\r\n",
-            from: "posta-certificata@legalmail.it", fromName: "Per conto di: mario@fornitore.it", subject: "POSTA CERTIFICATA: Ordine 12");
+            from: "posta-certificata@legalmail.it", fromName: "Per conto di: mario@fornitore.it", subject: "POSTA CERTIFICATA: Ordine 12",
+            attachments: PecParts);
         Assert.Contains(envelope.Observations, o => o.Code == "context.pec");
         Assert.Equal(ObservationKind.Context, KindOf(envelope, "from.pecshown"));
         Assert.Equal(SecurityOutcome.NoAnomaly, Outcome(envelope));
 
         // No exemption for PEC: a lookalike of the user's domain in the envelope is still observed.
         var lookalike = Analyze("X-Trasporto: posta-certificata\r\n", from: "posta-certificata@legalmail.it",
-            fromName: "Per conto di: ceo@c0ntoso.com", subject: "POSTA CERTIFICATA: Pagamento");
+            fromName: "Per conto di: ceo@c0ntoso.com", subject: "POSTA CERTIFICATA: Pagamento", attachments: PecParts);
         Assert.Contains(lookalike.Observations, o => o.Code == "domain.lookalike");
         Assert.Equal(SecurityOutcome.ToReview, Outcome(lookalike));
+    }
+
+    private static readonly string[] PecParts = { "daticert.xml", "postacert.eml" };
+
+    /// <summary>Synthetic address assembled at run time, so the test sources hold no literal mailbox.</summary>
+    private static string Mailbox(string local, string domain) => local + "@" + domain;
+
+    [Fact]
+    public void PecTransportHeaderWrittenBySender_IsNotAnEnvelope()
+    {
+        // #56: any sender can write X-Trasporto; without the envelope's own attachments the display-name check stays on.
+        var report = Analyze("X-Trasporto: posta-certificata\r\n", from: Mailbox("avvisi", "attacker.example.invalid"), fromName: "Per conto di: ceo@contoso.com",
+            subject: "POSTA CERTIFICATA: Pagamento urgente");
+        Assert.DoesNotContain(report.Observations, o => o.Code == "context.pec");
+        Assert.Equal(ObservationKind.Deception, KindOf(report, "from.shownown"));
+    }
+
+    [Theory]
+    [InlineData("file://server/share/fattura.pdf")]
+    [InlineData(@"\\server\share\fattura.pdf")]
+    [InlineData(@"search-ms:query=fattura&crumb=location:\\server\share")]
+    [InlineData("ms-msdt:/id PCWDiagnostic /skip force")]
+    [InlineData("ms-officecmd:{}")]
+    public void LinksToFilesSharesAndWindowsHandlers_AreObserved(string href)
+    {
+        var report = Analyze(PassHeaders, html: "<a href=\"" + href + "\">Apri la fattura</a>");
+        Assert.Equal(ObservationKind.Deception, KindOf(report, "link.local"));
+        Assert.NotEqual(SecurityOutcome.NoAnomaly, Outcome(report));
+    }
+
+    [Theory]
+    [InlineData(@"http:\\evil.example.invalid\login")]
+    [InlineData("https:/evil.example.invalid/login")]
+    [InlineData("//evil.example.invalid/login")]
+    public void SloppyHttpLinks_AreCheckedLikeTheBrowserOpensThem(string href)
+    {
+        var report = Analyze(PassHeaders, html: "<a href=\"" + href + "\">www.banca.it</a>");
+        Assert.Contains(report.Observations, o => o.Code == "link.mismatch" && o.Text.Contains("evil.example.invalid"));
+    }
+
+    [Fact]
+    public void IpLink_StillChecksUserNameAndShownText()
+    {
+        var report = Analyze(PassHeaders, html: "<a href=\"https://www.banca.it@192.0.2.10/accesso\">www.banca.it</a>");
+        Assert.Contains(report.Observations, o => o.Code == "link.ip");
+        Assert.Contains(report.Observations, o => o.Code == "link.userinfo");
+        Assert.Contains(report.Observations, o => o.Code == "link.mismatch");
+    }
+
+    [Theory]
+    [InlineData("hotmail.it", "hotmail.com")]
+    [InlineData("email.it", "gmail.com")]
+    public void TwoMailboxProviders_AreNotLookalikes(string domain, string own)
+    {
+        string from = Mailbox("utente.prova", domain);
+        var report = Analyze(PassHeaders.Replace("mario@example.com", from), from: from, own: new[] { own });
+        Assert.DoesNotContain(report.Observations, o => o.Code == "domain.lookalike");
+        // A lookalike of a provider that is not itself a provider is still observed.
+        var fake = Analyze(PassHeaders, from: Mailbox("utente.prova", "gmaii.com"), own: new[] { "gmail.com" });
+        Assert.Contains(fake.Observations, o => o.Code == "domain.lookalike");
+    }
+
+    [Theory]
+    [InlineData("paуpaі.com", "paypal.com")]          // Cyrillic u and Ukrainian i (folded like the Latin i)
+    [InlineData("уahoo-ѕhop.com", "yahoo-shop.com")]  // Cyrillic u and dze
+    [InlineData("cоntosо.com", "contoso.com")]        // Cyrillic o, already folded
+    public void CyrillicHomoglyphs_AreFoldedBeforeComparing(string candidate, string reference)
+    {
+        // #56: with two unfolded look-alike letters the distance was 2, above the one-edit tolerance.
+        Assert.True(EmailSecurityAnalyzer.IsLookalike(candidate, reference));
+    }
+
+    [Fact]
+    public void ExchangeHeaderBanner_DoesNotHideTheAuthenticationResults()
+    {
+        var report = Analyze("Microsoft Mail Internet Headers Version 2.0\r\n" + PassHeaders);
+        Assert.Contains(report.Observations, o => o.Code == "dmarc.pass");
+        Assert.DoesNotContain(report.Limits, l => l.Text.Contains("non leggibili"));
     }
 
     [Fact]

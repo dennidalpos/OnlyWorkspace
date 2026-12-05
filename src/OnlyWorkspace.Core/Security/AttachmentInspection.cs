@@ -76,6 +76,8 @@ public static class InspectionRules
         "pdf.javascript" => (ObservationKind.Attention, "Il PDF contiene azioni JavaScript."),
         "pdf.launch" => (ObservationKind.Attention, "Il PDF contiene un’azione che può avviare programmi o aprire file."),
         "ooxml.remote-template" => (ObservationKind.Attention, "Il documento carica un modello da Internet quando viene aperto."),
+        "ooxml.remote-object" => (ObservationKind.Deception, "Il documento carica un oggetto esterno quando viene aperto (forma usata per far eseguire comandi a Office)."),
+        "ooxml.remote-frame" => (ObservationKind.Attention, "Il documento carica una pagina o un documento esterno quando viene aperto."),
         _ => null
     };
 

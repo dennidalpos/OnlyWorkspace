@@ -52,10 +52,10 @@ internal static partial class ContentReader
             if (entry.Type != EntryType.Storage || !entry.Name.StartsWith(MsgAttachmentPrefix, StringComparison.OrdinalIgnoreCase)) continue;
             var attachment = msg.OpenStorage(entry.Name);
 
-            // Images referenced by the HTML body (logos, signatures) have a Content-ID.
-            if (attachment.ContainsEntry("__substg1.0_3712001F") || attachment.ContainsEntry("__substg1.0_3712001E")) continue;
-
             var name = MsgString(attachment, "3707") ?? MsgString(attachment, "3704") ?? MsgString(attachment, "3001") ?? "allegato";
+            // Images referenced by the HTML body (logos, signatures) have a Content-ID. Gmail gives one to ordinary
+            // attachments too: only an image with a Content-ID is skipped, as in the add-in (#56).
+            if ((attachment.ContainsEntry("__substg1.0_3712001F") || attachment.ContainsEntry("__substg1.0_3712001E")) && IsInlineImageName(name)) continue;
             if (attachment.TryOpenStorage(MsgEmbeddedMessage, out var embedded))
             {
                 if (depth >= MaxMsgDepth)
@@ -76,9 +76,13 @@ internal static partial class ContentReader
         return macros;
     }
 
+    /// <summary>The image types a body references inline (same list as the add-in's IsInlineImage).</summary>
+    internal static bool IsInlineImageName(string name) =>
+        Path.GetExtension(name).TrimStart('.').ToLowerInvariant() is "png" or "jpg" or "jpeg" or "gif" or "bmp" or "svg" or "emz" or "wmz";
+
     private static bool ReadMessageAttachment(Storage attachment, string name, string workDir, LimitedText text, int depth)
     {
-        if (!attachment.TryOpenStream(MsgAttachmentData, out var data)) { text.Incomplete("unsupported-msg-attachment"); return false; }
+        if (!attachment.TryOpenStream(MsgAttachmentData, out var data)) { text.Incomplete("unsupported-msg-attachment"); _inspection?.Unread(name); return false; }
         using (data) return ReadNestedFile(name, data.Length, data.CopyTo, workDir, text, depth);
     }
 
@@ -94,6 +98,7 @@ internal static partial class ContentReader
         {
             text.AppendLine($"[Allegato: {name} — non letto: troppo grande]");
             text.Incomplete(depth >= MaxMsgDepth ? "depth-limit" : "expanded-size-limit");
+            _inspection?.Unread(name);
             return false;
         }
 
@@ -132,6 +137,7 @@ internal static partial class ContentReader
         {
             text.AppendLine($"[Allegato: {name} — non letto: errore di lettura]");
             text.Incomplete("nested-read-error");
+            _inspection?.Unread(name);
             return false;
         }
         finally

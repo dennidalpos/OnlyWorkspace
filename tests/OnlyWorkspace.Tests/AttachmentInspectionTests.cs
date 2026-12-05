@@ -158,6 +158,26 @@ public class AttachmentInspectionTests
         Assert.Contains(result.Findings, f => f.Rule == "ooxml.remote-template");
     }
 
+    [Theory]
+    [InlineData("oleObject", "mhtml:https://evil.example.invalid/x.html!x-usc:https://evil.example.invalid/x.html", "ooxml.remote-object")]
+    [InlineData("frame", "https://evil.example.invalid/frame.html", "ooxml.remote-frame")]
+    [InlineData("subDocument", "file://server/share/parte.docx", "ooxml.remote-frame")]
+    public async Task ExternalObjectFrameAndSubdocument_AreReported(string type, string target, string rule)
+    {
+        // #56: only attachedTemplate was read; an external oleObject (CVE-2022-30190) passed unnoticed.
+        const string w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        string rels = AttachmentExtractionTests.OfficeRels;
+        var docx = AttachmentExtractionTests.Zip(
+            AttachmentExtractionTests.ContentTypes(("/word/document.xml", "wordprocessingml.document.main+xml")),
+            AttachmentExtractionTests.Rels("_rels/.rels", ("officeDocument", "word/document.xml")),
+            ("word/_rels/document.xml.rels", "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                $"<Relationship Id=\"rId5\" Type=\"{rels}/{type}\" Target=\"{System.Security.SecurityElement.Escape(target)}\" TargetMode=\"External\"/></Relationships>"),
+            ("word/document.xml", $"<w:document xmlns:w=\"{w}\" xmlns:r=\"{rels}\"><w:body><w:p><w:r><w:t>Offerta</w:t></w:r></w:p></w:body></w:document>"));
+
+        var result = await InspectAsync("offerta.docx", docx);
+        Assert.Contains(result.Findings, f => f.Rule == rule);
+    }
+
     [Fact]
     public async Task PdfActionNames_AreReported_ButLongerNamesAreNot()
     {
@@ -241,6 +261,30 @@ public class AttachmentInspectionTests
         Assert.Contains(result.Limits, l => l.File == "setup.exe" && l.Reason == "binary-program");
         Assert.Empty(result.Findings);
         Assert.Contains(result.Entries, e => e.File == "setup.exe" && e.DetectedType == "exe");
+    }
+
+    [Fact]
+    public async Task MsgAttachmentWithAContentId_IsInspected_UnlessItIsAnInlineImage()
+    {
+        // #56: Gmail gives a Content-ID to ordinary attachments; the .msg reader skipped all of them.
+        var exe = new byte[64];
+        exe[0] = 0x4D; exe[1] = 0x5A;
+        var program = await InspectAsync("inoltro.msg", AttachmentExtractionTests.Msg(DateTime.UtcNow, "fattura.pdf.exe", exe, "ii_synthetic01"));
+        Assert.Contains(program.Entries, e => e.File.EndsWith("fattura.pdf.exe", StringComparison.Ordinal));
+        var logo = await InspectAsync("firma.msg", AttachmentExtractionTests.Msg(DateTime.UtcNow, "logo.png", new byte[] { 0x89, 0x50, 0x4E, 0x47 }, "logo01"));
+        Assert.DoesNotContain(logo.Entries, e => e.File.EndsWith("logo.png", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task FilesNotReadBecauseOfTheDepthLimit_StillHaveTheirNamesListed()
+    {
+        // #56: a name beyond the depth or size limit, or in an entry that cannot be opened, skipped the name checks.
+        var exe = new byte[64];
+        exe[0] = 0x4D; exe[1] = 0x5A;
+        var result = await InspectAsync("primo.zip", ZipOf(("secondo.zip", ZipOf(("terzo.zip", ZipOf(("fattura.pdf.exe", exe)))))));
+        Assert.True(result.Truncated);
+        var entry = Assert.Single(result.Entries, e => e.File.EndsWith("terzo.zip › fattura.pdf.exe", StringComparison.Ordinal));
+        Assert.Null(entry.DetectedType);
     }
 
     [Fact]

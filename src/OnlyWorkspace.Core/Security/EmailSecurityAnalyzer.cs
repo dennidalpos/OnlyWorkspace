@@ -140,6 +140,7 @@ public static class EmailSecurityAnalyzer
         "gov", "edu", "app", "dev", "me", "us", "online", "site", "shop", "xyz", "top"
     };
     private static readonly Regex EmailInText = new(@"[\w.+-]+@([\w-]+\.)+[\w-]{2,}", RegexOptions.Compiled);
+    private static readonly Regex ExchangeHeaderBanner = new(@"\A\s*Microsoft Mail Internet Headers Version \d+(?:\.\d+)?[ \t]*\r?\n", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex ForwardSubject = new(@"^\s*(fwd?|fw|i|inoltro|tr|wg)\s*:", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public static EmailSecurityReport Analyze(EmailSecurityInput input)
@@ -181,10 +182,10 @@ public static class EmailSecurityAnalyzer
     /// <summary>Envelope and kind of message: they explain other observations, they never clear evidence.</summary>
     private static void CheckContext(EmailSecurityInput input, List<KeyValuePair<string, string>> headers, string fromAddress, EmailSecurityReport report)
     {
-        // A PEC envelope: provider subject plus its transport header or its own two attachments.
+        // A PEC envelope: provider subject plus its own two attachments. X-Trasporto is written by whoever sends,
+        // so on its own it would let any sender switch off the display-name checks (#56).
         bool pecSubject = Agents.PecMessage.IsEnvelope(input.Subject ?? string.Empty);
-        bool pecParts = FirstHeader(headers, "X-Trasporto") != null ||
-                        (input.Attachments.Any(a => a.IsPecReceiptData) && input.Attachments.Any(a => a.Name.Equals("postacert.eml", StringComparison.OrdinalIgnoreCase)));
+        bool pecParts = input.Attachments.Any(a => a.IsPecReceiptData) && input.Attachments.Any(a => a.Name.Equals("postacert.eml", StringComparison.OrdinalIgnoreCase));
         report.PecEnvelope = pecSubject && pecParts;
         if (report.PecEnvelope)
             report.Observe("context.pec", ObservationKind.Context, ObservationOrigin.Local, ObservationSubject.Sender,
@@ -216,6 +217,8 @@ public static class EmailSecurityAnalyzer
     internal static List<KeyValuePair<string, string>> ParseHeaders(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return new();
+        // Exchange prefixes the transport headers with this line, which is not a header (#56).
+        raw = ExchangeHeaderBanner.Replace(raw, string.Empty);
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(raw.TrimEnd() + "\r\n\r\n"));
         return HeaderList.Load(stream).Select(h => new KeyValuePair<string, string>(h.Field, h.Value)).ToList();
     }
@@ -431,6 +434,8 @@ public static class EmailSecurityAnalyzer
         {
             var ownRegistrable = RegistrableDomain(own);
             if (ownRegistrable.Length == 0 || registrable.Equals(ownRegistrable, StringComparison.OrdinalIgnoreCase)) continue;
+            // Two public mailbox providers (hotmail.com and hotmail.it, gmail.com and email.it) are not a lookalike of each other (#56).
+            if (Archive.CounterpartyResolver.IsMailboxProvider(registrable) && Archive.CounterpartyResolver.IsMailboxProvider(ownRegistrable)) continue;
             if (IsLookalike(registrable, ownRegistrable))
             {
                 report.Observe("domain.lookalike", ObservationKind.Attention, ObservationOrigin.Local, subject,
@@ -453,8 +458,9 @@ public static class EmailSecurityAnalyzer
     /// <summary>Lowercase, accents stripped, common visual confusables folded (rn→m, 0→o, 1→l...).</summary>
     private static string SkeletonOf(string domain)
     {
+        // .NET Framework refuses a domain already in Unicode ("pаypal.com"): it is folded as it is, not left unfolded.
         try { domain = new IdnMapping().GetUnicode(domain); }
-        catch (ArgumentException) { return domain.ToLowerInvariant(); }
+        catch (ArgumentException) { }
         var decomposed = domain.ToLowerInvariant().Normalize(NormalizationForm.FormD);
         var sb = new StringBuilder(decomposed.Length);
         foreach (var c in decomposed)
@@ -473,6 +479,15 @@ public static class EmailSecurityAnalyzer
                 'р' => 'p',
                 'с' => 'c',
                 'х' => 'x',
+                'у' => 'y',
+                'і' => 'l', // Ukrainian i, like the Latin i above
+                'ӏ' => 'l',
+                'ј' => 'j',
+                'ѕ' => 's',
+                'һ' => 'h',
+                'ԁ' => 'd',
+                'ԛ' => 'q',
+                'ԝ' => 'w',
                 _ => c
             });
         }
@@ -531,16 +546,25 @@ public static class EmailSecurityAnalyzer
             return;
         }
 
-        if (!Uri.TryCreate(href, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)) return;
+        // Files, network shares and Windows handlers (file:, \\server, search-ms:, ms-msdt:): opened by Windows, not by a browser (#56).
+        var local = LocalHandlerLink.Match(href);
+        if (local.Success)
+        {
+            string what = local.Groups["unc"].Success ? "una cartella di rete" : local.Groups["scheme"].Value.ToLowerInvariant() + ":";
+            report.Observe("link.local", ObservationKind.Deception, ObservationOrigin.Local, ObservationSubject.Link,
+                $"Un link apre {what} sul PC o in rete invece di una pagina web.", "link.local:" + source + ":" + what, source, Clip(href));
+            return;
+        }
+
+        if (!Uri.TryCreate(BrowserForm(href), UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)) return;
         string host = uri.IdnHost.TrimEnd('.');
         string displayHost = uri.Host;
 
-        if (uri.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6)
-        {
+        // An IP address skips only the domain checks: user name and shown text are still compared (#56).
+        bool ip = uri.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6;
+        if (ip)
             report.Observe("link.ip", ObservationKind.Attention, ObservationOrigin.Local, ObservationSubject.Link,
                 $"Un link porta a un indirizzo IP ({host}) invece che a un dominio.", "link.ip:" + host, source, Clip(href));
-            return;
-        }
 
         // https://www.banca.it@evil.tk/ goes to evil.tk: everything before '@' is a user name.
         if (uri.UserInfo.Length > 0)
@@ -552,7 +576,20 @@ public static class EmailSecurityAnalyzer
             report.Observe("link.mismatch", ObservationKind.Deception, ObservationOrigin.Local, ObservationSubject.Link,
                 $"Un link mostra «{shownHost}» ma porta a {displayHost}.", "link.mismatch:" + shownHost + ">" + host, source, Clip(text));
 
-        CheckDomain(ObservationSubject.Link, displayHost, "Il dominio di un link", ownDomains, report);
+        if (!ip) CheckDomain(ObservationSubject.Link, displayHost, "Il dominio di un link", ownDomains, report);
+    }
+
+    private static readonly Regex LocalHandlerLink = new(
+        @"^\s*(?:(?<unc>\\\\)|(?<scheme>file|smb|search-ms|search|shell|mhtml|mk|ms-its|its|jar|res|ms-[a-z0-9-]+):)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>The URL a browser opens for a sloppy href: http:\\host, https:/host and //host all reach host (#56).</summary>
+    internal static string BrowserForm(string href)
+    {
+        var sloppy = Regex.Match(href, @"^\s*(?<scheme>https?):[\\/]*(?<rest>.*)$", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        if (sloppy.Success) return sloppy.Groups["scheme"].Value.ToLowerInvariant() + "://" + sloppy.Groups["rest"].Value.TrimStart('\\', '/').Replace('\\', '/');
+        var relative = Regex.Match(href, @"^\s*[\\/]{2}(?<rest>[^\\/].*)$", RegexOptions.Singleline);
+        return relative.Success ? "https://" + relative.Groups["rest"].Value.Replace('\\', '/') : href;
     }
 
     private static string Clip(string text) => text.Length > 200 ? text.Substring(0, 200) + "…" : text;

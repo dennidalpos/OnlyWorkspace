@@ -192,11 +192,26 @@ public class ScriptStaticRulesTests
     }
 
     [Fact]
+    public void LongRepetitiveScript_IsReadInLinearTime_WithTheRightLines()
+    {
+        // #56: 72 KB of repeated commands took 82 s (line recomputed for every earlier finding) and hit the 60 s limit.
+        var line = "Start-Process notepad.exe -ArgumentList 'nota.txt'\n";
+        var script = string.Concat(Enumerable.Repeat(line, 72 * 1024 / line.Length));
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        var result = Inspect(script, ScriptStaticRules.Language.PowerShell);
+        timer.Stop();
+        Assert.True(timer.Elapsed < TimeSpan.FromSeconds(20), "Static reading took " + timer.Elapsed);
+        Assert.NotEmpty(result.Findings);
+        Assert.Equal(1, result.Findings[0].Line);
+        Assert.Equal(Enumerable.Range(1, result.Findings.Count), result.Findings.Select(f => f.Line).Distinct().OrderBy(l => l).Take(result.Findings.Count));
+    }
+
+    [Fact]
     public void EveryRuleHasAMeaning()
     {
         foreach (var rule in new[] { "script.download-exec", "script.hidden-exec", "script.defense-change", "script.encoded", "script.obfuscated",
                      "script.download", "script.exec", "html.script", "html.password", "html.password-external", "html.redirect",
-                     "pdf.javascript", "pdf.launch", "ooxml.remote-template" })
+                     "pdf.javascript", "pdf.launch", "ooxml.remote-template", "ooxml.remote-object", "ooxml.remote-frame" })
             Assert.NotNull(InspectionRules.Describe(rule));
         Assert.Null(InspectionRules.Describe("testo libero"));
     }

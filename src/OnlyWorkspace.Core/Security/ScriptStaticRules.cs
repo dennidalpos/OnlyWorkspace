@@ -230,7 +230,9 @@ public static class ScriptStaticRules
 
     public static void Add(AttachmentInspection result, string rule, string file, string text, int index, int lineOffset)
     {
-        if (result.Findings.Any(f => f.Rule == rule && f.File == file && f.Line == LineOf(text, index) + lineOffset)) return;
+        // The line is computed once per finding (#56): recomputing it for every earlier finding made a long repetitive script quadratic.
+        int line = LineOf(text, index) + lineOffset;
+        if (result.Findings.Any(f => f.Rule == rule && f.File == file && f.Line == line)) return;
         if (result.Findings.Count >= MaxFindings)
         {
             Limit(result, file, "findings-limit");
@@ -245,7 +247,7 @@ public static class ScriptStaticRules
         {
             Rule = rule,
             File = file,
-            Line = LineOf(text, index) + lineOffset,
+            Line = line,
             Column = index - lineStart + 1,
             Snippet = snippet.Length > 200 ? snippet.Substring(0, 200) + "…" : snippet
         });
@@ -256,11 +258,22 @@ public static class ScriptStaticRules
         if (!result.Limits.Any(l => l.File == file && l.Reason == reason)) result.Limits.Add(new InspectionLimit { File = file, Reason = reason });
     }
 
+    [ThreadStatic] private static string? _lineText;
+    [ThreadStatic] private static List<int>? _lineBreaks;
+
+    /// <summary>1-based line of <paramref name="index"/>: the line breaks of the last text are kept and searched, not counted again.</summary>
     private static int LineOf(string text, int index)
     {
-        int line = 1;
-        for (int i = 0; i < index && i < text.Length; i++) if (text[i] == '\n') line++;
-        return line;
+        if (!ReferenceEquals(text, _lineText) || _lineBreaks == null)
+        {
+            var breaks = new List<int>();
+            for (int i = text.IndexOf('\n'); i >= 0; i = text.IndexOf('\n', i + 1)) breaks.Add(i);
+            _lineBreaks = breaks;
+            _lineText = text;
+        }
+        // Breaks strictly before index, as the old count of '\n' in text[0..index).
+        int found = _lineBreaks.BinarySearch(Math.Max(0, Math.Min(index, text.Length)));
+        return (found >= 0 ? found : ~found) + 1;
     }
 
     internal readonly struct Statement

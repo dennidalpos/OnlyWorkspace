@@ -247,6 +247,58 @@ public class AttachmentExtractionTests
     }
 
     [Fact]
+    public async Task Pdf_WithBytesBeforeTheHeader_IsStillReadAsPdf()
+    {
+        // #56: readers accept %PDF within the first 1024 bytes; the signature check wanted it at offset 0.
+        var prefixed = Encoding.ASCII.GetBytes("\r\n<!-- gateway -->\r\n").Concat(ProtectedPdf()).ToArray();
+
+        var result = await ExtractAsync("contratto.pdf", prefixed);
+
+        Assert.Equal("pdf", result.Format);
+        Assert.NotEqual("unsupported", result.Problem);
+    }
+
+    [Fact]
+    public async Task Word_ShowsTheDocumentAsWritten_WithoutDeletedTextOrFieldCodes()
+    {
+        // #56: InnerText joined deleted revisions and field codes into the value and lost tabs and breaks.
+        var result = await ExtractAsync("offerta.docx", DocxBody(
+            "<w:p><w:r><w:t>Prezzo</w:t></w:r><w:r><w:tab/></w:r>" +
+            "<w:del w:id=\"1\" w:author=\"x\"><w:r><w:delText>900</w:delText></w:r></w:del>" +
+            "<w:ins w:id=\"2\" w:author=\"x\"><w:r><w:t>1200</w:t></w:r></w:ins></w:p>" +
+            "<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r>" +
+            "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>3</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>" +
+            "<w:p><w:r><w:t>Via Roma 1</w:t><w:br/><w:t>Milano</w:t></w:r></w:p>" +
+            "<w:p><w:moveFrom w:id=\"3\" w:author=\"x\"><w:r><w:t>spostato</w:t></w:r></w:moveFrom><w:r><w:t>fine</w:t></w:r></w:p>"));
+
+        Assert.Equal(new[] { "Prezzo\t1200", "3", "Via Roma 1", "Milano", "fine" }, Lines(result));
+    }
+
+    [Fact]
+    public async Task OpenDocument_TabsBreaksSpacesAndTrackedDeletions()
+    {
+        const string ns = "urn:oasis:names:tc:opendocument:xmlns:";
+        var odt = Zip(("content.xml",
+            $"<office:document-content xmlns:office=\"{ns}office:1.0\" xmlns:text=\"{ns}text:1.0\" xmlns:table=\"{ns}table:1.0\"><office:body><office:text>" +
+            "<text:tracked-changes><text:changed-region text:id=\"c1\"><text:deletion><text:p>vecchio importo 900</text:p></text:deletion></text:changed-region></text:tracked-changes>" +
+            "<text:p>Voce<text:tab/>Importo<text:s text:c=\"3\"/>1200</text:p>" +
+            "<text:p>Via Roma 1<text:line-break/>Milano</text:p>" +
+            "</office:text></office:body></office:document-content>"));
+
+        var result = await ExtractAsync("verbale.odt", odt);
+
+        Assert.Equal(new[] { "Voce\tImporto   1200", "Via Roma 1", "Milano" }, Lines(result));
+    }
+
+    [Fact]
+    public async Task Excel_DatesAreShownAsDates_AndEmptyCellsKeepTheColumns()
+    {
+        var result = await ExtractAsync("scadenze.xlsx", XlsxWithDates());
+
+        Assert.Equal(new[] { "[Foglio: Scadenze]", "Data\t\tImporto", "06/12/2024\t\t12.5", "12:00\t06/12/2024 18:00\t7", "06/12/2024\t\t3.5" }, Lines(result));
+    }
+
+    [Fact]
     public async Task ProtectedPdf_IsReportedWithoutText()
     {
         var result = await ExtractAsync("contratto.pdf", ProtectedPdf());
@@ -301,6 +353,38 @@ public class AttachmentExtractionTests
                 $"<w:document xmlns:w=\"{w}\"><w:body>" +
                 string.Concat(paragraphs.Select(p => $"<w:p><w:r><w:t>{System.Security.SecurityElement.Escape(p)}</w:t></w:r></w:p>")) +
                 "</w:body></w:document>"));
+    }
+
+    /// <summary>Document whose body is the given WordprocessingML.</summary>
+    private static byte[] DocxBody(string bodyXml)
+    {
+        const string w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        return Zip(
+            ContentTypes(("/word/document.xml", "wordprocessingml.document.main+xml")),
+            Rels("_rels/.rels", ("officeDocument", "word/document.xml")),
+            ("word/document.xml", $"<w:document xmlns:w=\"{w}\"><w:body>{bodyXml}</w:body></w:document>"));
+    }
+
+    /// <summary>Built-in date (14), custom time and custom date-time formats; B is empty in the first two rows.</summary>
+    private static byte[] XlsxWithDates()
+    {
+        const string s = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        return Zip(
+            ContentTypes(("/xl/workbook.xml", "spreadsheetml.sheet.main+xml"), ("/xl/worksheets/sheet1.xml", "spreadsheetml.worksheet+xml"), ("/xl/styles.xml", "spreadsheetml.styles+xml")),
+            Rels("_rels/.rels", ("officeDocument", "xl/workbook.xml")),
+            Rels("xl/_rels/workbook.xml.rels", ("worksheet", "worksheets/sheet1.xml"), ("styles", "styles.xml")),
+            ("xl/workbook.xml", $"<workbook xmlns=\"{s}\" xmlns:r=\"{OfficeRels}\"><sheets><sheet name=\"Scadenze\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"),
+            ("xl/styles.xml",
+                $"<styleSheet xmlns=\"{s}\"><numFmts count=\"4\"><numFmt numFmtId=\"164\" formatCode=\"hh:mm\"/><numFmt numFmtId=\"165\" formatCode=\"dd/mm/yyyy hh:mm\"/>" +
+                "<numFmt numFmtId=\"166\" formatCode=\"[$-410]d mmmm yyyy;@\"/><numFmt numFmtId=\"167\" formatCode=\"#,##0.0 &quot;giorni&quot;\"/></numFmts>" +
+                "<cellXfs count=\"6\"><xf numFmtId=\"0\"/><xf numFmtId=\"14\"/><xf numFmtId=\"164\"/><xf numFmtId=\"165\"/><xf numFmtId=\"166\"/><xf numFmtId=\"167\"/></cellXfs></styleSheet>"),
+            ("xl/worksheets/sheet1.xml",
+                $"<worksheet xmlns=\"{s}\"><sheetData>" +
+                "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Data</t></is></c><c r=\"C1\" t=\"inlineStr\"><is><t>Importo</t></is></c></row>" +
+                "<row r=\"2\"><c r=\"A2\" s=\"1\"><v>45632</v></c><c r=\"B2\"/><c r=\"C2\"><v>12.5</v></c></row>" +
+                "<row r=\"3\"><c r=\"A3\" s=\"2\"><v>0.5</v></c><c r=\"B3\" s=\"3\"><v>45632.75</v></c><c r=\"C3\"><v>7</v></c></row>" +
+                "<row r=\"4\"><c r=\"A4\" s=\"4\"><v>45632</v></c><c r=\"C4\" s=\"5\"><v>3.5</v></c></row>" +
+                "</sheetData></worksheet>"));
     }
 
     /// <summary>One sheet: a header row of shared strings, then an inline string and a number.</summary>
@@ -403,7 +487,7 @@ public class AttachmentExtractionTests
     }
 
     /// <summary>Outlook .msg (MS-OXMSG): string properties as streams, the sent time in the property stream, one attachment.</summary>
-    internal static byte[] Msg(DateTime sent, string attachmentName, byte[] attachment)
+    internal static byte[] Msg(DateTime sent, string attachmentName, byte[] attachment, string? contentId = null)
     {
         var path = Path.Combine(Path.GetTempPath(), "ow-test-" + Guid.NewGuid().ToString("N") + ".msg");
         try
@@ -424,6 +508,7 @@ public class AttachmentExtractionTests
                 var file = root.CreateStorage("__attach_version1.0_#00000000");
                 Text(file, "3707", attachmentName);
                 Write(file, "__substg1.0_37010102", attachment);
+                if (contentId != null) Text(file, "3712", contentId);
             }
             return File.ReadAllBytes(path);
         }

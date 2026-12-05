@@ -92,13 +92,27 @@ internal static partial class ContentReader
             if (!string.IsNullOrWhiteSpace(html)) HtmlActiveContent.Inspect(html!, File, _result, bodyOnly: true);
         }
 
+        private readonly HashSet<string> _listed = new(StringComparer.Ordinal);
+
+        private void List(string? type)
+        {
+            if (File.Length == 0 || !_listed.Add(File)) return;
+            if (_result.Entries.Count < MaxEntries) _result.Entries.Add(new InspectionEntry { File = File, DetectedType = type });
+            else if (_result.Entries.Count == MaxEntries && !_result.Limits.Any(l => l.Reason == "entries-limit")) ScriptStaticRules.Limit(_result, string.Empty, "entries-limit");
+        }
+
+        /// <summary>A file inside a container that was not read (password, size, depth, damage): its name still gets the
+        /// name checks of the analyzer (#56). The type stays unknown.</summary>
+        public void Unread(string name)
+        {
+            Enter(name);
+            try { List(null); }
+            finally { Leave(); }
+        }
+
         public void Visit(string path, string? type, string ext)
         {
-            if (File.Length > 0)
-            {
-                if (_result.Entries.Count < MaxEntries) _result.Entries.Add(new InspectionEntry { File = File, DetectedType = type });
-                else if (_result.Entries.Count == MaxEntries && !_result.Limits.Any(l => l.Reason == "entries-limit")) ScriptStaticRules.Limit(_result, string.Empty, "entries-limit");
-            }
+            List(type);
             var language = ScriptStaticRules.LanguageOf(ext);
             if (language != null && type is null)
             {
@@ -213,8 +227,19 @@ internal static partial class ContentReader
                     // A template fetched from the web when the document opens (attachedTemplate, TargetMode External).
                     foreach (var external in part.ExternalRelationships)
                     {
-                        if (!external.RelationshipType.EndsWith("/attachedTemplate", StringComparison.Ordinal)) continue;
                         var target = external.Uri.OriginalString;
+                        // An object, frame or subdocument loaded from outside when the document opens: the form of
+                        // CVE-2022-30190 (oleObject with an mhtml: target). Any target counts, not only http (#56).
+                        string? loaded = external.RelationshipType.EndsWith("/oleObject", StringComparison.Ordinal) ? "ooxml.remote-object"
+                            : external.RelationshipType.EndsWith("/frame", StringComparison.Ordinal) ||
+                              external.RelationshipType.EndsWith("/subDocument", StringComparison.Ordinal) ? "ooxml.remote-frame" : null;
+                        if (loaded != null)
+                        {
+                            Finding(loaded, target);
+                            HtmlActiveContent.AddLink(_result, File, string.Empty, target);
+                            continue;
+                        }
+                        if (!external.RelationshipType.EndsWith("/attachedTemplate", StringComparison.Ordinal)) continue;
                         if (target.StartsWith("http", StringComparison.OrdinalIgnoreCase) || target.StartsWith("\\\\", StringComparison.Ordinal))
                         {
                             Finding("ooxml.remote-template", target);
