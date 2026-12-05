@@ -20,9 +20,18 @@ public static class MailSearchTerms
     {
         if (string.IsNullOrWhiteSpace(text)) return false;
         var codes = ArchiveSearchText.Codes(question);
-        if (codes.Count > 0) return codes.Exists(code => ArchiveSearchText.Codes(text).Exists(value => value.IndexOf(code, StringComparison.OrdinalIgnoreCase) >= 0));
-        foreach (var term in Terms(question))
-            if (text.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0) return true;
-        return false;
+        if (codes.Count == 0) return AnyTerm(Terms(question));
+        // As in the archive search (#55): with codes and words, both must be found.
+        var found = ArchiveSearchText.Codes(text);
+        if (!codes.Exists(code => found.Exists(value => value.IndexOf(code, StringComparison.OrdinalIgnoreCase) >= 0))) return false;
+        var words = Terms(ArchiveSearchText.WithoutCodes(question));
+        return words.Count == 0 || AnyTerm(words);
+
+        bool AnyTerm(IReadOnlyList<string> terms)
+        {
+            foreach (var term in terms)
+                if (text.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
+        }
     }
 }

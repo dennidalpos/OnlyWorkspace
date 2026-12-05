@@ -14,6 +14,13 @@ public sealed partial class ArchiveDb
     private void PruneAttachmentContents(SqliteTransaction tx) =>
         Exec("delete from attachment_contents where not exists(select 1 from attachments a where a.content_hash=attachment_contents.hash)", tx);
 
+    /// <summary>The given texts, if no attachment uses them any more: by key, through ix_attachments_hash.</summary>
+    private void PruneAttachmentContents(SqliteTransaction tx, IReadOnlyCollection<string> hashes)
+    {
+        foreach (var hash in hashes)
+            Exec("delete from attachment_contents where hash=$h and not exists(select 1 from attachments a where a.content_hash=$h)", tx, ("$h", hash));
+    }
+
     /// <summary>Full original, never a preview. A pending/invalidated original must be reread from Outlook.</summary>
     public ArchiveBody? GetOriginal(string entryId, string storeId)
         => ReadOriginal(entryId, storeId, null);

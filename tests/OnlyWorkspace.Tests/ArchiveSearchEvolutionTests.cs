@@ -55,7 +55,48 @@ public sealed class ArchiveSearchEvolutionTests : IDisposable
         using var db = Open(); long id = Add(db, "one", "REF-12345", subject: "Ticket XYZ-98765"); Drain(db);
         Assert.Equal(id, Assert.Single(db.Search(new ArchiveQuery { Text = "12345 98765" })).Id);
         Assert.Empty(db.Search(new ArchiveQuery { Text = "77777\" OR NOT NEAR(" }));
-        Assert.Single(db.Search(new ArchiveQuery { Text = "12345\" OR NOT NEAR(" }));
+        // #55: codes and words must both match; the operators are words like any other.
+        Assert.Empty(db.Search(new ArchiveQuery { Text = "12345\" OR NOT NEAR(" }));
+        long near = Add(db, "two", "REF-12345 arriva near the dock"); Drain(db);
+        Assert.Equal(near, Assert.Single(db.Search(new ArchiveQuery { Text = "12345\" OR NOT NEAR(" })).Id);
+    }
+
+    [Fact]
+    public void CodesAndWords_MustBothMatch_AndATextWithoutSearchableTermsFindsNothing()
+    {
+        // #55: a code made every word ignored, and "HR" (too short to search) returned the whole archive.
+        using var db = Open();
+        long wanted = Add(db, "a", "Ordine ORD-7781 consegna in magazzino");
+        Add(db, "b", "Ordine ORD-7781 fattura allegata");
+        Add(db, "c", "Consegna di altra merce");
+        Drain(db);
+        Assert.Equal(wanted, Assert.Single(db.Search(new ArchiveQuery { Text = "ORD-7781 consegna" })).Id);
+        Assert.Equal(2, db.Search(new ArchiveQuery { Text = "ORD-7781" }).Count);
+        Assert.Empty(db.Search(new ArchiveQuery { Text = "HR" }));
+        Assert.Empty(db.Search(new ArchiveQuery { Text = "di la" }));
+        Assert.Equal(3, db.Search(new ArchiveQuery { Text = "  " }).Count);
+        Assert.True(MailSearchTerms.Matches("ORD-7781 consegna", "Ordine ORD-7781 consegna in magazzino"));
+        Assert.False(MailSearchTerms.Matches("ORD-7781 consegna", "Ordine ORD-7781 fattura allegata"));
+    }
+
+    [Fact]
+    public void FactWork_ResumesAfterTheLastEmail_AndStillFindsOnesThatBecamePendingBehindIt()
+    {
+        // #55: each call scanned from the newest email past every finished one.
+        using var db = Open();
+        long newer = Add(db, "newer", "Ordine ORD-1001", received: Day);
+        long older = Add(db, "older", "Ordine ORD-1002", received: Day.AddDays(-1));
+        var first = db.NextFactWork()!;
+        Assert.Equal(newer, first.EmailId);
+        Assert.True(db.CommitFacts(first, ArchiveDb.ExtractFacts(first, CancellationToken.None)));
+        db.SaveBody(newer, new ArchiveBody { Text = "Ordine ORD-1001 rettificato" });
+        var second = db.NextFactWork()!;
+        Assert.Equal(older, second.EmailId);
+        Assert.True(db.CommitFacts(second, ArchiveDb.ExtractFacts(second, CancellationToken.None)));
+        var third = db.NextFactWork()!;
+        Assert.Equal(newer, third.EmailId);
+        Assert.True(db.CommitFacts(third, ArchiveDb.ExtractFacts(third, CancellationToken.None)));
+        Assert.Null(db.NextFactWork());
     }
 
     [Fact]

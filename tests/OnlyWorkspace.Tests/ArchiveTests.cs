@@ -573,6 +573,74 @@ public class ArchiveDbTests : IDisposable
 
     /// <summary>A24: a closed mailbox leaves the archive with its choices, also under «every mailbox»; an open one cannot.</summary>
     [Fact]
+    public void Check_ClosesForTheMailboxesItCouldList_WhileAnUnreachableOneWaits()
+    {
+        // #55: one selected mailbox that could not be listed kept the check open, so no deletion left the archive.
+        var day = new DateTime(2024, 6, 3, 10, 0, 0, DateTimeKind.Utc);
+        using var db = ArchiveDb.Open(_dir, "p");
+        var inbox = db.GetOrAddFolder("s", "inbox", "Inbox");
+        var other = db.GetOrAddFolder("s2", "inbox", "Altra");
+        db.AddHeaders(inbox, new[] { Header("e1", "Ordine", "a@acme.it", day, "<m1>"), Header("e2", "Fattura", "a@acme.it", day.AddDays(-1), "<m2>") }, folderDone: true);
+        db.AddHeaders(other, new[] { Header("o1", "Storico", "c@altri.it", day, "<m9>") }, folderDone: true);
+        db.BeginRescan(new[] { inbox.Id, other.Id });
+        db.SetMeta("folder_issues", "{\"s2\":\"Cassetta selezionata non raggiungibile per l'inventario.\"}");
+        db.AddHeaders(db.GetOrAddFolder("s", "inbox", "Inbox"), new[] { Header("e1", "Ordine", "a@acme.it", day, "<m1>") }, folderDone: true, verified: true);
+
+        Assert.Equal(1, db.FinishRescan());
+        var subjects = db.Search(new ArchiveQuery()).Select(h => h.Subject).ToList();
+        Assert.Contains("Ordine", subjects);
+        Assert.Contains("Storico", subjects);
+        Assert.DoesNotContain("Fattura", subjects);
+        // The mailbox left out is checked again soon, and the archive is not reported as fully verified.
+        Assert.Equal("1", db.GetMeta("check_asked"));
+        Assert.Null(db.GetMeta("last_verified"));
+    }
+
+    [Fact]
+    public void Check_StaysOpen_WhenTheIssueListCannotBeRead()
+    {
+        var day = new DateTime(2024, 6, 3, 10, 0, 0, DateTimeKind.Utc);
+        using var db = ArchiveDb.Open(_dir, "p");
+        var inbox = db.GetOrAddFolder("s", "inbox", "Inbox");
+        db.AddHeaders(inbox, new[] { Header("e1", "Ordine", "a@acme.it", day, "<m1>") }, folderDone: true);
+        db.BeginRescan(new[] { inbox.Id });
+        db.SetMeta("folder_issues", "{not json");
+        db.AddHeaders(db.GetOrAddFolder("s", "inbox", "Inbox"), Array.Empty<ArchiveHeader>(), folderDone: true, verified: true);
+        Assert.Null(db.FinishRescan());
+        Assert.Single(db.Search(new ArchiveQuery()));
+    }
+
+    [Fact]
+    public void ClosedMailbox_BodiesAreNotReadUntilItReopens()
+    {
+        // #55: the bodies of a closed mailbox were read, failed 8 times and were given up for good.
+        var day = new DateTime(2024, 6, 3, 10, 0, 0, DateTimeKind.Utc);
+        using var db = ArchiveDb.Open(_dir, "p");
+        var gmail = db.GetOrAddFolder("gmail", "inbox", "Inbox");
+        var pst = db.GetOrAddFolder("pst", "inbox", "Inbox");
+        db.AddHeaders(gmail, new[] { Header("g1", "Ordine", "a@acme.it", day, "<m1>") }, folderDone: true);
+        db.AddHeaders(pst, new[] { Header("p1", "Prova", "x@test.example", day, "<m2>") }, folderDone: true);
+        db.SetListedFolders(new[] { gmail.Id }, null, new[] { "gmail" });
+        Assert.Equal(new[] { "g1" }, db.NextPendingBodies(10).Select(b => b.EntryId));
+        db.SetListedFolders(new[] { gmail.Id, pst.Id }, null, new[] { "gmail", "pst" });
+        Assert.Equal(2, db.NextPendingBodies(10).Count);
+    }
+
+    [Fact]
+    public void RemoveClosedStore_LeavesTheSelection()
+    {
+        var day = new DateTime(2024, 6, 3, 10, 0, 0, DateTimeKind.Utc);
+        using var db = ArchiveDb.Open(_dir, "p");
+        var gmail = db.GetOrAddFolder("gmail", "inbox", "Inbox");
+        db.AddHeaders(gmail, new[] { Header("g1", "Ordine", "a@acme.it", day, "<m1>") }, folderDone: true);
+        db.AddHeaders(db.GetOrAddFolder("pst", "inbox", "Inbox"), new[] { Header("p1", "Prova", "x@test.example", day, "<m2>") }, folderDone: true);
+        db.SetMeta(ArchiveScope.StoresKey, StoreScope.Only(new[] { "gmail", "PST" }).ToJson());
+        db.SetListedFolders(new[] { gmail.Id }, null, new[] { "gmail" });
+        while (db.RemoveClosedStore("pst", 10) > 0) { }
+        Assert.Equal(StoreScope.Only(new[] { "gmail" }).ToJson(), db.GetMeta(ArchiveScope.StoresKey));
+    }
+
+    [Fact]
     public void RemoveClosedStore_DropsItsEmailsAndChoices_KeepsTheOthersAndEveryMailbox()
     {
         var day = new DateTime(2024, 6, 3, 10, 0, 0, DateTimeKind.Utc);

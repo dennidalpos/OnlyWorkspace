@@ -444,13 +444,13 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
 
     /// <summary>
     /// Deletes a closed mailbox's emails from the archive, a slice per call, after a confirmation: under «all» too, which
-    /// stays as it is. The mailbox is archived again if it is opened in Outlook once more.
+    /// stays as it is. It also leaves a selection (#55): reopened in Outlook it is archived again under «all», otherwise once selected.
     /// </summary>
     private async Task RemoveClosedAsync(string storeId, string name)
     {
         if (Client is not { } client) return;
         if (CopyableMessageBox.Show(FindForm(), $"Togliere dall'archivio di questo PC le email di «{name}», con i dati e le scelte sulla cassetta?\n\n" +
-                "Non si possono recuperare. Se la riapri in Outlook, la cassetta viene archiviata di nuovo.",
+                "Non si possono recuperare. La cassetta esce anche dalle cassette selezionate: se la riapri in Outlook viene archiviata di nuovo con «Tutte le cassette», altrimenti solo se la selezioni.",
                 "Togli dall'archivio", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, "Togli", "Annulla") != DialogResult.Yes) return;
         _grid.Enabled = false;
         _refresh.Enabled = false;

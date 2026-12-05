@@ -798,8 +798,28 @@ public sealed class ArchiveIndexer : IArchiveIndexer, IDisposable
             // A130: the engine requeues scans as soon as OCR is turned back on; read with the setting of now, not of the last step.
             bool includeAttachments = (await ReadSettingsAsync(refresh: true)).IndexAttachmentText;
             bool ocr = OcrEnabled;
-            var body = await ReadCompleteAsync(email.EntryId, email.StoreId, _lifetime.Token, includeAttachments, ocr);
+            ArchiveBody? body;
+            bool failed = false;
+            try
+            {
+                body = await ReadCompleteAsync(email.EntryId, email.StoreId, _lifetime.Token, includeAttachments, ocr);
+            }
+            catch (Exception ex) when (!_lifetime.IsCancellationRequested && !_stopping && ex is not ArchiveCollectorBusyException)
+            {
+                // #55: an email whose reading throws (or exceeds the 2-minute limit) used to stay pending and was read again
+                // at every tick, so no other text got indexed. It is this email's failure: retried later with the backoff.
+                OnlyWorkspaceLog.Logger.Warning("Archive: reading an email failed ({Error}); retried later", ex.GetType().Name);
+                body = null;
+                failed = true;
+            }
             if (_stopping) return worked;
+            if (failed)
+            {
+                await SaveGroupAsync(group);
+                groupChars = 0;
+                await _db!.SetBodyStateAsync(email.Id, ArchiveBodyState.Retryable);
+                continue;
+            }
             if (body == null)
             {
                 await SaveGroupAsync(group);

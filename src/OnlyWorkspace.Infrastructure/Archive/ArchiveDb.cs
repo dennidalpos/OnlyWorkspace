@@ -64,7 +64,7 @@ public sealed partial class ArchiveDb : IDisposable
             if (indexAttachmentText && previous == "1") { _indexAttachmentText = true; return; }
             using var tx = _db.BeginTransaction();
             if (indexAttachmentText && previous == "0")
-                Exec("update emails set body_state=0 where body_state=1 and id in (select id from emails where has_attach=1 union select email_id from attachments)", tx);
+                Exec("update emails set body_state=0 where body_state=1 and folder_id in (select id from folders where listed=1) and id in (select id from emails where has_attach=1 union select email_id from attachments)", tx);
             else if (!indexAttachmentText)
             {
                 Exec("update attachments set content_hash=null", tx);
@@ -263,7 +263,7 @@ public sealed partial class ArchiveDb : IDisposable
 
     private const string StagingMarker = ".copy-";
 
-    /// <summary>A copy interrupted by a stopped process leaves its staging file: this archive's owner removes it.</summary>
+    /// <summary>A backup copy interrupted in an earlier version left its staging file: this archive's owner removes it.</summary>
     private static void DeleteStagingCopies(string engine)
     {
         foreach (var file in Directory.GetFiles(Path.GetDirectoryName(engine)!, Path.GetFileName(engine) + "*" + StagingMarker + "*"))
@@ -271,62 +271,6 @@ public sealed partial class ArchiveDb : IDisposable
             try { File.Delete(file); }
             catch (IOException) { } // staging file still in use: removed at the next start
             catch (UnauthorizedAccessException) { }
-        }
-    }
-
-    /// <summary>Encrypted copy for the user's backups; the target appears only when complete.</summary>
-    private static void CopyEncrypted(string source, string target, string key, CancellationToken ct)
-    {
-        string staging = target + StagingMarker + Guid.NewGuid().ToString("N");
-        try
-        {
-            using (var old = Connect(source, key, SqliteOpenMode.ReadOnly))
-            using (var copy = Connect(staging, key))
-            {
-                old.Open();
-                copy.Open();
-                CopyPages(old, copy, ct);
-                using var check = copy.CreateCommand();
-                check.CommandText = "pragma integrity_check";
-                if (!string.Equals(check.ExecuteScalar() as string, "ok", StringComparison.Ordinal))
-                    throw new InvalidDataException("Archive copy integrity check failed.");
-            }
-            ct.ThrowIfCancellationRequested();
-            File.Move(staging, target);
-        }
-        finally
-        {
-            foreach (var file in new[] { staging, staging + "-wal", staging + "-shm" })
-                if (File.Exists(file)) File.Delete(file);
-        }
-    }
-
-    internal static void CopyPages(SqliteConnection source, SqliteConnection destination, CancellationToken ct, Action<int>? progress = null)
-    {
-        ct.ThrowIfCancellationRequested();
-        using var backup = SQLitePCL.raw.sqlite3_backup_init(destination.Handle, "main", source.Handle, "main");
-        if (backup == null || backup.IsInvalid) throw new SqliteException("Archive backup could not start.", SQLitePCL.raw.sqlite3_errcode(destination.Handle));
-        int result;
-        do
-        {
-            ct.ThrowIfCancellationRequested();
-            result = SQLitePCL.raw.sqlite3_backup_step(backup, 64);
-            if (result != SQLitePCL.raw.SQLITE_OK && result != SQLitePCL.raw.SQLITE_DONE)
-                throw new SqliteException("Archive backup failed; the source was preserved.", result);
-            progress?.Invoke(SQLitePCL.raw.sqlite3_backup_remaining(backup));
-        } while (result != SQLitePCL.raw.SQLITE_DONE);
-        ct.ThrowIfCancellationRequested();
-    }
-
-    /// <summary>Encrypted, coherent backup; the destination must not already exist.</summary>
-    public void Backup(string destination, CancellationToken cancellationToken = default)
-    {
-        lock (_gate)
-        {
-            if (File.Exists(destination)) throw new IOException("The archive backup destination already exists.");
-            var key = ArchiveKey.LoadOrCreate(Path.Combine(Path.GetDirectoryName(_path)!, "archive.key"))
-                      ?? throw new ArchiveUnreadableException("The archive key cannot be read.");
-            CopyEncrypted(_path, destination, key, cancellationToken);
         }
     }
 

@@ -154,8 +154,12 @@ internal sealed class FakeOutlook : IArchiveMailSource
     {
         ct.ThrowIfCancellationRequested();
         Call(nameof(ReadForArchiveAsync) + " " + entryId);
+        if (ThrowingReads.Contains(entryId)) throw new InvalidOperationException("Synthetic read failure.");
         return Task.FromResult<ArchiveBody?>(new ArchiveBody { Text = includeContent ? Body(entryId) : string.Empty, ModifiedUtc = Newest });
     }
+
+    /// <summary>EntryIDs whose reading throws, as a damaged item or a provider error does.</summary>
+    public HashSet<string> ThrowingReads { get; } = new();
 
     /// <summary>EntryIDs Outlook reports not found, and those it cannot tell about.</summary>
     public HashSet<string> NotFound { get; } = new();

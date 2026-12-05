@@ -16,10 +16,10 @@ public sealed partial class ArchiveDb
             var result = new ArchiveRelatedResult();
             var physical = new Dictionary<long, ArchiveFlowMail>();
             var seeds = new HashSet<long>(seedIds);
-            foreach (long id in seeds)
+            if (seeds.Count > 0)
             {
-                if (physical.ContainsKey(id)) continue;
-                var flow = GetFlow(new ArchiveFlowSeed { Id = id, Stores = policy.Stores, IncludeAttachmentText = policy.IncludeAttachmentText }, int.MaxValue - 1);
+                // One traversal from every seed, not one graph per seed.
+                var flow = Flow(new ArchiveFlowSeed { Stores = policy.Stores, IncludeAttachmentText = policy.IncludeAttachmentText }, int.MaxValue - 1, seeds);
                 result.MetadataIncomplete |= flow.MetadataIncomplete; result.FactsIncomplete |= flow.FactsIncomplete;
                 foreach (var mail in flow.Timeline)
                     foreach (var copy in mail.Copies) { physical[copy.Id] = mail; }

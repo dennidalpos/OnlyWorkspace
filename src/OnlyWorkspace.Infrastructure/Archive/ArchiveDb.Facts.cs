@@ -44,7 +44,7 @@ public sealed partial class ArchiveDb
         // Retry only excluded direct calendars and incomplete containers, once, when Outlook can reread them.
         if (Scalar<string?>("select value from meta where key='facts_calendar_reader'", tx) != "1")
         {
-            Exec("update emails set body_state=0 where body_state=1 and id in (select email_id from attachments where " +
+            Exec("update emails set body_state=0 where body_state=1 and folder_id in (select id from folders where listed=1) and id in (select email_id from attachments where " +
                  "(lower(name) like '%.ics' and state='unsupported') or (lower(name)='daticert.xml' and problem='inline-or-receipt') or ((lower(name) like '%.zip' or lower(name) like '%.eml' or lower(name) like '%.msg' or lower(name) like '%.p7m') and state in ('limited','unsupported'))) ", tx);
             Exec("insert or replace into meta(key,value) values('facts_calendar_reader','1')", tx);
         }
@@ -65,17 +65,36 @@ public sealed partial class ArchiveDb
         lock (_gate)
         {
             if (GetMeta(ArchiveScope.PausedKey) == "1") return null;
-            using var command = Command("select e.id,e.entry_id,f.store_id,e.body_version from emails e join folders f on f.id=e.folder_id left join archive_fact_jobs j on j.email_id=e.id " +
-                "where e.body_state=1 and e.present=1 and e.full_body is not null and e.body_version is not null and " +
-                "(j.email_id is null or j.body_version<>e.body_version or j.revision<>$rev) order by e.received desc,e.id desc limit 1", null, ("$rev", ArchiveFactExtractor.Revision));
-            using var rows = command.ExecuteReader();
-            if (!rows.Read()) return null;
-            long id = rows.GetInt64(0); string entry = rows.GetString(1), store = rows.GetString(2), version = rows.GetString(3);
-            rows.Close();
+            // #55: every call scanned from the newest email past all those already done, quadratic under the engine lock.
+            // The scan resumes after the last email handed out and wraps around once to catch what became pending behind it.
+            var next = NextFactCandidate(_factCursor) ?? (_factCursor != null ? NextFactCandidate(null) : null);
+            if (next == null) { _factCursor = null; return null; }
+            var (id, entry, store, version, received) = next.Value;
+            _factCursor = (received, id);
             var body = ReadOriginal(entry, store, id); if (body == null) return null;
             bool include = _indexAttachmentText != false;
             return new FactWork { EmailId = id, BodyVersion = version, Body = body, AttachmentText = include, Stamp = FactStamp(body, include) };
         }
+    }
+
+    private (long Received, long Id)? _factCursor;
+
+    private (long Id, string Entry, string Store, string Version, long Received)? NextFactCandidate((long Received, long Id)? after)
+    {
+        var args = new List<(string, object?)> { ("$rev", ArchiveFactExtractor.Revision) };
+        string resume = "";
+        if (after is { } cursor)
+        {
+            resume = " and (e.received<$cr or (e.received=$cr and e.id<$ci))";
+            args.Add(("$cr", cursor.Received));
+            args.Add(("$ci", cursor.Id));
+        }
+        using var command = Command("select e.id,e.entry_id,f.store_id,e.body_version,e.received from emails e join folders f on f.id=e.folder_id left join archive_fact_jobs j on j.email_id=e.id " +
+            "where e.body_state=1 and e.present=1 and e.full_body is not null and e.body_version is not null and " +
+            "(j.email_id is null or j.body_version<>e.body_version or j.revision<>$rev)" + resume + " order by e.received desc,e.id desc limit 1", null, args.ToArray());
+        using var rows = command.ExecuteReader();
+        if (!rows.Read()) return null;
+        return (rows.GetInt64(0), rows.GetString(1), rows.GetString(2), rows.GetString(3), rows.GetInt64(4));
     }
 
     internal static List<ArchiveFact> ExtractFacts(FactWork work, CancellationToken ct)

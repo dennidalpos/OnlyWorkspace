@@ -31,6 +31,8 @@ public static class ArchiveSearchText
     public static List<string> Codes(string? text) => Code.Matches(text ?? "").Cast<Match>().Select(m => m.Value)
         .Where(v => v.Any(char.IsDigit)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     public static string CodeTerms(string? text) => string.Join(" ", Codes(text));
+    /// <summary>The text with its codes (<see cref="Codes"/>) blanked: the words left to search for.</summary>
+    public static string WithoutCodes(string? text) => Code.Replace(text ?? "", m => m.Value.Any(char.IsDigit) ? " " : m.Value);
     public static string Literal(string text) => "\"" + text.Replace("\"", "\"\"") + "\"";
 
     /// <summary>Only labelled, unambiguous forms are consumed. Other words remain searchable.</summary>

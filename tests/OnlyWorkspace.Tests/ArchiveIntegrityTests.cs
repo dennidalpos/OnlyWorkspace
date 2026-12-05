@@ -62,25 +62,6 @@ public sealed class ArchiveIntegrityTests : IDisposable
     }
 
     [Fact]
-    public void NativePagedBackup_CanCancelBetweenPages_AndSourceRemainsReadable()
-    {
-        using var source = new SqliteConnection("Data Source=:memory:");
-        using var target = new SqliteConnection("Data Source=:memory:");
-        source.Open(); target.Open();
-        using var command = source.CreateCommand();
-        command.CommandText = "create table data(value blob); insert into data values(zeroblob(1048576))";
-        command.ExecuteNonQuery();
-        using var stop = new CancellationTokenSource();
-        Assert.Throws<OperationCanceledException>(() => ArchiveDb.CopyPages(source, target, stop.Token, remaining => { Assert.True(remaining > 0); stop.Cancel(); }));
-        command.CommandText = "select length(value) from data";
-        Assert.Equal(1048576L, command.ExecuteScalar());
-        ArchiveDb.CopyPages(source, target, default);
-        using var check = target.CreateCommand();
-        check.CommandText = "select length(value) from data";
-        Assert.Equal(1048576L, check.ExecuteScalar());
-    }
-
-    [Fact]
     public void DiskThresholds_AndMaintenancePreserveSearch()
     {
         long free = ArchiveCapacity.WarningBytes + 1;
@@ -263,7 +244,16 @@ public sealed class ArchiveIntegrityTests : IDisposable
         db.SaveBody(id, new ArchiveBody { Unavailable = true, Retryable = true });
         Assert.Empty(db.NextPendingBodies(10));
         Assert.Equal(1, db.GetStats().BodiesRetryable);
+        // #55: seen again by a check, it keeps its backoff (resetting it there spent the 8 attempts in about 40 minutes).
         db.AddHeaders(folder, new[] { Header() }, true, true);
+        Assert.Empty(db.NextPendingBodies(10));
+        using (var due = FormFields.Field<SqliteConnection>(db, "_db").CreateCommand())
+        {
+            due.CommandText = "select retry_count from emails where id=" + id;
+            Assert.Equal(1L, due.ExecuteScalar());
+            due.CommandText = "update emails set retry_utc=0 where id=" + id;
+            due.ExecuteNonQuery();
+        }
         Assert.Equal(id, db.NextPendingBodies(10).Single().Id);
         db.SaveBody(id, new ArchiveBody { Text = "Recovered original text" });
         Assert.Equal(id, db.Search(new ArchiveQuery { Text = "recovered" }).Single().Id);

@@ -36,7 +36,7 @@ public sealed partial class ArchiveDb
         if (Scalar<string?>("select value from meta where key='attachment_reader_revision'", tx) != ArchiveAttachment.CurrentReaderRevision.ToString(System.Globalization.CultureInfo.InvariantCulture))
         {
             Exec("update emails set attachments_limited=1 where has_attach=1 or id in (select email_id from attachments)", tx);
-            Exec("update emails set body_state=0 where body_state=1 and has_attach=1 and not exists(select 1 from attachments a where a.email_id=emails.id)", tx);
+            Exec("update emails set body_state=0 where body_state=1 and has_attach=1 and folder_id in (select id from folders where listed=1) and not exists(select 1 from attachments a where a.email_id=emails.id)", tx);
             Exec("update attachments set state=case when state='excluded' then state else 'pending' end,problem='reader-revision' where reader_revision<>$rev", tx, ("$rev", ArchiveAttachment.CurrentReaderRevision));
             Exec("delete from attachment_fts", tx);
             Exec("insert into attachment_fts(rowid,name,body) select rowid,name,'' from attachments", tx);

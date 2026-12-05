@@ -186,7 +186,12 @@ public sealed partial class ArchiveDb
                 Exec("insert into body_fts(rowid,subject,body) values($id,$s,$b)", tx, ("$id", here), ("$s", row.Subject), ("$b", row.Preview));
                 Exec("delete from email_addr where email_id=$id and role<>0", tx, ("$id", here));
             }
-            Exec("update emails set seen=$p,present=1, body_state=case when body_state in (3,4) or ($refresh=1 and body_state=1) then 0 else body_state end where id=$id", tx, ("$p", _pass), ("$refresh", row.RefreshBody && NeedsOriginalRefresh(folderId, row, tx) ? 1 : 0), ("$id", here));
+            // #55: a retryable body (4) keeps its backoff; resetting it at every pass spent the 8 attempts in about 40 minutes
+            // instead of about 21 hours. Found again (3) or changed (refresh) starts over, with a fresh attempt count.
+            Exec("update emails set seen=$p,present=1, " +
+                 "retry_count=case when body_state=3 or ($refresh=1 and body_state in (1,4)) then 0 else retry_count end, " +
+                 "body_state=case when body_state=3 or ($refresh=1 and body_state in (1,4)) then 0 else body_state end where id=$id", tx,
+                ("$p", _pass), ("$refresh", row.RefreshBody && NeedsOriginalRefresh(folderId, row, tx) ? 1 : 0), ("$id", here));
             UpdateThreadMetadata(here.Value, row, tx);
             return false;
         }
@@ -275,9 +280,36 @@ public sealed partial class ArchiveDb
     private const string UnseenCacheSql = "from emails e join folders f on f.id=e.folder_id where e.seen<$p and e.body_state<>3 " +
         "and ((f.listed=1 and f.done=1 and f.pass=$p and f.verified=1 and f.absence_verified=0) or (f.listed=0 and f.cache_store=1))";
 
-    private bool CheckCanClose() =>
-        GetMeta(MetaCheckOpen) == "1" && GetMeta("folder_issues") == null &&
-        Scalar<long>("select count(*) from folders where listed=1 and (done=0 or error is not null)") == 0;
+    /// <summary>
+    /// Mailboxes whose folder list was incomplete or unreachable in the last walk (meta folder_issues, by StoreID).
+    /// #55: they used to keep the whole check open, so the deleted emails of every other mailbox stayed searchable;
+    /// now only their own emails wait for a clean inventory.
+    /// </summary>
+    private (string Sql, (string Name, object? Value)[] Args) WithoutIssueStores(string column)
+    {
+        Dictionary<string, string>? issues = null;
+        if (GetMeta("folder_issues") is { } json)
+        {
+            try { issues = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(json); }
+            catch (System.Text.Json.JsonException) { return (UnreadableIssues, Array.Empty<(string, object?)>()); }
+        }
+        if (issues == null || issues.Count == 0) return (string.Empty, Array.Empty<(string, object?)>());
+        var args = issues.Keys.Select((store, i) => ("$issue" + i, (object?)store)).ToArray();
+        return (" and " + column + " collate nocase not in (" + string.Join(",", args.Select(a => a.Item1)) + ")", args);
+    }
+
+    // Damaged issue list: no mailbox can be told apart, so the check stays open as before.
+    private const string UnreadableIssues = " and 0";
+
+    private static (string, object?)[] With((string, object?)[] args, params (string, object?)[] more) => args.Concat(more).ToArray();
+
+    private bool CheckCanClose()
+    {
+        if (GetMeta(MetaCheckOpen) != "1") return false;
+        var (issues, args) = WithoutIssueStores("store_id");
+        if (issues == UnreadableIssues) return false;
+        return Scalar<long>("select count(*) from folders where listed=1 and (done=0 or error is not null)" + issues, null, args) == 0;
+    }
 
     /// <summary>
     /// The emails Outlook must be asked about, one by one, before the check closes: those of cache folders it did not see.
@@ -289,7 +321,9 @@ public sealed partial class ArchiveDb
         {
             var result = new List<ArchiveEmailRef>();
             if (!CheckCanClose()) return result;
-            using var cmd = Command("select e.id, e.entry_id, f.store_id " + UnseenCacheSql + " order by e.id limit $n", null, ("$p", _pass), ("$n", Math.Max(1, Math.Min(500, max))));
+            var (issues, args) = WithoutIssueStores("f.store_id");
+            using var cmd = Command("select e.id, e.entry_id, f.store_id " + UnseenCacheSql + issues + " order by e.id limit $n", null,
+                With(args, ("$p", _pass), ("$n", Math.Max(1, Math.Min(500, max)))));
             using var r = cmd.ExecuteReader();
             while (r.Read()) result.Add(new ArchiveEmailRef { Id = r.GetInt64(0), EntryId = r.GetString(1), StoreId = r.GetString(2) });
             r.Close();
@@ -325,16 +359,18 @@ public sealed partial class ArchiveDb
         lock (_gate)
         {
             if (!CheckCanClose()) return null;
-            if (Scalar<long>("select count(*) " + UnseenCacheSql, null, ("$p", _pass)) > 0) return null;
+            var (unseenIssues, unseenArgs) = WithoutIssueStores("f.store_id");
+            if (Scalar<long>("select count(*) " + UnseenCacheSql + unseenIssues, null, With(unseenArgs, ("$p", _pass))) > 0) return null;
             if (HasUnseenSourceChecks()) return null;
+            var (issues, args) = WithoutIssueStores("store_id");
             using var tx = _db.BeginTransaction();
             Exec(
-                "update emails set body_state=3 where seen<$p and body_state<>3 and folder_id in (select id from folders where done=1 and pass=$p) " +
-                "and folder_id in (select id from folders where absence_verified=1)", tx, ("$p", _pass));
-            Exec("update emails set body_state=3 where seen<$p and body_state<>3 and folder_id in (select id from folders where listed=0)", tx, ("$p", _pass));
+                "update emails set body_state=3 where seen<$p and body_state<>3 and folder_id in (select id from folders where done=1 and pass=$p" + issues + ") " +
+                "and folder_id in (select id from folders where absence_verified=1)", tx, With(args, ("$p", _pass)));
+            Exec("update emails set body_state=3 where seen<$p and body_state<>3 and folder_id in (select id from folders where listed=0" + issues + ")", tx, With(args, ("$p", _pass)));
             int gone = (int)Scalar<long>("select count(*) from emails where body_state=3 and present=1", tx);
             Exec("update emails set present=0 where body_state=3", tx);
-            const string absent = "select e.id from emails e join folders f on f.id=e.folder_id where e.present=0 and not exists(select 1 from emails other join folders of on of.id=other.folder_id where other.present=1 and " + CopyIdentitySql + ")";
+            string absent = "select e.id from emails e join folders f on f.id=e.folder_id where e.present=0 and " + NoOtherPresentCopy();
             QueueDeletedSources(absent, tx);
             Exec("delete from body_fts where rowid in (" + absent + ")", tx);
             Exec("delete from attachments where email_id in (" + absent + ")", tx);
@@ -344,7 +380,10 @@ public sealed partial class ArchiveDb
             PruneUnusedAddresses(tx);
             Exec("delete from meta where key=$k", tx, ("$k", MetaCheckOpen));
             Exec("insert or replace into meta(key, value) values($k, $v)", tx, ("$k", MetaCheckTime), ("$v", UnixText(DateTime.UtcNow)));
-            Exec("insert or replace into meta(key,value) select 'last_verified',$utc where not exists(select 1 from folders where listed=1 and verified=0)", tx, ("$utc", UnixText(DateTime.UtcNow)));
+            if (args.Length == 0)
+                Exec("insert or replace into meta(key,value) select 'last_verified',$utc where not exists(select 1 from folders where listed=1 and verified=0)", tx, ("$utc", UnixText(DateTime.UtcNow)));
+            // The mailboxes left out are checked again soon, not in a week.
+            else Exec("insert or replace into meta(key, value) values($k, '1')", tx, ("$k", MetaCheckAsked));
             tx.Commit();
             return gone;
         }
@@ -457,6 +496,11 @@ public sealed partial class ArchiveDb
         }
         RemoveCheckedStoreSources("store_id=$s", new[] { ("$s", (object?)storeId) }, tx);
         Put(StoreOwnAddresses.MetaKey, StoreOwnAddresses.Without(Meta(StoreOwnAddresses.MetaKey), storeId));
+        // #55: a removed mailbox left in the selection was reported unreachable at every walk; the selection drops it
+        // (the last one leaves none selected, never «all»).
+        var scope = StoreScope.Parse(Meta(ArchiveScope.StoresKey));
+        if (scope.Kind == StoreScopeKind.Selected && scope.Allows(storeId))
+            Put(ArchiveScope.StoresKey, StoreScope.Only(scope.StoreIds.Where(s => !string.Equals(s, storeId, StringComparison.OrdinalIgnoreCase))).ToJson());
     }
 
     private int Count(string sql, SqliteTransaction tx, params (string Name, object? Value)[] args)
@@ -487,7 +531,7 @@ public sealed partial class ArchiveDb
         lock (_gate)
         {
             var result = new List<ArchiveEmailRef>();
-            using var cmd = Command("select e.id, e.entry_id, f.store_id from emails e join folders f on f.id=e.folder_id where (e.body_state=0 or (e.body_state=4 and e.retry_utc<=$now) or (e.body_state=1 and e.retry_utc<=$now and exists(select 1 from attachments where email_id=e.id and state='retryable')) or (e.body_state=1 and (exists(select 1 from attachments where email_id=e.id and problem='reader-revision') ))) order by (e.retry_utc is null),e.retry_utc desc,e.received desc limit $n", null, ("$n", Math.Max(1, Math.Min(500, max))), ("$now", ToUnix(DateTime.UtcNow)));
+            using var cmd = Command("select e.id, e.entry_id, f.store_id from emails e join folders f on f.id=e.folder_id where f.listed=1 and (e.body_state=0 or (e.body_state=4 and e.retry_utc<=$now) or (e.body_state=1 and e.retry_utc<=$now and exists(select 1 from attachments where email_id=e.id and state='retryable')) or (e.body_state=1 and (exists(select 1 from attachments where email_id=e.id and problem='reader-revision') ))) order by (e.retry_utc is null),e.retry_utc desc,e.received desc limit $n", null, ("$n", Math.Max(1, Math.Min(500, max))), ("$now", ToUnix(DateTime.UtcNow)));
             using var r = cmd.ExecuteReader();
             while (r.Read()) result.Add(new ArchiveEmailRef { Id = r.GetInt64(0), EntryId = r.GetString(1), StoreId = r.GetString(2) });
             return result;
@@ -570,6 +614,12 @@ public sealed partial class ArchiveDb
             bool retry = body.Retryable || body.Attachments.Any(a => a.State == "retryable");
             // A source that keeps failing (extractor missing, a file that always times out) stops being re-read.
             bool giveUp = retry && attempts >= MaxRetries;
+            // #55: only the texts this email used can lose their last reference; scanning every saved text at each save
+            // grew with the archive (34 ms per email at 16k emails with attachments).
+            var previousHashes = new List<string>();
+            using (var hashes = Command("select distinct content_hash from attachments where email_id=$id and content_hash is not null", tx, ("$id", emailId)))
+            using (var rows = hashes.ExecuteReader())
+                while (rows.Read()) previousHashes.Add(rows.GetString(0));
             Exec("delete from attachments where email_id=$id", tx, ("$id", emailId));
             foreach (var attachment in body.Attachments.Count > 0 ? body.Attachments : body.AttachmentNames.Select((name, i) => new ArchiveAttachment { Name = name, SourceId = i.ToString(System.Globalization.CultureInfo.InvariantCulture) }).ToList())
             {
@@ -590,7 +640,7 @@ public sealed partial class ArchiveDb
                 string terms = contentHash != null && state != "facts-only" ? attachment.Text : string.Empty;
                 Exec("insert into attachment_fts(rowid,name,body) values($r,$n,$b)", tx, ("$r", row), ("$n", attachment.Name), ("$b", terms));
             }
-            PruneAttachmentContents(tx);
+            PruneAttachmentContents(tx, previousHashes);
             bool again = retry && !giveUp;
             // One update for the whole row: version, full text, preview (a short opening for the result list, apart from the full encrypted original) and state.
             // Without a body (headers only, encrypted) the version, text and preview columns stay as they are.
@@ -725,14 +775,18 @@ public sealed partial class ArchiveDb
     {
         var codes = ArchiveSearchText.Codes(query.Text);
         if (codes.Count > 100) throw new ArgumentException("Troppi codici nella ricerca: restringi la richiesta a 100 termini al massimo.");
-        var fts = codes.Count == 0 ? ArchiveText.BuildFtsQuery(query.Text) : "";
+        // #55: a code used to make every word of the text ignored, and a text with no searchable word ("HR") returned the
+        // whole archive. Now codes and words must both match, and a text with no searchable term finds nothing.
+        var fts = ArchiveText.BuildFtsQuery(codes.Count == 0 ? query.Text : ArchiveSearchText.WithoutCodes(query.Text));
+        if (!string.IsNullOrWhiteSpace(query.Text) && codes.Count == 0 && fts.Length == 0) return new List<ArchiveHit>();
+        bool words = fts.Length > 0;
         var sql = new StringBuilder("select e.id, e.entry_id, f.store_id, e.subject, e.sender_name, a.addr, e.received, e.preview, e.thread_id,e.body_state,e.body_version,e.text_limited,e.recipients_limited,e.attachments_limited,e.message_id,e.sent_utc,exists(select 1 from archive_search_jobs j where j.email_id=e.id) from ");
         if (codes.Count > 0)
         {
             var sets = codes.Select((code, i) => "select rowid from (" + CodeCandidates(code, "$code" + i, query) + ")");
             sql.Append("(select rowid from (").Append(string.Join(" union ", sets)).Append(")) m join emails e on e.id=m.rowid ");
         }
-        else if (fts.Length > 0)
+        else if (words)
         {
             var sources = new List<string>
             {
@@ -746,7 +800,14 @@ public sealed partial class ArchiveDb
         else sql.Append("emails e ");
         sql.Append("join folders f on f.id=e.folder_id left join addresses a on a.id=e.sender_id where e.body_state<>3 ");
         var args = new List<(string, object?)>();
-        if (fts.Length > 0) args.Add(("$q", fts));
+        if (words) args.Add(("$q", fts));
+        if (words && codes.Count > 0)
+        {
+            sql.Append("and (e.id in (select rowid from body_fts where body_fts match $q)");
+            if (query.IncludeAttachmentText)
+                sql.Append(" or e.id in (select a.email_id from attachment_fts join attachments a on a.rowid=attachment_fts.rowid join emails ae on ae.id=a.email_id where attachment_fts match $q and ae.body_state=1)");
+            sql.Append(") ");
+        }
         for (int i = 0; i < codes.Count; i++)
         {
             args.Add(("$code" + i, codes[i].ToUpperInvariant()));
@@ -798,7 +859,7 @@ public sealed partial class ArchiveDb
             args.Add(("$to", ToUnix(query.ToUtc.Value)));
         }
         AppendFactFilters(sql, args, query);
-        if (fts.Length > 0)
+        if (words)
         {
             // Emails matching more of the asked words come first; the text rank orders those with the same count.
             var terms = ArchiveText.FtsTerms(fts);
@@ -808,7 +869,8 @@ public sealed partial class ArchiveDb
                 counts.Add($"(e.id in (select rowid from body_fts where body_fts match $term{i}))");
                 args.Add(("$term" + i, terms[i]));
             }
-            sql.Append("order by ").Append(counts.Count > 0 ? string.Join(" + ", counts) + " desc, " : "").Append("m.score, e.id desc ");
+            // With codes the candidates have no text rank: the newest come first among equal counts.
+            sql.Append("order by ").Append(counts.Count > 0 ? string.Join(" + ", counts) + " desc, " : "").Append(codes.Count > 0 ? "e.received desc, e.id desc " : "m.score, e.id desc ");
         }
         else sql.Append("order by e.received desc, e.id desc ");
         sql.Append("limit $n offset $offset");

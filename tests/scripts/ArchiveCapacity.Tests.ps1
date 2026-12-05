@@ -44,15 +44,10 @@ try {
     $searchMs = $timer.ElapsedMilliseconds
     $dbBytes = $db.FileSizeBytes
     $memoryDelta = [Diagnostics.Process]::GetCurrentProcess().PrivateMemorySize64 - $before
-    $backup = Join-Path $scratch 'synthetic-backup.db'
-    $timer.Restart()
-    $db.Backup($backup)
-    $timer.Stop()
-    $backupMs = $timer.ElapsedMilliseconds
     $db.Dispose(); $db = $null
     $db = [OnlyWorkspace.Infrastructure.Archive.ArchiveDb]::Open($scratch, 'synthetic-capacity')
     if ($db.GetStats().Emails -ne $Emails -or $db.Search($query).Count -ne 50) { throw 'Inventory or pagination differs after restart.' }
-    "PASS synthetic archive: emails=$Emails; batchWriteMs=$writeMs; lastPageSearchMs=$searchMs; backupMs=$backupMs; dbWithWalBytes=$dbBytes; privateMemoryDeltaBytes=$memoryDelta."
+    "PASS synthetic archive: emails=$Emails; batchWriteMs=$writeMs; lastPageSearchMs=$searchMs; dbWithWalBytes=$dbBytes; privateMemoryDeltaBytes=$memoryDelta."
     'Synthetic headers only: this does not qualify 80 GB mailboxes, provider latency, Outlook UI or power loss.'
 } finally {
     if ($db) { $db.Dispose() }

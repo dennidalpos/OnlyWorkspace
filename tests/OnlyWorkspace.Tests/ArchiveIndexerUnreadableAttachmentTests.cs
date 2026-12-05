@@ -62,6 +62,23 @@ public sealed class ArchiveIndexerUnreadableAttachmentTests : IDisposable
     }
 
     [Fact]
+    public void AnEmailWhoseReadingThrows_IsRetriedLater_AndTheOthersAreIndexed()
+    {
+        // #55: the failing email stayed pending and was read again at every tick; nothing else was indexed.
+        RunOnUiThread(async () =>
+        {
+            await StartAsync();
+            var outlook = new FakeOutlook(new[] { Header("broken", FakeOutlook.Newest), Header("readable", FakeOutlook.Newest.AddHours(-1)) }, _copies);
+            outlook.ThrowingReads.Add("broken");
+            using var indexer = Indexer(outlook);
+            await TickUntilAsync(indexer, async () => (await Client().GetStatsAsync()) is { BodiesIndexed: 1, BodiesRetryable: 1 });
+            for (int i = 0; i < 5; i++) await indexer.TickAsync();
+            Assert.Equal(1, outlook.Calls.Count(c => c == "ReadForArchiveAsync broken"));
+            Assert.Equal("readable", (await Client().SearchAsync(new ArchiveQuery())).Single(h => h.BodyState == ArchiveBodyState.Indexed).EntryId);
+        });
+    }
+
+    [Fact]
     public void MoreThanTenAttachmentsAreReadWholeWithoutAModel()
     {
         RunOnUiThread(async () =>

@@ -8,7 +8,16 @@ namespace OnlyWorkspace.Infrastructure.Archive;
 
 public sealed partial class ArchiveDb
 {
-    private const string CopyIdentitySql = "((coalesce(e.message_id,'')<>'' and other.message_id=e.message_id) or (coalesce(e.message_id,'')='' and coalesce(other.message_id,'')='' and other.entry_id=e.entry_id and of.store_id=f.store_id))";
+    /// <summary>
+    /// No other present copy of e (in folder f): the same Message-ID, or without one the same item of the same mailbox.
+    /// #55: one NOT EXISTS with an OR between the two identities could use no index and read the whole table per email
+    /// (FinishRescan 7.1 s with 10 deletions at 40,000 emails); two separate ones use ix_emails_message and the
+    /// (folder_id, entry_id) key.
+    /// </summary>
+    private static string NoOtherPresentCopy(string otherFilter = "") =>
+        "not exists(select 1 from emails other where coalesce(e.message_id,'')<>'' and other.message_id=e.message_id and other.present=1" + otherFilter + ") and " +
+        "not exists(select 1 from folders of join emails other on other.folder_id=of.id and other.entry_id=e.entry_id where coalesce(e.message_id,'')='' and " +
+        "of.store_id=f.store_id and coalesce(other.message_id,'')='' and other.present=1" + otherFilter + ")";
 
     private void PruneUnusedAddresses(SqliteTransaction tx)
     {
@@ -21,7 +30,7 @@ public sealed partial class ArchiveDb
         Exec("insert into archive_deletions(profile,store_id,entry_id,message_id,deleted_ticks) " +
             "select coalesce((select value from meta where key='profile'),''),f.store_id,e.entry_id,coalesce(e.message_id,''),$time " +
             "from emails e join folders f on f.id=e.folder_id where e.id in (" + ids + ") and " +
-            "not exists(select 1 from emails other join folders of on of.id=other.folder_id where other.id not in (" + ids + ") and other.present=1 and " + CopyIdentitySql + ")",
+            NoOtherPresentCopy(" and other.id not in (" + ids + ")"),
             tx, ("$time", DateTime.UtcNow.Ticks));
         Exec("delete from archive_source_checks as s where exists(select 1 from archive_deletions d where d.id>$previous and " +
             "((d.message_id<>'' and s.message_id=d.message_id) or (d.message_id='' and s.message_id='' and s.store_id=d.store_id and s.entry_id=d.entry_id)))", tx,
@@ -71,12 +80,18 @@ public sealed partial class ArchiveDb
         Exec("delete from archive_source_checks where " + filter, tx, args);
     }
 
-    public IReadOnlyList<ArchiveDeletedSource> PendingDeletions(int max = 100)
+    /// <summary>
+    /// Deletions handed to the history cleanup at once. #55: every cleanup decrypts each saved conversation, so batches of
+    /// 100 made a large removal take one full pass per 100 emails, one pass every 15 s.
+    /// </summary>
+    internal const int MaxDeletionBatch = 5000;
+
+    public IReadOnlyList<ArchiveDeletedSource> PendingDeletions(int max = MaxDeletionBatch)
     {
         lock (_gate)
         {
             var result = new List<ArchiveDeletedSource>();
-            using var cmd = Command("select id,profile,store_id,entry_id,message_id,deleted_ticks from archive_deletions order by id limit $max", null, ("$max", Math.Max(1, Math.Min(1000, max))));
+            using var cmd = Command("select id,profile,store_id,entry_id,message_id,deleted_ticks from archive_deletions order by id limit $max", null, ("$max", Math.Max(1, Math.Min(MaxDeletionBatch, max))));
             using var rows = cmd.ExecuteReader();
             while (rows.Read()) result.Add(new ArchiveDeletedSource
             {

@@ -19,6 +19,15 @@ public sealed partial class ArchiveDb
     public ArchiveFlow GetFlow(ArchiveFlowSeed seed, int max = MaxFlowEmails)
     {
         if (seed == null) throw new ArgumentNullException(nameof(seed));
+        return Flow(seed, max, null);
+    }
+
+    /// <param name="seeds">
+    /// Several source ids traversed together (#55): ExpandRelated used to build the whole graph once per seed, 20 seeds took
+    /// 16 s and about 40 exceeded the 30 s limit. The union of the components is the component of the union. Null: the seed.
+    /// </param>
+    private ArchiveFlow Flow(ArchiveFlowSeed seed, int max, IReadOnlyCollection<long>? seeds)
+    {
         max = Math.Max(1, Math.Min(int.MaxValue - 1, max));
         lock (_gate)
         {
@@ -34,7 +43,10 @@ public sealed partial class ArchiveDb
                 "join eligible allowed on allowed.id=e.id where e.body_state=1 and e.present=1 and x.body_version=e.body_version and j.body_version=e.body_version and x.revision=" + ArchiveFactExtractor.Revision +
                 " and j.revision=x.revision and j.error is null and x.resolved=1 and x.kind in (3,4,5) and " + FlowFactSource +
                 (seed.IncludeAttachmentText && _indexAttachmentText != false ? "" : " and x.source_id=''");
-            var anchors = new List<string> { "select kind,value from links where email_id=$seed" };
+            // Row ids given by the caller as numbers: safe to inline.
+            string seedList = seeds == null ? "$seed" : seeds.Count == 0 ? "null" : string.Join(",", seeds);
+            var seedSet = seeds == null ? new HashSet<long> { id } : new HashSet<long>(seeds);
+            var anchors = new List<string> { "select kind,value from links where email_id in (" + seedList + ")" };
             foreach (var key in new[] { seed.MessageId, seed.InReplyTo }.Where(v => v.Length > 0).Concat(ArchiveSearchText.MessageIds(seed.References)).Distinct(StringComparer.Ordinal))
             {
                 string parameter = "$anchor" + args.Count; args.Add((parameter, key)); anchors.Add("select 0," + parameter);
@@ -44,7 +56,7 @@ public sealed partial class ArchiveDb
             string cte = "with recursive eligible as materialized (select e.id from emails e join folders f on f.id=e.folder_id where e.body_state<>3" + scope + ")," +
                 "links as materialized (select r.email_id,r.kind,r.value from archive_message_refs r join eligible allowed on allowed.id=r.email_id union " + facts + ")," +
                 "nodes(kind,value) as (" + string.Join(" union ", anchors) + " union select next.kind,next.value from nodes n join links here on here.kind=n.kind and here.value=n.value " +
-                "join links next on next.email_id=here.email_id), connected(id) as (select id from eligible where id=$seed union select l.email_id from nodes n join links l on l.kind=n.kind and l.value=n.value) ";
+                "join links next on next.email_id=here.email_id), connected(id) as (select id from eligible where id in (" + seedList + ") union select l.email_id from nodes n join links l on l.kind=n.kind and l.value=n.value) ";
             var flow = new ArchiveFlow();
             var physical = new List<ArchiveFlowMail>();
             using (var command = Command(cte + "select " + FlowProjection + FlowFrom + "where e.id in (select id from connected) order by coalesce(e.sent_utc,e.received),e.id", null, args.ToArray()))
@@ -79,7 +91,7 @@ public sealed partial class ArchiveDb
                 }
             }
             foreach (var mail in physical)
-                if (mail.LinkReasons.Count == 0 && mail.Id != id) mail.LinkReasons.Add("Identificativi della conversazione");
+                if (mail.LinkReasons.Count == 0 && !seedSet.Contains(mail.Id)) mail.LinkReasons.Add("Identificativi della conversazione");
             flow.MetadataIncomplete = physical.Any(m => !m.ThreadMetadataComplete);
             flow.FactsIncomplete = physical.Any(m => m.BodyState != ArchiveBodyState.Indexed) || FactsIncomplete(physical.Select(m => m.Id));
             var all = ArchiveFlowRules.Consolidate(physical, seed.StoreId, seed.EntryId);
@@ -87,7 +99,7 @@ public sealed partial class ArchiveDb
             if (physical.FirstOrDefault(m => m.Id == id) is { } origin)
             { seed.Subject = origin.Subject; seed.ReceivedUtc = origin.ReceivedUtc; seed.SenderAddress = Scalar<string?>("select a.addr from emails e left join addresses a on a.id=e.sender_id where e.id=$id", null, ("$id", id)) ?? ""; }
             var subject = ArchiveText.NormalizeSubject(seed.Subject); var sender = CounterpartyResolver.Normalize(seed.SenderAddress);
-            if ((subject.Length > 0 || sender.Length > 0) && !flow.LimitReached)
+            if (seeds == null && (subject.Length > 0 || sender.Length > 0) && !flow.LimitReached)
             {
                 var possibleArgs = args.Where(a => a.Item1.StartsWith("$store", StringComparison.Ordinal)).ToList();
                 possibleArgs.AddRange(new (string, object?)[] { ("$subject", subject), ("$sender", sender), ("$from", seed.ReceivedUtc.HasValue ? ToUnix(seed.ReceivedUtc.Value.AddDays(-30)) : long.MinValue),
