@@ -19,7 +19,7 @@ internal sealed class PrivacyEntityIndex
         {
             check();
             if (!PseudonymizationCatalog.ValidCategory(entity.Category)) throw new InvalidDataException("Invalid privacy entity.");
-            string value = entity.Value.Trim();
+            string value = PrivacyText.NormalizeSpaces(entity.Value).Trim();
             if (value.Length < 3) continue;
             var node = _root;
             foreach (char c in value)

@@ -331,7 +331,7 @@ public sealed class WebSearchService : IDisposable
                 case WebSearchMode.BasicResponses:
                     response = await SendAsync(HttpMethod.Post, ProviderUrl("responses"), Basic
                         ? BasicRequest("Usa web_search per questa richiesta e cita le fonti.\n" + input)
-                        : (object)new { model = _profile.Model, input, tools = new[] { new { type = "web_search", search_context_size = "low" } }, tool_choice = "required", max_tool_calls = 2, include = new[] { "web_search_call.action.sources" } }, false, ct).ConfigureAwait(false);
+                        : (object)new { model = _profile.Model, input, tools = new[] { new { type = "web_search", search_context_size = "low" } }, tool_choice = "required", max_tool_calls = 2, include = new[] { "web_search_call.action.sources" }, store = false }, false, ct).ConfigureAwait(false);
                     break;
                 case WebSearchMode.AnthropicTool:
                     response = await SendAsync(HttpMethod.Post, ProviderUrl("messages"), new

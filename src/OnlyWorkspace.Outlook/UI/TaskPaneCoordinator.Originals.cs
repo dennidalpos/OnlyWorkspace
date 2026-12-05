@@ -46,6 +46,7 @@ public partial class TaskPaneCoordinator
     private void TrackSelectedInputs(SelectedEmailInfo email)
     {
         TrackMailInput(email.EntryId, email.StoreId, email.MessageId);
+        RememberPeople(email);
         foreach (var prior in email.ThreadMessages ?? Array.Empty<SelectedEmailInfo>())
             TrackMailInput(prior.EntryId, prior.StoreId, prior.MessageId);
     }

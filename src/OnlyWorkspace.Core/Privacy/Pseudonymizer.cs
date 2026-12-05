@@ -14,7 +14,9 @@ namespace OnlyWorkspace.Core.Privacy;
 public sealed partial class Pseudonymizer
 {
     private static readonly Regex Placeholder = new(@"\[[A-Z][A-Z0-9]{1,15}_\d+\]", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
-    private static readonly Regex ProtectedToken = new(@"\[[A-Z][A-Z0-9_]*\]", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
+    // Only the references the product writes: placeholders ([CAT_n], [FATTO_n]) and citations ([Mn], [Wn]). Any other text in
+    // capitals between brackets ([RSSMRA80A01H501U], [AB123CD]) is data and goes through the rules (#52).
+    private static readonly Regex ProtectedToken = new(@"\[(?:[A-Z][A-Z0-9]{1,15}_\d+|[MW]\d+)\]", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
     private static readonly JsonSerializerOptions JsonText = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private readonly Dictionary<string, string> _byValue = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _byPlaceholder = new(StringComparer.Ordinal);
@@ -62,12 +64,10 @@ public sealed partial class Pseudonymizer
             {
                 context.Check();
                 foreach (Match p in ProtectedToken.Matches(message.Content)) _reserved.Add(p.Value);
-                foreach (Match match in names.Matches(message.Content))
+                foreach (Match match in names.Matches(PrivacyText.NormalizeSpaces(message.Content)))
                 {
                     context.Check();
-                    var words = match.Groups["name"].Value.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).ToList();
-                    while (words.Count > 2 && _catalog.NameOpeners.Contains(words[0].TrimEnd('.', ':'), StringComparer.OrdinalIgnoreCase)) words.RemoveAt(0);
-                    if (words.Count >= 2) entities.Add(new PrivacyEntity { Value = string.Join(" ", words) });
+                    foreach (string name in NameForms(match.Groups["name"].Value)) entities.Add(new PrivacyEntity { Value = name });
                 }
             }
             // Keep the same deadline for discovery and detection.
@@ -85,6 +85,29 @@ public sealed partial class Pseudonymizer
         { Audit.Outcome = "blocked"; throw new DataEgressBlockedException("Pseudonimizzazione non completata: la richiesta non è stata inviata.", ex); }
     }
 
+    /// <summary>
+    /// The forms of one sender name to mask everywhere in the request: «Rossi, Mario» is also «Mario Rossi» and «Rossi Mario»;
+    /// greetings and titles in front are dropped while two words remain. One word alone is too common to mask everywhere.
+    /// </summary>
+    internal IEnumerable<string> NameForms(string raw)
+    {
+        string text = raw.Trim().Trim('"', '\'', '“', '”').Trim();
+        int comma = text.IndexOf(',');
+        if (comma > 0)
+        {
+            string last = text.Substring(0, comma).Trim(), first = text.Substring(comma + 1).Trim();
+            if (last.Length > 0 && first.Length > 0 && last.IndexOf(' ') < 0 && first.Split(' ').Length <= 2)
+            {
+                yield return last + ", " + first; yield return first + " " + last; yield return last + " " + first;
+                yield break;
+            }
+            text = text.Replace(",", " ");
+        }
+        var words = text.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+        while (words.Count > 2 && _catalog.NameOpeners.Contains(words[0].TrimEnd('.', ':'), StringComparer.OrdinalIgnoreCase)) words.RemoveAt(0);
+        if (words.Count >= 2) yield return string.Join(" ", words);
+    }
+
     // The 10 s default fits rules only; with the local recognizer each 2000-char block may use its own budget, so a long attachment needs more.
     private TimeSpan BudgetFor(ChatMessage[] messages)
     {
@@ -97,6 +120,8 @@ public sealed partial class Pseudonymizer
 
     private string MaskText(string text, PseudonymizationContext detected, PseudonymizationContext deadline)
     {
+        // Rules read a copy of the same length with odd spaces made plain; the masks are cut from the original.
+        string original = text; text = PrivacyText.NormalizeSpaces(text);
         var protectedSpans = ProtectedToken.Matches(text).Cast<Match>().Select(m => (Start: m.Index, End: m.Index + m.Length)).ToArray();
         var candidates = new List<(PseudonymMatch Match, int Priority, string Strategy)>();
         foreach (var strategy in _strategies)
@@ -114,7 +139,11 @@ public sealed partial class Pseudonymizer
         {
             deadline.Check(); var m = candidate.Match;
             if (!chosen.Any(p => m.Start < p.Start + p.Length && m.Start + m.Length > p.Start)) chosen.Add(m);
+            // A model entity cut by a rule keeps what the rule left out: «[INDIRIZZO_1] San Giovanni» was sent as is (#52).
+            else if (candidate.Strategy == "ner")
+                foreach (var rest in Uncovered(text, m, chosen)) chosen.Add(rest);
         }
+        text = original;
         var output = new StringBuilder(); int position = 0;
         foreach (var match in chosen.OrderBy(m => m.Start))
         {
@@ -130,6 +159,23 @@ public sealed partial class Pseudonymizer
             output.Append(placeholder); position = match.Start + match.Length;
         }
         output.Append(text, position, text.Length - position); return output.ToString();
+    }
+
+    /// <summary>The parts of <paramref name="match"/> no chosen mask covers, trimmed of spaces and punctuation, with a letter or digit.</summary>
+    private static IEnumerable<PseudonymMatch> Uncovered(string text, PseudonymMatch match, List<PseudonymMatch> chosen)
+    {
+        int end = match.Start + match.Length, start = match.Start;
+        var covers = chosen.Where(p => p.Start < end && p.Start + p.Length > match.Start).OrderBy(p => p.Start).ToList();
+        var rests = new List<PseudonymMatch>();
+        foreach (var cover in covers.Concat(new[] { new PseudonymMatch(end, 0, match.Category) }))
+        {
+            int a = start, b = Math.Min(cover.Start, end);
+            while (a < b && !char.IsLetterOrDigit(text[a])) a++;
+            while (b > a && !char.IsLetterOrDigit(text[b - 1])) b--;
+            if (b - a >= 2) rests.Add(new PseudonymMatch(a, b - a, match.Category));
+            start = Math.Max(start, cover.Start + cover.Length);
+        }
+        return rests;
     }
 
     public string Restore(string text) => Placeholder.Replace(text, m => _byPlaceholder.TryGetValue(m.Value, out var v) ? v : m.Value);

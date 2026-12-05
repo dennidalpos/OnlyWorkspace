@@ -41,7 +41,7 @@ public static partial class DataEgress
     /// <summary>Only privacy-relevant permissions; profile, display name, model and generation settings do not renew consent.</summary>
     public static string AuthorizationPolicyKey(LlmProfileConfig profile) => Digest(new
     {
-        Version = 4,
+        Version = 5,
         Type = profile.Type.ToLowerInvariant(),
         Endpoint = Endpoint(profile.BaseUrl),
         External = profile.IsExternal,
@@ -55,6 +55,8 @@ public static partial class DataEgress
         Amounts = profile.IsExternal || profile.PseudonymizeAmounts,
         Dates = profile.IsExternal || profile.PseudonymizeDates,
         Revision = PseudonymizationCatalog.CurrentRevision,
+        // Turning the local recognizer off leaves names and companies in free text to the rules alone: new consent (#52).
+        LocalRecognition = profile.IsExternal && profile.LocalRecognition,
         WebHosts = WebHosts(profile),
         WebActions = WebSearchAction.All.Where(a => WebSearchAction.Uses(profile, a.Key)).Select(a => a.Key).OrderBy(a => a, StringComparer.Ordinal).ToArray()
     });

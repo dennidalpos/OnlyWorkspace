@@ -80,7 +80,7 @@ public sealed class MaskPreviewTests
             {
                 Confirmed = true,
                 Unmask = new[] { p.Masks.Single(m => m.Category == "IMPORTO").Placeholder },
-                AddValues = new[] { "Zeta Consulting", "Alfa Beta", "assente" }
+                AddValues = new[] { "Zeta Consulting", "Alfa Beta" }
             }));
         string answer = await Run(dispatcher, WithAttachment);
         Assert.Contains("1.250,00 euro", client.Sent);          // unmasked by the user
@@ -112,7 +112,9 @@ public sealed class MaskPreviewTests
     {
         var mask = new Pseudonymizer();
         var masked = mask.Mask(new[] { ChatMessage.User("[Allegato: a.txt]\nMail x.y@esempio.test e PERSONA nel testo.") });
-        var edited = mask.ApplyManualEdits(masked, null, new[] { "EMAIL", "PERSONA" });
+        // A value found only inside a placeholder is not in the text: since #52 that blocks instead of being ignored.
+        Assert.Throws<DataEgressBlockedException>(() => mask.ApplyManualEdits(masked, null, new[] { "EMAIL" }));
+        var edited = mask.ApplyManualEdits(masked, null, new[] { "PERSONA" });
         Assert.Contains("[EMAIL_1]", edited[0].Content);
         Assert.Contains("[MANUALE_1]", edited[0].Content);
         Assert.Equal("[Allegato: a.txt]\nMail x.y@esempio.test e PERSONA nel testo.", mask.Restore(edited[0].Content));

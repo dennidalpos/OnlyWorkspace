@@ -1114,7 +1114,7 @@ public partial class TaskPaneCoordinator
                 outcome.ApplyExtraction(extraction);
                 if (outcome.WasRead)
                 {
-                    sb.Append("\n\n[Allegato: ").Append(name).Append("]\n").Append(extraction.Text);
+                    sb.Append(AttachmentHeader(name)).Append(extraction.Text);
                 }
                 else if (extraction.Error != null)
                 {

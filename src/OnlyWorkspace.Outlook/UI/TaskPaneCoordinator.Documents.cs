@@ -13,6 +13,8 @@ public partial class TaskPaneCoordinator
     {
         foreach (var document in documents)
         {
+            // Names of documents not read also reach the model, in the list of what it cannot see.
+            RememberAttachmentName(document.Name);
             if (_documentsForTurn.Contains(document)) continue;
             var reference = _documentsForTurn.FirstOrDefault(d =>
                 document.SourceId.Length > 0 && d.SourceId == document.SourceId &&

@@ -73,6 +73,8 @@ public sealed partial class Pseudonymizer
         if (undo.Count + add.Count > MaxManualEdits) throw new InvalidOperationException("Too many manual edits.");
         if (undo.Count + add.Count == 0) return masked;
         var changed = new HashSet<string>(StringComparer.Ordinal);
+        // The user types what they read: case and spacing may differ from the text (#52).
+        var patterns = add.ToDictionary(v => v, ManualPattern, StringComparer.Ordinal);
         var output = new List<ChatMessage>();
         foreach (var message in masked)
         {
@@ -89,16 +91,31 @@ public sealed partial class Pseudonymizer
                 }
                 parts.Add(text.Substring(position));
                 for (int i = 0; i < parts.Count; i += 2)
-                    if (parts[i].Contains(value)) { parts[i] = parts[i].Replace(value, ManualPlaceholder(value)); changed.Add("a\0" + value); }
+                {
+                    string part = parts[i];
+                    parts[i] = patterns[value].Replace(part, m => ManualPlaceholder(m.Value));
+                    if (parts[i] != part) changed.Add("a\0" + value);
+                }
                 text = string.Concat(parts);
             }
             output.Add(new ChatMessage(message.Role, text));
         }
+        // A value the user asked to hide that is nowhere in the text was mistyped: sending would leave the real one visible.
+        if (add.Any(v => !changed.Contains("a\0" + v)))
+            throw new DataEgressBlockedException("Un valore aggiunto da mascherare non compare nel testo da inviare, quindi non è stato possibile nasconderlo: nessun dato inviato. Riprova copiandolo dal testo dell'anteprima.");
         // One edit per user choice that changed the text, never the value.
         int edits = changed.Count;
         Audit.Counts.TryGetValue(ManualEditsKey, out int before); Audit.Counts[ManualEditsKey] = checked(before + edits);
         foreach (var message in output) _produced.Add(message);
         return output;
+    }
+
+    private static System.Text.RegularExpressions.Regex ManualPattern(string value)
+    {
+        var words = PrivacyText.NormalizeSpaces(value).Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(System.Text.RegularExpressions.Regex.Escape);
+        return new System.Text.RegularExpressions.Regex(string.Join(@"[\s  -​  　]+", words),
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
     }
 
     private string ManualPlaceholder(string value)

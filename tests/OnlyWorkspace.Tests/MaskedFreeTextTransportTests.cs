@@ -75,7 +75,7 @@ public sealed partial class MaskedFreeTextTransportTests
         Assert.False(dispatch.LastCompletion!.IsTruncated);
         var audit = Assert.Single(server.Audit.Read());
         Assert.Equal("completed", audit.Outcome);
-        Assert.Equal("9", audit.Revisions["catalog"]);
+        Assert.Equal("10", audit.Revisions["catalog"]);
         Assert.Equal(2, audit.Counts["IMPORTO"]);
         foreach (string category in new[] { "PERSONA", "EMAIL", "IBAN", "IMPORTO", "DATA" })
             Assert.True(audit.Counts[category] > 0);

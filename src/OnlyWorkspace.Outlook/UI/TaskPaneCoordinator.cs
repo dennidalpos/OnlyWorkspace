@@ -822,7 +822,7 @@ public partial class TaskPaneCoordinator : IDisposable
                 // Every document whole; past the reader's safety limit it counts as not read, never as read in part.
                 var extraction = await AttachmentTextExtractor.ExtractAsync(path, AttachmentTextExtractor.WholeDocumentChars, AnalysisExtractorTimeout, ct, OcrEnabled);
                 outcome.ApplyExtraction(extraction);
-                if (outcome.WasRead) sb.Append("\n\n[Allegato: ").Append(attachment.Name).Append("]\n").Append(extraction.Text);
+                if (outcome.WasRead) sb.Append(AttachmentHeader(attachment.Name)).Append(extraction.Text);
                 else if (extraction.Error != null) OnlyWorkspaceLog.Logger.Warning("Attachment extraction failed: {Error}", extraction.Error);
             }
             sb.Append(AnalysisReport.NotReadForModel(documents));

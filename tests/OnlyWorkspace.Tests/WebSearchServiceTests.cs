@@ -212,6 +212,8 @@ public sealed class WebSearchServiceTests
         Assert.NotNull(body);
         Assert.DoesNotContain("mario.rossi@example.org", body);
         Assert.Contains("[EMAIL_1]", body);
+        // #52: the masked request is never kept by the provider, as in the Basic payload.
+        Assert.Contains("\"store\":false", body);
         Assert.Equal("Contatto mario.rossi@example.org verificato", result.Text);
     }
 

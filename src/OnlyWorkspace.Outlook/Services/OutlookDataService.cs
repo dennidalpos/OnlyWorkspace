@@ -35,6 +35,8 @@ public sealed class SelectedEmailInfo
     /// <summary>1-based position of the message inside its conversation (from PR_CONVERSATION_INDEX).</summary>
     public int ThreadPosition { get; set; } = 1;
     public IReadOnlyList<SelectedEmailInfo>? ThreadMessages { get; set; }
+    /// <summary>Display names in To and Cc, as Outlook shows them: masked everywhere in a request about this email (#52).</summary>
+    public IReadOnlyList<string> RecipientNames { get; set; } = Array.Empty<string>();
     public bool ConversationLimited { get; set; }
     /// <summary>Emails in the Outlook conversation; more than ThreadMessages when only the most recent were read.</summary>
     public int ConversationTotal { get; set; }
@@ -1320,6 +1322,22 @@ public sealed partial class OutlookDataService
         }
     }
 
+    /// <summary>To and Cc display names; an unreadable field only leaves the list shorter (the rules still run).</summary>
+    private static IReadOnlyList<string> RecipientNamesOf(MSOutlook.MailItem mail)
+    {
+        var names = new List<string>();
+        foreach (var read in new Func<string?>[] { () => mail.To, () => mail.CC })
+        {
+            try
+            {
+                foreach (var name in (read() ?? string.Empty).Split(';'))
+                    if (name.Trim().Length > 0) names.Add(name.Trim());
+            }
+            catch (COMException) { }
+        }
+        return names;
+    }
+
     private static SelectedEmailInfo ExtractHeaderInfo(MSOutlook.MailItem mail)
     {
         var info = new SelectedEmailInfo
@@ -1329,7 +1347,8 @@ public sealed partial class OutlookDataService
             SenderEmail = mail.SenderEmailAddress ?? string.Empty,
             ReceivedTime = mail.ReceivedTime,
             EntryId = mail.EntryID ?? string.Empty,
-            StoreId = SafeGetStoreId(mail)
+            StoreId = SafeGetStoreId(mail),
+            RecipientNames = RecipientNamesOf(mail)
         };
 
         try
@@ -1543,7 +1562,8 @@ public sealed partial class OutlookDataService
             SenderEmail = threadMail.SenderEmailAddress ?? string.Empty,
             ReceivedTime = threadMail.ReceivedTime,
             EntryId = threadMail.EntryID ?? string.Empty,
-            StoreId = SafeGetStoreId(threadMail)
+            StoreId = SafeGetStoreId(threadMail),
+            RecipientNames = RecipientNamesOf(threadMail)
         };
         FillConversationKeys(threadMail, message);
         return message;

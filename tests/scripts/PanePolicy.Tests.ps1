@@ -252,6 +252,10 @@ try {
         [Action[OnlyWorkspace.Core.Models.HistoryContextReference]]{ param($source) }), $null))
     Set-Field '_originals' ([Activator]::CreateInstance($type.Assembly.GetType('OnlyWorkspace.Outlook.UI.ArchivedOriginalCache'), $true))
     Set-Field '_documentsForTurn' (New-Object 'Collections.Generic.List[OnlyWorkspace.Core.Agents.DocumentOutcome]')
+    # #52: names the pane writes into requests (people of the emails, attachment file names) become request entities.
+    Set-Field '_requestNamesLock' (New-Object object)
+    Set-Field '_knownPeople' (New-Object 'Collections.Generic.HashSet[string]' -ArgumentList @([StringComparer]::OrdinalIgnoreCase))
+    Set-Field '_attachmentNames' (New-Object 'Collections.Generic.HashSet[string]' -ArgumentList @([StringComparer]::OrdinalIgnoreCase))
     Set-Field '_actionFactsForTurn' (New-Object 'Collections.Generic.Dictionary[string,Collections.Generic.List[OnlyWorkspace.Core.Archive.ArchiveFact]]')
     Set-Field '_webForTurn' ([Activator]::CreateInstance($type.Assembly.GetType('OnlyWorkspace.Outlook.UI.TurnWebSources'), $true))
     $storage = New-Object OnlyWorkspace.Infrastructure.Security.DpapiHistoryStorageService((Join-Path $scratch 'history'))

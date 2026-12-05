@@ -29,6 +29,8 @@ public sealed class PseudonymizationContext
     internal CancellationToken Token => _token;
     internal TimeSpan Remaining => _budget - _elapsed.Elapsed;
     internal IEnumerable<PseudonymMatch> MatchEntities(string text) => (_index ??= new PrivacyEntityIndex(Entities, Check)).Detect(text, Check);
+    /// <summary>Category of the attachment file names the pane writes into the request: masked before any rule, restored in the answer.</summary>
+    public const string AttachmentCategory = "ALLEGATO";
     public PseudonymizationContext(IEnumerable<PrivacyEntity>? entities = null, bool maskAmounts = false,
         bool maskDates = false, CancellationToken token = default, TimeSpan? budget = null)
     {
@@ -117,14 +119,14 @@ public sealed class PseudonymizationCatalog
         if (!names.GetGroupNames().Contains("name") || !names.GetGroupNames().Contains("email")) throw new InvalidDataException("Invalid privacy name pattern.");
         foreach (var p in Patterns)
             if (string.IsNullOrWhiteSpace(p.Id) || !ValidCategory(p.Category) ||
-                (p.Option != "" && p.Option != "amounts" && p.Option != "dates") || !Regex(p.Pattern).GetGroupNames().Contains("value"))
+                (p.Option != "" && p.Option != "amounts" && p.Option != "dates") || !PatternChecks.Known(p.Check ?? "") || !Regex(p.Pattern).GetGroupNames().Contains("value"))
                 throw new InvalidDataException("Invalid privacy pattern.");
     }
     internal static Regex Regex(string pattern) => new(pattern, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
     /// <param name="recognizer">The local model layer (#247); null keeps the rules alone.</param>
     public IReadOnlyList<IPseudonymizationStrategy> Strategies(INerRecognizer? recognizer = null) => Patterns.Select(p =>
         (IPseudonymizationStrategy)new PatternStrategy(p, Revision))
-        .Concat(new IPseudonymizationStrategy[] { new EntityStrategy(Revision), new FormFieldStrategy(Revision) })
+        .Concat(new IPseudonymizationStrategy[] { new EntityStrategy(Revision), new AttachmentNameStrategy(Revision), new FormFieldStrategy(Revision) })
         .Concat(recognizer == null ? Array.Empty<IPseudonymizationStrategy>() : new IPseudonymizationStrategy[] { new NerStrategy(recognizer, this) }).ToArray();
 
     private sealed class PatternStrategy : IPseudonymizationStrategy
@@ -142,7 +144,8 @@ public sealed class PseudonymizationCatalog
             {
                 context.Check();
                 var value = match.Groups["value"];
-                yield return new PseudonymMatch(value.Index, value.Length, _rule.Category);
+                int length = PatternChecks.ValidLength(_rule.Check ?? "", value.Value);
+                if (length > 0) yield return new PseudonymMatch(value.Index, length, _rule.Category);
             }
         }
     }
@@ -154,7 +157,21 @@ public sealed class PseudonymizationCatalog
         public EntityStrategy(string revision) => Revision = revision;
         public IEnumerable<PseudonymMatch> Detect(string text, PseudonymizationContext context)
         {
-            foreach (var match in context.MatchEntities(text)) yield return match;
+            foreach (var match in context.MatchEntities(text))
+                if (match.Category != PseudonymizationContext.AttachmentCategory) yield return match;
+        }
+    }
+    // A file name may hold a tax code, a name or a company: the whole name goes before every rule (#52), never cut by one.
+    private sealed class AttachmentNameStrategy : IPseudonymizationStrategy
+    {
+        public string Id => "attachment-names";
+        public string Revision { get; }
+        public int Priority => 1000;
+        public AttachmentNameStrategy(string revision) => Revision = revision;
+        public IEnumerable<PseudonymMatch> Detect(string text, PseudonymizationContext context)
+        {
+            foreach (var match in context.MatchEntities(text))
+                if (match.Category == PseudonymizationContext.AttachmentCategory) yield return match;
         }
     }
 }
@@ -165,5 +182,7 @@ public sealed class PrivacyPattern
     public string Category { get; set; } = string.Empty;
     public string Pattern { get; set; } = string.Empty;
     public string Option { get; set; } = string.Empty;
+    /// <summary>Checksum the value must pass: "" (none), "luhn", "iban", "piva" or "phone" (<see cref="PatternChecks"/>).</summary>
+    public string Check { get; set; } = string.Empty;
     public int Priority { get; set; }
 }

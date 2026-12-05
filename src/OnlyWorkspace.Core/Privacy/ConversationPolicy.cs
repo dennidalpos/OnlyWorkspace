@@ -18,7 +18,7 @@ public static class ConversationPolicy
             ? uri.AbsoluteUri : profile.BaseUrl;
         return Convert.ToBase64String(hash.ComputeHash(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            Version = 8,
+            Version = 9,
             profile.Id,
             Type = profile.Type.Trim().ToLowerInvariant(),
             profile.Model,
@@ -34,6 +34,7 @@ public static class ConversationPolicy
             Amounts = profile.IsExternal || profile.PseudonymizeAmounts,
             Dates = profile.IsExternal || profile.PseudonymizeDates,
             PseudonymizationRevision = PseudonymizationCatalog.CurrentRevision,
+            profile.LocalRecognition,
             profile.WebSearchEnabled,
             profile.WebSearchSecretRef,
             WebActions = (profile.WebSearchActions ?? new()).Select(a => a.ToLowerInvariant()).Distinct().OrderBy(a => a, StringComparer.Ordinal).ToArray(),
