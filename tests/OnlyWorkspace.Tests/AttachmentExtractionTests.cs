@@ -21,6 +21,38 @@ public class AttachmentExtractionTests
         Assert.Equal(new[] { "Scadenza: venerdì", "Importo: 1.220,00 €" }, Lines(result));
     }
 
+    /// <summary>
+    /// #65: a process started while the helper was being created inherited the helper's output, so reading it lasted
+    /// until that process ended (the helper's timeout, in a full test run). Long-lived processes start in a loop meanwhile.
+    /// </summary>
+    [Fact]
+    public async Task Extraction_DoesNotWaitForAProcessStartedMeanwhile()
+    {
+        var started = new System.Collections.Concurrent.ConcurrentBag<System.Diagnostics.Process>();
+        using var done = new CancellationTokenSource();
+        var starter = Task.Run(() =>
+        {
+            while (!done.IsCancellationRequested && started.Count < 100)
+            {
+                var info = new System.Diagnostics.ProcessStartInfo("ping.exe", "-n 120 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true };
+                var sleeper = System.Diagnostics.Process.Start(info);
+                if (sleeper != null) started.Add(sleeper);
+            }
+        });
+        try
+        {
+            var text = Encoding.UTF8.GetBytes("Testo sintetico per la prova dei processi avviati insieme.");
+            var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => ExtractAsync("nota.txt", text)));
+            Assert.All(results, r => Assert.Contains("Testo sintetico", r.Text));
+        }
+        finally
+        {
+            done.Cancel();
+            await starter;
+            foreach (var sleeper in started) { try { sleeper.Kill(); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { } sleeper.Dispose(); }
+        }
+    }
+
     /// <summary>#151: further plain-text formats are read like .txt, and the archive treats them as readable documents.</summary>
     [Theory]
     [InlineData("vcf")]

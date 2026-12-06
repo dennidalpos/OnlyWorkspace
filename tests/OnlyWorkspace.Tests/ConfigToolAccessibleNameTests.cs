@@ -22,7 +22,11 @@ public sealed class ConfigToolAccessibleNameTests
         string directory = Path.Combine(Path.GetTempPath(), "OnlyWorkspace-a11y-" + Guid.NewGuid());
         var thread = new Thread(() =>
         {
-            try { action(directory); }
+            try
+            {
+                UiTestThread.KeepWinFormsContext();
+                action(directory);
+            }
             catch (Exception ex) { error = ex; }
             finally { if (Directory.Exists(directory)) TestArtifacts.DeleteDirectory(directory, true); }
         });

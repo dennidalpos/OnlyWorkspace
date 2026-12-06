@@ -183,20 +183,22 @@ public sealed class ArchiveEngineTests : IDisposable
         File.Delete(corrupt);
         using var inside = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
-        // Held under the database lock, as the VACUUM of a large archive holds it.
-        engine.MaintenanceProbe = _ => { inside.Set(); release.Wait(TimeSpan.FromSeconds(20)); };
+        // Held under the database lock, as the VACUUM of a large archive holds it, until the test releases it (#65):
+        // a probe that let go on its own after a few seconds made a slow sweep look like one that never waited.
+        engine.MaintenanceProbe = _ => { inside.Set(); release.Wait(TimeSpan.FromMinutes(2)); };
 
         var compact = Task.Run(() => client.CompactAsync());
-        Task sweep;
         try
         {
-            Assert.True(inside.Wait(TimeSpan.FromSeconds(10)));
-            sweep = Task.Run(engine.Sweep);
-            var elapsed = Stopwatch.StartNew();
+            // Hang guards only, never a speed check: under a full test run the pipe round trips alone can take seconds.
+            Assert.True(inside.Wait(TimeSpan.FromSeconds(60)));
+            var sweep = Task.Run(engine.Sweep);
             Assert.True((await client.EngineStatusAsync()).Paused);
             await other.SetMetaAsync("probe", "1");
-            Assert.Same(sweep, await Task.WhenAny(sweep, Task.Delay(TimeSpan.FromSeconds(5))));
-            Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(5), elapsed.Elapsed.ToString());
+            Assert.Same(sweep, await Task.WhenAny(sweep, Task.Delay(TimeSpan.FromSeconds(60))));
+            await sweep;
+            // The compaction still holds the lock: the sweep and the other archive finished without waiting for it.
+            Assert.False(compact.IsCompleted);
         }
         finally { release.Set(); }
 

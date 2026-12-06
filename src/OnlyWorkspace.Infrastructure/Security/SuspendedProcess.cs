@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
@@ -18,6 +19,18 @@ internal sealed class SuspendedProcess : IDisposable
     public StreamReader Output { get; private set; } = null!;
     public StreamReader Error { get; private set; } = null!;
 
+    /// <summary>
+    /// The lock Process.Start holds while it creates a child that inherits every inheritable handle (#65). The child's
+    /// ends of the pipes are inheritable only inside it: a process started meanwhile (the recognizer server, any
+    /// Process.Start) would otherwise keep the helper's output open, and its reading would last until that process ends.
+    /// </summary>
+    private static readonly object CreateProcessLock =
+        typeof(Process).GetField("s_createProcessLock", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) ??
+        typeof(Process).GetField("s_CreateProcessLock", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) ??
+        new object();
+
+    private const uint HandleFlagInherit = 1;
+
     public static SuspendedProcess Start(string exe, string arguments, bool lowPriority, long memoryLimitBytes)
     {
         var child = new SuspendedProcess();
@@ -25,7 +38,7 @@ internal sealed class SuspendedProcess : IDisposable
         bool attributesInitialized = false;
         try
         {
-            var security = new SecurityAttributes { Length = Marshal.SizeOf(typeof(SecurityAttributes)), InheritHandle = true };
+            var security = new SecurityAttributes { Length = Marshal.SizeOf(typeof(SecurityAttributes)), InheritHandle = false };
             Check(CreatePipe(out var outputRead, out var outputWrite, ref security, 0));
             using (outputRead)
             using (outputWrite)
@@ -38,9 +51,6 @@ internal sealed class SuspendedProcess : IDisposable
                     using (inputRead)
                     using (inputWrite)
                     {
-                        Check(SetHandleInformation(outputRead, 1, 0));
-                        Check(SetHandleInformation(errorRead, 1, 0));
-                        Check(SetHandleInformation(inputWrite, 1, 0));
                         IntPtr size = IntPtr.Zero;
                         InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref size);
                         attributes = Marshal.AllocHGlobal(size);
@@ -56,8 +66,26 @@ internal sealed class SuspendedProcess : IDisposable
                         startup.Startup.Output = outputWrite.DangerousGetHandle();
                         startup.Startup.Error = errorWrite.DangerousGetHandle();
                         string application = ResolveExecutable(exe);
-                        Check(CreateProcess(application, new StringBuilder("\"" + application + "\" " + arguments), IntPtr.Zero, IntPtr.Zero,
-                            true, 0x08080004u | (lowPriority ? 0x4000u : 0), IntPtr.Zero, null, ref startup, out var info));
+                        ProcessInformation info;
+                        lock (CreateProcessLock)
+                        {
+                            try
+                            {
+                                // The handle list requires inheritable handles: only these three, only for this call.
+                                Check(SetHandleInformation(inputRead, HandleFlagInherit, HandleFlagInherit));
+                                Check(SetHandleInformation(outputWrite, HandleFlagInherit, HandleFlagInherit));
+                                Check(SetHandleInformation(errorWrite, HandleFlagInherit, HandleFlagInherit));
+                                Check(CreateProcess(application, new StringBuilder("\"" + application + "\" " + arguments), IntPtr.Zero, IntPtr.Zero,
+                                    true, 0x08080004u | (lowPriority ? 0x4000u : 0), IntPtr.Zero, null, ref startup, out info));
+                            }
+                            finally
+                            {
+                                // The child has its copies: ours close now, so its exit ends the output and nothing else can inherit them.
+                                inputRead.Dispose();
+                                outputWrite.Dispose();
+                                errorWrite.Dispose();
+                            }
+                        }
                         child._process = new SafeFileHandle(info.Process, true);
                         child._thread = new SafeFileHandle(info.Thread, true);
                         child._job = JobObject.Assign(info.Process, memoryLimitBytes);
