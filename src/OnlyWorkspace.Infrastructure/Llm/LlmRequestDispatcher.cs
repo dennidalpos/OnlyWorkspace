@@ -193,10 +193,15 @@ public sealed class LlmRequestDispatcher : ILlmClient, IDisposable
         if (_profile.IsExternal)
         {
             // #249: attachment text going to an Extended profile is shown first, masks included, and waits for the user.
-            // Nothing has been sent at this point; declining ends the request with zero HTTP calls.
-            if (_preview != null && _profile.Exposure == ExposureLevel.Extended && !CloudRequestGuard.HasProof(prepared) && Pseudonymizer.CarriesAttachmentText(outgoing))
+            // Nothing has been sent at this point; declining ends the request with zero HTTP calls. #69: the caller's
+            // flag decides, not a marker in the text: masking keeps one output message per input, in order.
+            var attachmentMessages = Pseudonymizer.AttachmentMessages(prepared);
+            if (_profile.Exposure == ExposureLevel.Extended && !CloudRequestGuard.HasProof(prepared) && attachmentMessages.Count > 0)
             {
-                var decision = await _preview(mask.BuildPreview(outgoing), ct) ?? MaskPreviewDecision.Cancel();
+                // No preview hook, no request: marked attachment text never leaves unseen.
+                if (_preview == null)
+                    throw new DataEgressBlockedException("Anteprima del mascheramento non disponibile: la richiesta con il testo degli allegati non è stata inviata.");
+                var decision = await _preview(mask.BuildPreview(outgoing, attachmentMessages), ct) ?? MaskPreviewDecision.Cancel();
                 ct.ThrowIfCancellationRequested();
                 if (!decision.Confirmed) throw new MaskPreviewCancelledException();
                 outgoing = mask.ApplyManualEdits(outgoing, decision.Unmask, decision.AddValues);

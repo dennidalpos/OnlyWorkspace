@@ -142,6 +142,8 @@ public partial class TaskPaneCoordinator
             string? notice = null;
             string listing = string.Empty;
             MailEvidencePack? mailPack = null;
+            // #69: attachment text read for this turn (draft files, the referenced email's documents); the pack says its own.
+            bool attachmentText = false;
             Task<WebSearchResult?>? webSearch = null;
 
             if (writing)
@@ -157,6 +159,7 @@ public partial class TaskPaneCoordinator
                 if (selectedEmail != null) EnsureWholeEmails(activeProfile);
                 var draftFiles = askDraftAttachments ? await DraftAttachmentsAsync(activeProfile, turn, ct) : EmailAttachments.None;
                 if (draftFiles.Text.Length > 0) EnsureWholeEmails(activeProfile);
+                attachmentText |= draftFiles.HasText;
                 if (askDraftAttachments) notice = AttachmentNoticeFor(activeProfile, draftFiles);
                 var reference = selectedEmail == null ? null
                     : _contextBuilder.EnsureFits(EmailHeaderOf(selectedEmail, withSender: true) + _contextBuilder.CleanEmailBody(selectedEmail.Body ?? string.Empty, selectedEmail.Subject), budget);
@@ -255,6 +258,7 @@ public partial class TaskPaneCoordinator
                 var attachments = selectedEmail != null ? await ChatAttachmentsAsync(selectedEmail, activeProfile, turn, ct)
                     : answerOnDraft ? await DraftAttachmentsAsync(activeProfile, turn, ct) : EmailAttachments.None;
                 notice = AttachmentNoticeFor(activeProfile, attachments);
+                attachmentText |= attachments.HasText;
                 if (selectedEmail != null && (!string.IsNullOrWhiteSpace(selectedEmail.Body) || attachments.Text.Length > 0)) EnsureWholeEmails(activeProfile);
                 if (answerOnDraft)
                 {
@@ -268,7 +272,9 @@ public partial class TaskPaneCoordinator
             client = CreateLlmClient(activeProfile, wholeEmails: false);
             PostPhase(turn, "Generazione risposta…");
             var responseBuilder = new StringBuilder();
-            IEnumerable<ChatMessage> answerMessages = WithPriorTurns(messages, userInstruction, budget);
+            // Marked after the prior turns join: they may rebuild the messages. Before any web search, which sends the whole request.
+            IEnumerable<ChatMessage> answerMessages = ChatMessage.WithAttachmentText(WithPriorTurns(messages, userInstruction, budget),
+                attachmentText || mailPack?.CarriesAttachmentText == true);
             timings.Lap();
             if (webSearch != null)
             {

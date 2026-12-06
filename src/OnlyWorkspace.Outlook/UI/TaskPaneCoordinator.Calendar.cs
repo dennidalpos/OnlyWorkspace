@@ -110,6 +110,7 @@ public partial class TaskPaneCoordinator
 
                 actionFacts.TryGetValue(h.StoreId + "\n" + h.EntryId, out var factsText);
                 string evidence;
+                bool attachmentText = false;
                 if (factsOnly)
                 {
                     // No original, PEC or attachment reads at Minimal, even when a conversation preloaded a body.
@@ -135,6 +136,8 @@ public partial class TaskPaneCoordinator
                             {
                                 body = original;
                                 filterText = PecMessage.WithoutHeader(original);
+                                // #69: the PEC original is the envelope's attached message.
+                                attachmentText = true;
                             }
                         }
                         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -146,6 +149,7 @@ public partial class TaskPaneCoordinator
                     if (attachments && pecContent)
                     {
                         string files;
+                        int firstDocument = documents.Documents.Count;
                         try { files = await ReadAnalysisAttachmentsAsync(h, true, documents, _ => { }, ct); }
                         catch (OperationCanceledException) when (ct.IsCancellationRequested)
                         {
@@ -154,6 +158,7 @@ public partial class TaskPaneCoordinator
                         }
                         body += files;
                         filterText += files;
+                        attachmentText |= documents.Documents.Skip(firstDocument).Any(d => d.WasRead);
                     }
                     if (string.IsNullOrWhiteSpace(body)) { coverage.Unavailable++; continue; }
                     if (!CalendarCandidateFilter.IsCandidate(h.Subject, filterText)) continue;
@@ -177,7 +182,7 @@ public partial class TaskPaneCoordinator
                 string rendered = ChatMailDigest.Note(candidates.Count + 1, mail, evidence, includeDetails: !factsOnly);
                 if (!_contextBuilder.Fits(rendered, budget) || (exposureBudget > 0 && !_contextBuilder.Fits(new string(' ', evidenceChars + rendered.Length), exposureBudget))) { tooLong++; continue; }
                 evidenceChars += rendered.Length;
-                candidates.Add(new MailEvidence { Mail = mail, Text = evidence, Whole = !factsOnly });
+                candidates.Add(new MailEvidence { Mail = mail, Text = evidence, Whole = !factsOnly, AttachmentText = attachmentText });
             }
 
             // One request on every candidate (A109), unless Interrompi came while reading: then nothing is sent.

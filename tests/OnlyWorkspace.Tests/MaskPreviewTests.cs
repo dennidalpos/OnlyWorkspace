@@ -26,21 +26,22 @@ public sealed class MaskPreviewTests
 
     private sealed class Recorder : ILlmClient
     {
-        public int Calls; public string Sent = "";
+        public int Calls; public string Sent = ""; public string Json = "{\"findings\":[]}";
         public LlmTokenUsage? LastTokenUsage => null; public LlmCompletion? LastCompletion => null;
         public Task<LlmHealthResult> CheckHealthAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<ModelInfo?> GetModelInfoAsync(string model, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<string> CompleteStructuredAsync(IEnumerable<ChatMessage> messages, string schema, CancellationToken cancellationToken = default)
-        { Calls++; Sent = string.Join("\n", messages.Select(m => m.Content)); return Task.FromResult("{}"); }
+        { Calls++; Sent = string.Join("\n", messages.Select(m => m.Content)); return Task.FromResult(Json); }
         public async IAsyncEnumerable<string> StreamChatAsync(IEnumerable<ChatMessage> messages, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
         { Calls++; Sent = string.Join("\n", messages.Select(m => m.Content)); await Task.CompletedTask; yield return Sent; }
     }
 
-    private static async Task<string> Run(LlmRequestDispatcher dispatcher, string text)
+    /// <summary>#69: the caller marks attachment text; the marker in the text decides nothing.</summary>
+    private static async Task<string> Run(LlmRequestDispatcher dispatcher, string text, bool attachmentText = true)
     {
         var sb = new System.Text.StringBuilder();
-        await foreach (var chunk in dispatcher.StreamChatAsync(new[] { ChatMessage.User(text) })) sb.Append(chunk);
+        await foreach (var chunk in dispatcher.StreamChatAsync(ChatMessage.WithAttachmentText(new[] { ChatMessage.User(text) }, attachmentText))) sb.Append(chunk);
         return sb.ToString();
     }
 
@@ -96,14 +97,15 @@ public sealed class MaskPreviewTests
     }
 
     [Theory]
-    [InlineData(ExposureLevel.Standard, WithAttachment)]
-    [InlineData(ExposureLevel.Extended, NoAttachment)]
-    public async Task NoPreview_AtStandard_OrWithoutAttachments(ExposureLevel level, string text)
+    [InlineData(ExposureLevel.Standard, WithAttachment, true)]
+    [InlineData(ExposureLevel.Extended, NoAttachment, false)]
+    [InlineData(ExposureLevel.Extended, WithAttachment, false)] // #69: a body that quotes the marker is not attachment text
+    public async Task NoPreview_AtStandard_OrWithoutAttachments(ExposureLevel level, string text, bool attachmentText)
     {
         var client = new Recorder(); int asked = 0;
         using var dispatcher = new LlmRequestDispatcher(client, Profile(level), audit: new PseudonymizationAuditStore(Scratch()),
             preview: (_, _) => { asked++; return Task.FromResult(MaskPreviewDecision.Cancel()); });
-        await Run(dispatcher, text);
+        await Run(dispatcher, text, attachmentText);
         Assert.Equal(0, asked); Assert.Equal(1, client.Calls);
     }
 
@@ -119,5 +121,95 @@ public sealed class MaskPreviewTests
         Assert.Contains("[MANUALE_1]", edited[0].Content);
         Assert.Equal("[Allegato: a.txt]\nMail x.y@esempio.test e PERSONA nel testo.", mask.Restore(edited[0].Content));
         Assert.True(mask.Produced(edited[0]));
+    }
+
+    [Fact]
+    public async Task MarkedText_WithoutTheMarker_StillShowsThePreview()
+    {
+        // #69: archive copies and security sources write their own headers; the flag alone opens the preview.
+        var client = new Recorder(); MaskPreview? shown = null;
+        using var dispatcher = new LlmRequestDispatcher(client, Profile(ExposureLevel.Extended), audit: new PseudonymizationAuditStore(Scratch()),
+            preview: (p, _) => { shown = p; return Task.FromResult(MaskPreviewDecision.Cancel()); });
+        await Assert.ThrowsAsync<MaskPreviewCancelledException>(() => Run(dispatcher, "Riassumi.\n\n--- Allegato: a.txt ---\nScrivi a anna.rossi@esempio.test."));
+        Assert.Equal(0, client.Calls);
+        Assert.StartsWith("--- Allegato: a.txt ---", shown!.Texts.Single());
+    }
+
+    [Fact]
+    public async Task MarkedText_WithoutAPreviewHook_IsBlocked()
+    {
+        var client = new Recorder();
+        using var dispatcher = new LlmRequestDispatcher(client, Profile(ExposureLevel.Extended), audit: new PseudonymizationAuditStore(Scratch()));
+        await Assert.ThrowsAsync<DataEgressBlockedException>(() => Run(dispatcher, WithAttachment));
+        Assert.Equal(0, client.Calls);
+        await Run(dispatcher, NoAttachment, attachmentText: false);
+        Assert.Equal(1, client.Calls);
+    }
+
+    [Fact]
+    public async Task SecurityCheck_WithAnAttachmentSource_ShowsThePreviewFromTheAttachment()
+    {
+        var client = new Recorder(); MaskPreview? shown = null; var profile = Profile(ExposureLevel.Extended);
+        var sources = new List<OnlyWorkspace.Core.Security.SecuritySource>
+        {
+            new("email", "Email", "Testo della mail senza allegati citati."),
+            OnlyWorkspace.Core.Security.SecuritySource.Attachment(1, "contratto.txt", "Paga a anna.rossi@esempio.test entro oggi.")
+        };
+        var review = await OnlyWorkspace.Core.Security.SecurityContentAnalysis.ReviewAsync(profile, _ => Task.FromResult<IReadOnlyList<OnlyWorkspace.Core.Security.SecuritySource>>(sources),
+            string.Empty, () => new LlmRequestDispatcher(client, profile, audit: new PseudonymizationAuditStore(Scratch()),
+                preview: (p, _) => { shown = p; return Task.FromResult(new MaskPreviewDecision { Confirmed = true }); }), default);
+        Assert.True(review.Completed);
+        string text = shown!.Texts.Single();
+        Assert.StartsWith("<fonte id=\"attachment:1\"", text);
+        Assert.DoesNotContain("Testo della mail", text);
+        Assert.DoesNotContain("anna.rossi@esempio.test", text);
+        Assert.DoesNotContain("anna.rossi@esempio.test", client.Sent);
+    }
+
+    [Fact]
+    public async Task SecurityCheck_WithoutAttachments_HasNoPreview()
+    {
+        var client = new Recorder(); int asked = 0; var profile = Profile(ExposureLevel.Extended);
+        var sources = new[] { new OnlyWorkspace.Core.Security.SecuritySource("email", "Email", "Testo [Allegato: finto] scritto nella mail.") };
+        var review = await OnlyWorkspace.Core.Security.SecurityContentAnalysis.ReviewAsync(profile, _ => Task.FromResult<IReadOnlyList<OnlyWorkspace.Core.Security.SecuritySource>>(sources),
+            string.Empty, () => new LlmRequestDispatcher(client, profile, audit: new PseudonymizationAuditStore(Scratch()),
+                preview: (_, _) => { asked++; return Task.FromResult(MaskPreviewDecision.Cancel()); }), default);
+        Assert.True(review.Completed); Assert.Equal(0, asked); Assert.Equal(1, client.Calls);
+    }
+
+    [Fact]
+    public void BuildPreview_ShowsOnlyTheAttachmentParts_OrTheWholeMarkedTextWhenNoneHasAStart()
+    {
+        var mask = new Pseudonymizer();
+        var messages = mask.Mask(new[]
+        {
+            ChatMessage.User("Domanda precedente senza allegati."),
+            ChatMessage.User("Corpo della mail.\n[Allegato: a.txt]\nTesto A."),
+            ChatMessage.User("Corpo.\n--- Allegato: b.txt ---\nTesto B.")
+        });
+        var preview = mask.BuildPreview(messages, new[] { 0, 1, 2, 7 });
+        Assert.Equal(new[] { "[Allegato: a.txt]\nTesto A.", "--- Allegato: b.txt ---\nTesto B." }, preview.Texts);
+        Assert.Equal(new[] { "Domanda precedente senza allegati." }, mask.BuildPreview(messages, new[] { 0 }).Texts);
+        Assert.Empty(mask.BuildPreview(messages, Array.Empty<int>()).Texts);
+    }
+
+    [Fact]
+    public void WithAttachmentText_MarksUserMessagesOnly_AndOnlyWhenAsked()
+    {
+        var messages = new[] { ChatMessage.System("Istruzioni."), ChatMessage.User("Testo.") };
+        Assert.All(ChatMessage.WithAttachmentText(messages, false), m => Assert.False(m.CarriesAttachmentText));
+        var marked = ChatMessage.WithAttachmentText(messages, true);
+        Assert.False(marked[0].CarriesAttachmentText); Assert.True(marked[1].CarriesAttachmentText);
+        Assert.Equal("Testo.", marked[1].Content);
+        Assert.Equal(new[] { 1 }, Pseudonymizer.AttachmentMessages(marked));
+    }
+
+    [Fact]
+    public void EvidencePack_CarriesAttachmentText_WhenAnyEmailDoes()
+    {
+        var plain = new OnlyWorkspace.Core.Agents.MailEvidence { Text = "Corpo [Allegato: finto]." };
+        Assert.False(OnlyWorkspace.Core.Agents.MailEvidencePack.Chronological(new[] { plain }).CarriesAttachmentText);
+        var withFile = new OnlyWorkspace.Core.Agents.MailEvidence { Text = "Corpo.", AttachmentText = true };
+        Assert.True(OnlyWorkspace.Core.Agents.MailEvidencePack.Chronological(new[] { plain, withFile }).CarriesAttachmentText);
     }
 }

@@ -24,7 +24,7 @@ public sealed class SecuritySource
 
     /// <summary>Attachment at <paramref name="index"/> of the report's list: neutral label for the model, file name in the report.</summary>
     public static SecuritySource Attachment(int index, string name, string text) =>
-        new("attachment:" + index, EmailSecurityReport.AttachmentLabel(index), text, "Allegato: " + name);
+        new(SecurityContentAnalysis.AttachmentSourcePrefix + index, EmailSecurityReport.AttachmentLabel(index), text, "Allegato: " + name);
 }
 
 /// <summary>A quoted reading the model proposes. It is never a severity: the app decides what the category means.</summary>
@@ -70,6 +70,9 @@ public sealed class SecurityReviewResult
 
 public static class SecurityContentAnalysis
 {
+    /// <summary>Id prefix of a source that carries an attachment's text.</summary>
+    public const string AttachmentSourcePrefix = "attachment:";
+
     /// <summary>Citable originals only; the app's own checks travel separately as context.</summary>
     public static List<SecuritySource> CreateSources(string subject, string senderName, string senderAddress, string body, EmailSecurityReport report)
     {
@@ -93,7 +96,8 @@ public static class SecurityContentAnalysis
     {
         ct.ThrowIfCancellationRequested();
         var sources = await prepareSources(ct);
-        var messages = PromptCatalog.CreateSecurityPrompt(sources, context).ToList();
+        // #69: attachment text goes through the masking preview of an Extended profile like every other request.
+        var messages = ChatMessage.WithAttachmentText(PromptCatalog.CreateSecurityPrompt(sources, context), sources.Any(s => s.Id.StartsWith(AttachmentSourcePrefix, StringComparison.Ordinal)));
         if (messages.Sum(m => (long)m.Content.Length) > ContextBuilder.MaxChars(ProviderCatalog.PromptBudget(profile)))
             return new SecurityReviewResult(new(), "Lettura IA non eseguita: email, allegati e istruzioni interi superano il contesto del profilo. Nessun testo tagliato.", completed: false);
         ct.ThrowIfCancellationRequested();

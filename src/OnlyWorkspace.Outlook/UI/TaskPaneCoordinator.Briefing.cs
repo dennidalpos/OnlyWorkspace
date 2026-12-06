@@ -32,6 +32,9 @@ public partial class TaskPaneCoordinator
 
         private const int EmailsPerRequest = 12;
 
+        /// <summary>#69: positions of the unread emails whose entry carries attachment text; their batch is marked for the preview.</summary>
+        private readonly HashSet<int> _attachmentEntries = new();
+
         /// <summary>Today's agenda (deterministic) + LLM triage of unread emails; categories are applied only on click.</summary>
         public async Task ExecuteAsync()
         {
@@ -117,6 +120,7 @@ public partial class TaskPaneCoordinator
                         if (notRead.Length > 0)
                             md.AppendLine().Append("Allegati non letti (email ").Append(i + 1).Append("): ").AppendLine(SecurityContentAnalysis.MarkdownText(notRead));
                         entries.Add(i, BriefingContext.Email(i + 1, e, _owner._contextBuilder.CleanEmailBody(body, e.Subject), attachments.Text));
+                        if (attachments.HasText) _attachmentEntries.Add(i);
                     }
                     return entries;
                 }
@@ -205,8 +209,9 @@ public partial class TaskPaneCoordinator
                     string emailText = string.Concat(entries.Select(e => e.Value));
                     int exposureBudget = ExposurePolicy.Of(activeProfile).PackTokens;
                     if (exposureBudget > 0) _owner._contextBuilder.EnsureFits(emailText, exposureBudget);
-                    var messages = PromptCatalog.CreateBriefingPrompt(
-                        BriefingContext.AgendaForModel(activeProfile, agendaText), emailText, categories, referenceDate);
+                    var messages = ChatMessage.WithAttachmentText(PromptCatalog.CreateBriefingPrompt(
+                        BriefingContext.AgendaForModel(activeProfile, agendaText), emailText, categories, referenceDate),
+                        entries.Any(e => _attachmentEntries.Contains(e.Key)));
                     var groundedPrompt = await _owner.AddWebEvidenceAsync(activeProfile, messages, turn, ct, PromptCatalog.BriefingJsonSchema, timings);
                     var generation = Stopwatch.StartNew();
                     string json = await client!.CompleteStructuredAsync(groundedPrompt, PromptCatalog.BriefingJsonSchema, ct);

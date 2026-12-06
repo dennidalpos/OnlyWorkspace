@@ -275,8 +275,13 @@ public sealed class WebSearchService : IDisposable
     private static ProviderCapabilities CapsOf(LlmProfileConfig profile) => ProviderCatalog.Get(profile.Type);
 
     /// <param name="mask">Map built for this request: the user text leaves only through it, and the answer is restored on the PC.</param>
+    /// <param name="preview">
+    /// #69: the masking preview. The search sends the whole request, so a request marked as carrying attachment text waits
+    /// for the user here too; declining throws <see cref="OnlyWorkspace.Core.Privacy.MaskPreviewCancelledException"/> and sends nothing.
+    /// </param>
     public async Task<WebSearchResult> SearchAsync(IEnumerable<ChatMessage> messages, CancellationToken ct = default, string? action = null,
-        OnlyWorkspace.Core.Privacy.Pseudonymizer? mask = null, OnlyWorkspace.Core.Privacy.IPseudonymizationAuditStore? audit = null)
+        OnlyWorkspace.Core.Privacy.Pseudonymizer? mask = null, OnlyWorkspace.Core.Privacy.IPseudonymizationAuditStore? audit = null,
+        Func<OnlyWorkspace.Core.Privacy.MaskPreview, CancellationToken, Task<OnlyWorkspace.Core.Privacy.MaskPreviewDecision>>? preview = null)
     {
         ct.ThrowIfCancellationRequested();
         // Arbitrary questions, sender domains and locally generated queries are not verified structured inputs;
@@ -286,13 +291,25 @@ public sealed class WebSearchService : IDisposable
         // No audit sink, no search: a missing record must never let the request go out unrecorded.
         if (audit == null)
             throw new OnlyWorkspace.Core.Privacy.DataEgressBlockedException("Registro della pseudonimizzazione non disponibile. Nessun nuovo invio consentito.");
-        string raw = string.Join("\n", messages.Where(m => m.Role == "user").Select(m => m.Content));
+        var users = messages.Where(m => m.Role == "user").ToList();
+        string raw = string.Join("\n", users.Select(m => m.Content));
+        bool attachmentText = users.Any(m => m.CarriesAttachmentText);
         IReadOnlyList<ChatMessage> sealedMessages;
         try
         {
             if (_profile.LocalRecognition && !mask.UsesLocalRecognition)
                 throw new OnlyWorkspace.Core.Privacy.DataEgressBlockedException("Riconoscimento locale richiesto per la ricerca web.");
             var masked = await Task.Run(() => mask.Mask(new[] { ChatMessage.User(raw) }, ct), ct).ConfigureAwait(false);
+            if (attachmentText)
+            {
+                // No preview hook, no search: attachment text never leaves unseen.
+                if (preview == null)
+                    throw new OnlyWorkspace.Core.Privacy.DataEgressBlockedException("Anteprima del mascheramento non disponibile: la ricerca web con il testo degli allegati non è stata inviata.");
+                var decision = await preview(mask.BuildPreview(masked, new[] { 0 }), ct).ConfigureAwait(false) ?? OnlyWorkspace.Core.Privacy.MaskPreviewDecision.Cancel();
+                ct.ThrowIfCancellationRequested();
+                if (!decision.Confirmed) throw new OnlyWorkspace.Core.Privacy.MaskPreviewCancelledException();
+                masked = mask.ApplyManualEdits(masked, decision.Unmask, decision.AddValues);
+            }
             // Same seal as the dispatcher: only the output of this map, checked as the clients check it, can be sent.
             sealedMessages = OnlyWorkspace.Core.Privacy.CloudRequestGuard.SealMasked(_profile, masked, null, mask);
             OnlyWorkspace.Core.Privacy.CloudRequestGuard.Validate(_profile, sealedMessages, null);

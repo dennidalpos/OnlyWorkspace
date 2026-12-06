@@ -19,6 +19,8 @@ public sealed class MailEvidence
     public bool Whole { get; set; }
     /// <summary>The original could not be read: its text only declares it, so it counts neither as whole nor as local facts.</summary>
     public bool Missing { get; set; }
+    /// <summary>#69: <see cref="Text"/> carries the text of at least one attachment.</summary>
+    public bool AttachmentText { get; set; }
 }
 
 /// <summary>
@@ -40,6 +42,8 @@ public sealed class MailEvidencePack
     public int Whole => Items.Count(i => i.Whole);
     public int Missing => Items.Count(i => i.Missing && !i.Whole);
     public int Facts => Count - Whole - Missing;
+    /// <summary>#69: a request built on this pack is marked for the masking preview.</summary>
+    public bool CarriesAttachmentText => Items.Any(i => i.AttachmentText);
 
     /// <summary>The email blocks for the prompt; restricted facts omit sender, subject and correlation reasons.</summary>
     public string Render(bool includeDetails = true) => string.Join("\n\n", Items.Select((e, i) => Note(i, includeDetails)));

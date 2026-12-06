@@ -217,6 +217,45 @@ public sealed class WebSearchServiceTests
         Assert.Equal("Contatto mario.rossi@example.org verificato", result.Text);
     }
 
+    [Fact]
+    public async Task MaskedSearch_WithAttachmentText_ShowsThePreviewFirst()
+    {
+        // #69: the whole request goes to the search model, so attachment text gets the same preview as the answer.
+        int calls = 0; string? body = null; MaskPreview? shown = null; int callsAtPreview = -1;
+        using var http = new HttpClient(new Handler(async (req, _) => { calls++; body = await req.Content!.ReadAsStringAsync(); return Json(OpenAiAnswer("ok")); }));
+        var profile = Profile("openai"); profile.External = true; profile.Exposure = ExposureLevel.Extended;
+        using var search = new WebSearchService(profile, "secret", httpClient: http);
+        var messages = ChatMessage.WithAttachmentText(new[] { ChatMessage.User("Verifica.\n[Allegato: a.txt]\nScrivi a mario.rossi@example.org rif. Alfa Beta.") }, true);
+        var audit = TestPrivacyAudit.Store;
+
+        await Assert.ThrowsAsync<DataEgressBlockedException>(() => search.SearchAsync(messages, default, "chat", new Pseudonymizer(), audit));
+        await Assert.ThrowsAsync<MaskPreviewCancelledException>(() => search.SearchAsync(messages, default, "chat", new Pseudonymizer(), audit,
+            (p, _) => { shown = p; return Task.FromResult(MaskPreviewDecision.Cancel()); }));
+        Assert.Equal(0, calls);
+        Assert.Equal(new[] { "blocked", "cancelled" }, audit.Read().Select(r => r.Outcome).OrderBy(o => o, StringComparer.Ordinal));
+        Assert.StartsWith("[Allegato: a.txt]", shown!.Texts.Single());
+        Assert.DoesNotContain("mario.rossi@example.org", shown.Texts.Single());
+
+        await search.SearchAsync(messages, default, "chat", new Pseudonymizer(), audit,
+            (_, _) => { callsAtPreview = calls; return Task.FromResult(new MaskPreviewDecision { Confirmed = true, AddValues = new[] { "Alfa Beta" } }); });
+        Assert.Equal(0, callsAtPreview); Assert.Equal(1, calls);
+        Assert.DoesNotContain("mario.rossi@example.org", body);
+        Assert.DoesNotContain("Alfa Beta", body);
+        Assert.Contains("[MANUALE_1]", body);
+    }
+
+    [Fact]
+    public async Task MaskedSearch_WithoutAttachmentText_AsksNothing()
+    {
+        int calls = 0, asked = 0;
+        using var http = new HttpClient(new Handler((_, _) => { calls++; return Task.FromResult(Json(OpenAiAnswer("ok"))); }));
+        var profile = Profile("openai"); profile.External = true; profile.Exposure = ExposureLevel.Extended;
+        using var search = new WebSearchService(profile, "secret", httpClient: http);
+        await search.SearchAsync(new[] { ChatMessage.User("Testo [Allegato: finto] nella mail.") }, default, "chat", new Pseudonymizer(), TestPrivacyAudit.Store,
+            (_, _) => { asked++; return Task.FromResult(MaskPreviewDecision.Cancel()); });
+        Assert.Equal(0, asked); Assert.Equal(1, calls);
+    }
+
     private static string OpenAiAnswer(string text) =>
         "{\"output\":[{\"type\":\"web_search_call\",\"status\":\"completed\",\"action\":{\"sources\":[{\"url\":\"https://example.org/a\"}]}}," +
         "{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"" + text + "\"}]}]}";

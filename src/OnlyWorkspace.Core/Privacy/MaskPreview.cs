@@ -48,18 +48,35 @@ public sealed partial class Pseudonymizer
     private const string ManualCategory = "MANUALE";
     private const int MaxManualValue = 200, MaxManualEdits = 200;
 
-    public static bool CarriesAttachmentText(IEnumerable<ChatMessage> messages) =>
-        messages.Any(m => m.Content.IndexOf(AttachmentMarker, StringComparison.Ordinal) >= 0);
+    /// <summary>
+    /// Where each reader's attachment text begins (Outlook copy, archive copy, security-check source). Only used to show
+    /// that part: whether the preview appears depends on <see cref="ChatMessage.CarriesAttachmentText"/> alone (#69).
+    /// </summary>
+    private static readonly string[] AttachmentStarts = { AttachmentMarker, "--- Allegato: ", "<fonte id=\"attachment:" };
 
-    /// <summary>Masked attachment text and the masks that exist in it, ready to show.</summary>
-    public MaskPreview BuildPreview(IEnumerable<ChatMessage> masked)
+    /// <summary>Positions of the messages the caller marked as carrying attachment text.</summary>
+    public static IReadOnlyList<int> AttachmentMessages(IReadOnlyList<ChatMessage> messages) =>
+        Enumerable.Range(0, messages.Count).Where(i => messages[i].CarriesAttachmentText).ToList();
+
+    /// <summary>
+    /// Masked attachment text and the masks that exist in it, ready to show. <paramref name="attachmentMessages"/> are
+    /// positions in <paramref name="masked"/>; each shows from its first attachment. Marked messages with no known start
+    /// (a prior chat question) are left out, unless none has one: then they are shown whole, never nothing.
+    /// </summary>
+    public MaskPreview BuildPreview(IReadOnlyList<ChatMessage> masked, IEnumerable<int> attachmentMessages)
     {
-        var texts = masked.Select(m => m.Content).Where(c => c.IndexOf(AttachmentMarker, StringComparison.Ordinal) >= 0)
-            .Select(c => c.Substring(c.IndexOf(AttachmentMarker, StringComparison.Ordinal))).ToList();
+        var marked = attachmentMessages.Where(i => i >= 0 && i < masked.Count).Distinct().OrderBy(i => i)
+            .Select(i => (Content: masked[i].Content, Start: AttachmentStart(masked[i].Content))).ToList();
+        bool anyStart = marked.Any(m => m.Start >= 0);
+        var texts = marked.Where(m => !anyStart || m.Start >= 0).Select(m => m.Content.Substring(Math.Max(0, m.Start)))
+            .Where(t => t.Trim().Length > 0).ToList();
         var masks = _byPlaceholder.Where(kv => texts.Any(t => t.Contains(kv.Key))).OrderBy(kv => kv.Key, StringComparer.Ordinal)
             .Select(kv => new MaskPreviewItem { Placeholder = kv.Key, Category = kv.Key.Substring(1, kv.Key.LastIndexOf('_') - 1), Original = kv.Value }).ToList();
         return new MaskPreview { Texts = texts, Masks = masks };
     }
+
+    private static int AttachmentStart(string content) =>
+        AttachmentStarts.Select(s => content.IndexOf(s, StringComparison.Ordinal)).Where(i => i >= 0).DefaultIfEmpty(-1).Min();
 
     /// <summary>
     /// Applies the user's edits to text this map produced: listed placeholders show their original again, listed values

@@ -112,6 +112,7 @@ public class SecurityContentAnalysisTests
         Assert.Single(result.Assessment.Findings);
         Assert.True(client.Disposed);
         var user = client.Messages!.Last().Content;
+        Assert.DoesNotContain(client.Messages!, m => m.CarriesAttachmentText);
         Assert.Contains("TAIL", user);
         Assert.Contains("<contesto>\n- Un link mostra «x»\n</contesto>", user);
         Assert.Contains("\"credentials\",\"payment\"", client.Schema);
@@ -195,6 +196,7 @@ public class SecurityContentAnalysisTests
             report.CloudContextText(), () => client, default);
 
         var sent = string.Join("\n", client.Messages!.Select(m => m.Content));
+        Assert.True(client.Messages!.Last().CarriesAttachmentText); // #69: the request is marked for the masking preview
         Assert.DoesNotContain("zxqv", sent);
         Assert.Contains("etichetta=\"Allegato 2\"", sent);
         Assert.Contains("«Allegato 1»", sent);

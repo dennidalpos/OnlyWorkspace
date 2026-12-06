@@ -682,10 +682,12 @@ public partial class TaskPaneCoordinator : IDisposable
             }
 
             string? attachmentNotice = null;
+            bool attachmentText = false;
             if (op["type"] == "summary")
             {
                 var attachments = await BuildAttachmentContextAsync(email, activeProfile, turn, ct);
                 cleanedBody += attachments.Text;
+                attachmentText = attachments.HasText;
                 attachmentNotice = AttachmentNoticeFor(activeProfile, attachments);
             }
 
@@ -700,7 +702,7 @@ public partial class TaskPaneCoordinator : IDisposable
             cleanedBody = EmailHeaderOf(email, withSender: !isThread) + cleanedBody;
 
             // The whole text in one request, or nothing: an answer built on blocks is not reliable.
-            var messages = promptFactory(_contextBuilder.EnsureFits(cleanedBody, ProviderCatalog.PromptBudget(activeProfile))).ToList();
+            var messages = ChatMessage.WithAttachmentText(promptFactory(_contextBuilder.EnsureFits(cleanedBody, ProviderCatalog.PromptBudget(activeProfile))), attachmentText);
             EnsurePromptFits(messages, activeProfile);
             client = CreateLlmClient(activeProfile);
 
@@ -849,6 +851,8 @@ public partial class TaskPaneCoordinator : IDisposable
 
         public string Text { get; }
         public IReadOnlyList<DocumentOutcome> Documents { get; }
+        /// <summary>#69: at least one attachment's text is in <see cref="Text"/>, so the request is marked for the masking preview.</summary>
+        public bool HasText => Documents.Any(d => d.WasRead);
     }
 
     private (string Key, EmailAttachments Attachments) _chatAttachments;
@@ -993,7 +997,9 @@ public partial class TaskPaneCoordinator : IDisposable
                 }
                 // The invoice or the order is usually the attached document, not the email text.
 
-                if (!string.IsNullOrEmpty(pecOriginal)) content = pecOriginal!;
+                // #69: the PEC original is the envelope's attached message, so it counts as attachment text.
+                bool attachmentText = !string.IsNullOrEmpty(pecOriginal);
+                if (attachmentText) content = pecOriginal!;
                 else
                 {
                     // Web search on subject and body in parallel with the attachment reading (#45).
@@ -1001,13 +1007,15 @@ public partial class TaskPaneCoordinator : IDisposable
                         earlyWeb = StartWebSearch(activeProfile, promptFactory(_contextBuilder.EnsureFits(EmailHeaderOf(email, withSender: true) + content, ProviderCatalog.PromptBudget(activeProfile)), email).ToList(), turn, ct);
                     var attachments = await BuildAttachmentContextAsync(email, activeProfile, turn, ct);
                     content += attachments.Text;
+                    attachmentText = attachments.HasText;
                     attachmentNotice = AnalysisReport.EmailDocuments(attachments.Documents);
                 }
                 var body = _contextBuilder.EnsureFits(EmailHeaderOf(email, withSender: true) + content, ProviderCatalog.PromptBudget(activeProfile));
 
                 client = CreateLlmClient(activeProfile);
                 PostPhase(turn, phase);
-                var groundedPrompt = await (earlyWeb != null ? AddStartedWebEvidenceAsync(activeProfile, promptFactory(body, email), earlyWeb, ct, jsonSchema, timings) : AddWebEvidenceAsync(activeProfile, promptFactory(body, email), turn, ct, jsonSchema, timings));
+                var prompt = ChatMessage.WithAttachmentText(promptFactory(body, email), attachmentText);
+                var groundedPrompt = await (earlyWeb != null ? AddStartedWebEvidenceAsync(activeProfile, prompt, earlyWeb, ct, jsonSchema, timings) : AddWebEvidenceAsync(activeProfile, prompt, turn, ct, jsonSchema, timings));
                 var generation = Stopwatch.StartNew();
                 using (var limit = GenerationLimit.Start(ct))
                 {
@@ -1095,7 +1103,7 @@ public partial class TaskPaneCoordinator : IDisposable
         bool includeDetails = pack.Whole > 0;
         var external = GetActiveProfile() is { } active && ExposurePolicy.SendsFactsOnly(active);
         var safe = external ? new CloudFactsRequest(pack, GetActiveProfile()!.SendsAttachmentText) : null;
-        var json = await client.CompleteStructuredAsync(safe?.Messages ?? PromptCatalog.CreateCalendarScanPrompt(pack.Render(includeDetails)),
+        var json = await client.CompleteStructuredAsync(safe?.Messages ?? ChatMessage.WithAttachmentText(PromptCatalog.CreateCalendarScanPrompt(pack.Render(includeDetails)), pack.CarriesAttachmentText),
             external ? CloudFactsRequest.Schema : PromptCatalog.CalendarScanJsonSchema, ct);
         LogMailAnswer(client, pack, watch.ElapsedMilliseconds);
         ModelOutput.EnsureComplete(client.LastCompletion);
@@ -1512,7 +1520,8 @@ public partial class TaskPaneCoordinator : IDisposable
         OnlyWorkspace.Core.Privacy.Pseudonymizer? mask = WebSearchService.AllowsMaskedSearch(profile)
             ? new OnlyWorkspace.Core.Privacy.Pseudonymizer(await ReadPrivacyEntitiesOnUiAsync(ui, ct), true, true,
                 recognizer: RecognizerFor(profile)) : null;
-        var result = await service.SearchAsync(messages, ct, _webActionForTurn, mask, _privacyAudit ?? new OnlyWorkspace.Infrastructure.Security.PseudonymizationAuditStore());
+        var result = await service.SearchAsync(messages, ct, _webActionForTurn, mask, _privacyAudit ?? new OnlyWorkspace.Infrastructure.Security.PseudonymizationAuditStore(),
+            MaskPreviewHandler(ui));
         // A search started in parallel can outlive its turn: the next turn keeps its own sources and notice.
         _webForTurn.Take(turn, result.Sources, result.InputCut);
         return result;

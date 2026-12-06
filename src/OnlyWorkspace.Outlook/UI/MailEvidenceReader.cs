@@ -104,7 +104,13 @@ internal sealed class MailEvidenceReader
                     int position = i;
                     var files = !attachmentsAllowed || ReadAttachments == null ? string.Empty
                         : await ReadAttachments(item, name => Progress($"Email {position + 1} di {ordered.Count} · allegato «{Truncate(name, 34)}»", position, ordered.Count), ct);
-                    evidence = new MailEvidence { Mail = item, Text = Context.CleanEmailBody(body, item.Subject) + files, Whole = true };
+                    evidence = new MailEvidence
+                    {
+                        Mail = item,
+                        Text = Context.CleanEmailBody(body, item.Subject) + files,
+                        Whole = true,
+                        AttachmentText = documents.Documents.Skip(firstDocument).Any(d => d.WasRead)
+                    };
                     // The email with its documents whole, or not at all: no reading in parts.
                     if (!Context.Fits(ChatMailDigest.Note(read.Count + 1, item, evidence.Text), budget))
                     {

@@ -303,7 +303,7 @@ public partial class TaskPaneCoordinator
         }
         string json;
         using (ObserveAnswer(turn, watch))
-            json = await client.CompleteStructuredAsync(prompt, PromptCatalog.MailAnswerJsonSchema, ct);
+            json = await client.CompleteStructuredAsync(ChatMessage.WithAttachmentText(prompt, pack.CarriesAttachmentText), PromptCatalog.MailAnswerJsonSchema, ct);
         LogMailAnswer(client, pack, watch.ElapsedMilliseconds);
         ModelOutput.EnsureComplete(client.LastCompletion);
         var answer = MailAnswer.Parse(json);
@@ -949,7 +949,8 @@ public partial class TaskPaneCoordinator
                             var watch = Stopwatch.StartNew();
                             string json;
                             using (ObserveAnswer(turn, watch))
-                                json = await client.CompleteStructuredAsync(PromptCatalog.CreateMailTablePrompt(goalText, pack.Render()), PromptCatalog.MailTableJsonSchema, token);
+                                json = await client.CompleteStructuredAsync(ChatMessage.WithAttachmentText(PromptCatalog.CreateMailTablePrompt(goalText, pack.Render()), pack.CarriesAttachmentText),
+                                    PromptCatalog.MailTableJsonSchema, token);
                             LogMailAnswer(client, pack, watch.ElapsedMilliseconds);
                             ModelOutput.EnsureComplete(client.LastCompletion);
                             var parsed = MailTable.Parse(json);
@@ -960,7 +961,7 @@ public partial class TaskPaneCoordinator
                         }
                         else
                         {
-                            var prompt = PromptCatalog.CreateMailAnswerPrompt(goalText, pack.Render());
+                            IEnumerable<ChatMessage> prompt = ChatMessage.WithAttachmentText(PromptCatalog.CreateMailAnswerPrompt(goalText, pack.Render()), pack.CarriesAttachmentText);
                             if (webSearch != null)
                             {
                                 prompt = await AddWebEvidenceAsync(activeProfile, prompt, webSearch, token);
@@ -1189,7 +1190,8 @@ public partial class TaskPaneCoordinator
             client = CreateLlmClient(activeProfile, wholeEmails: false);
             _mailSourcesForTurn = pack.Sources();
             PostPhase(turn, "Generazione in corso…");
-            var answerPrompt = await AddWebEvidenceAsync(activeProfile, PromptCatalog.CreateMailAnswerPrompt(question, pack.Render()), turn, ct);
+            var answerPrompt = await AddWebEvidenceAsync(activeProfile,
+                ChatMessage.WithAttachmentText(PromptCatalog.CreateMailAnswerPrompt(question, pack.Render()), pack.CarriesAttachmentText), turn, ct);
             var answered = await AnswerOnEvidenceAsync(client, answerPrompt, pack, turn, ct, question);
             PostStream(turn, new { type = "stream_chunk", chunk = answered.Text });
 
