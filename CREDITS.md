@@ -23,8 +23,8 @@ Third-party components used by OnlyWorkspace, with the license each one declares
 | `Nager.PublicSuffix` | 3.8.0 | MIT | direct | https://github.com/nager/Nager.PublicSuffix |
 | `OpenMcdf` | 3.4.0 | MPL-2.0 | direct | https://github.com/openmcdf/openmcdf |
 | `PdfPig` | 0.1.16 | Apache-2.0 | direct | https://github.com/UglyToad/PdfPig |
-| `Serilog` | 4.4.0 | Apache-2.0 | direct | https://serilog.net/ |
-| `Serilog.Sinks.File` | 7.0.0 | Apache-2.0 | direct | https://github.com/serilog/serilog-sinks-file |
+| `Serilog` | 4.4.2 | Apache-2.0 | direct | https://serilog.net/ |
+| `Serilog.Sinks.File` | 8.0.0 | Apache-2.0 | direct | https://github.com/serilog/serilog-sinks-file |
 | `SQLite3MC.PCLRaw.bundle` | 2.7.1 | MIT | direct | https://utelle.github.io/SQLite3MultipleCiphers/ |
 | `SQLite3MC.PCLRaw.lib` | 2.7.1 | MIT | direct | https://utelle.github.io/SQLite3MultipleCiphers/ |
 | `SQLite3MC.PCLRaw.provider` | 2.7.1 | MIT | transitive | https://utelle.github.io/SQLite3MultipleCiphers/ |
