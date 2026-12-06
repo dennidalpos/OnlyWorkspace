@@ -50,7 +50,7 @@ Third-party components used by OnlyWorkspace, with the license each one declares
 | --- | --- | --- | --- |
 | `Microsoft.Office.Interop.Outlook` | 15.0.4797.1004 | none declared | types embedded at build (No-PIA); DLL not shipped |
 | `Microsoft.Office.Interop.Word` | 15.0.4797.1004 | none declared | types embedded at build (No-PIA); DLL not shipped |
-| `Microsoft.Windows.SDK.Contracts` | 10.0.28000.2957 | licenseUrl https://aka.ms/WinSDKLicenseURL | OCR and PDF API metadata at build |
+| `Microsoft.Windows.SDK.Contracts` | 10.0.28000.3231 | licenseUrl https://aka.ms/WinSDKLicenseURL | OCR and PDF API metadata at build |
 | `Microsoft.NETFramework.ReferenceAssemblies` | 1.0.3 | licenseUrl https://github.com/Microsoft/dotnet/blob/master/LICENSE | build |
 | `System.Security.Cryptography.ProtectedData` | 10.0.15 | MIT | net10 build and tests; net48 uses the .NET Framework DPAPI |
 | `Microsoft.NET.Test.Sdk` | 18.12.0 | MIT | tests |
