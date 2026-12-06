@@ -135,19 +135,27 @@ public sealed class ArchiveEngineTests : IDisposable
         await other.OpenAsync(true);
         using var inside = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
-        engine.MaintenanceProbe = _ => { inside.Set(); release.Wait(TimeSpan.FromSeconds(20)); };
+        // Held under the database lock until the test releases it (#71), as in the sibling test below: the calls must
+        // finish while the compaction still holds the lock, whatever their speed under a full test run.
+        engine.MaintenanceProbe = _ => { inside.Set(); release.Wait(TimeSpan.FromMinutes(2)); };
 
         var compact = Task.Run(() => client.CompactAsync());
         try
         {
-            Assert.True(inside.Wait(TimeSpan.FromSeconds(10)));
-            var elapsed = Stopwatch.StartNew();
-            Assert.True((await client.EngineStatusAsync()).Paused);
-            Assert.Equal("1", await client.GetMetaAsync(ArchiveScope.PausedKey));
-            await Assert.ThrowsAsync<ArchiveCollectorBusyException>(() => client.HeartbeatAsync("idle", null));
-            await other.SetMetaAsync("probe", "1");
-            Assert.Equal("1", await other.GetMetaAsync("probe"));
-            Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(5), elapsed.Elapsed.ToString());
+            // Hang guards only, never a speed check.
+            Assert.True(inside.Wait(TimeSpan.FromSeconds(60)));
+            var calls = Task.Run(async () =>
+            {
+                Assert.True((await client.EngineStatusAsync()).Paused);
+                Assert.Equal("1", await client.GetMetaAsync(ArchiveScope.PausedKey));
+                await Assert.ThrowsAsync<ArchiveCollectorBusyException>(() => client.HeartbeatAsync("idle", null));
+                await other.SetMetaAsync("probe", "1");
+                Assert.Equal("1", await other.GetMetaAsync("probe"));
+            });
+            Assert.Same(calls, await Task.WhenAny(calls, Task.Delay(TimeSpan.FromSeconds(60))));
+            await calls;
+            // The compaction still holds the lock: none of the calls waited for it.
+            Assert.False(compact.IsCompleted);
         }
         finally { release.Set(); }
 
