@@ -164,8 +164,8 @@
           "OnlyWorkspace.Core": "[1.0.1, )",
           "SQLite3MC.PCLRaw.bundle": "[2.7.1, )",
           "SQLite3MC.PCLRaw.lib": "[2.7.1, )",
-          "Serilog": "[4.4.0, )",
-          "Serilog.Sinks.File": "[7.0.0, )",
+          "Serilog": "[4.4.2, )",
+          "Serilog.Sinks.File": "[8.0.0, )",
           "System.Diagnostics.DiagnosticSource": "[11.0.0, )",
           "System.Text.Json": "[11.0.0, )",
           "System.Threading.Channels": "[11.0.0, )"
@@ -211,9 +211,9 @@
       },
       "Serilog": {
         "type": "CentralTransitive",
-        "requested": "[4.4.0, )",
-        "resolved": "4.4.0",
-        "contentHash": "ZC6Le3rr4TVJJjS4KsQAesxeF1EhW9qcZmmG7eP5Y2G3+gTGkJEUXkq4+tZNPtyp05I0wWOxnIjwtxFweJsObw==",
+        "requested": "[4.4.2, )",
+        "resolved": "4.4.2",
+        "contentHash": "EHiwlKBDv4JwehMjA9PAFyWVLAuWaxQIwj22mDsBuNC4CQlSWNld7G4b/zI945Im/sgcW+IcBzljCGg8D9kkng==",
         "dependencies": {
           "System.Diagnostics.DiagnosticSource": "8.0.1",
           "System.Threading.Channels": "8.0.0"
@@ -221,11 +221,11 @@
       },
       "Serilog.Sinks.File": {
         "type": "CentralTransitive",
-        "requested": "[7.0.0, )",
-        "resolved": "7.0.0",
-        "contentHash": "fKL7mXv7qaiNBUC71ssvn/dU0k9t0o45+qm2XgKAlSt19xF+ijjxyA3R6HmCgfKEKwfcfkwWjayuQtRueZFkYw==",
+        "requested": "[8.0.0, )",
+        "resolved": "8.0.0",
+        "contentHash": "qqLAP6BHLoOLsrwC/zsAFu/D60EyCUNyeYKtXkfF1nP6wVcJIlWRrE8hSZhpjeRrHgpL53lB+BSd1iKgITJ6AA==",
         "dependencies": {
-          "Serilog": "4.2.0"
+          "Serilog": "4.4.2"
         }
       },
       "SQLite3MC.PCLRaw.bundle": {
