@@ -18,22 +18,12 @@ public sealed class ConfigToolAccessibleNameTests
 
     private static void OnSta(Action<string> action)
     {
-        Exception? error = null;
         string directory = Path.Combine(Path.GetTempPath(), "OnlyWorkspace-a11y-" + Guid.NewGuid());
-        var thread = new Thread(() =>
+        UiTestThread.Run(() =>
         {
-            try
-            {
-                UiTestThread.KeepWinFormsContext();
-                action(directory);
-            }
-            catch (Exception ex) { error = ex; }
+            try { action(directory); }
             finally { if (Directory.Exists(directory)) TestArtifacts.DeleteDirectory(directory, true); }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(60)), "UI test did not complete.");
-        if (error != null) ExceptionDispatchInfo.Capture(error).Throw();
+        }, TimeSpan.FromSeconds(60));
     }
 
     private static IEnumerable<Control> Descendants(Control root)

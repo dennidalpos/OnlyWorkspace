@@ -85,24 +85,15 @@ public sealed class AdminPasswordServiceTests
         try
         {
             new AdminPasswordService(directory).ApplyRecord(AdminPasswordService.CreateRecord("correct-secret"));
-            Exception? failure = null;
-            var thread = new Thread(() =>
+            UiTestThread.Run(() =>
             {
-                try
-                {
-                    using var form = new MainConfigForm(directory, null, directory);
-                    var type = typeof(MainConfigForm);
-                    Assert.True(Field<bool>(form, "_isLocked"));
-                    Assert.False(Field<Button>(form, "_btnSave").Enabled);
-                    Assert.False(((Task<bool>)type.GetMethod("SaveActiveConfiguration", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(form, null)!).GetAwaiter().GetResult());
-                    Assert.False(File.Exists(Path.Combine(directory, "config.json")));
-                }
-                catch (Exception ex) { failure = ex; }
-            });
-            thread.SetApartmentState(ApartmentState.STA);
-            thread.Start();
-            Assert.True(thread.Join(30000));
-            if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
+                using var form = new MainConfigForm(directory, null, directory);
+                var type = typeof(MainConfigForm);
+                Assert.True(Field<bool>(form, "_isLocked"));
+                Assert.False(Field<Button>(form, "_btnSave").Enabled);
+                Assert.False(((Task<bool>)type.GetMethod("SaveActiveConfiguration", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(form, null)!).GetAwaiter().GetResult());
+                Assert.False(File.Exists(Path.Combine(directory, "config.json")));
+            }, TimeSpan.FromSeconds(30));
         }
         finally { TestArtifacts.DeleteDirectory(directory, true); }
     }

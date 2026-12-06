@@ -20,18 +20,12 @@ public sealed class MainConfigFormTests
 
     private static void OnSta(Action<string> action)
     {
-        Exception? error = null;
         string directory = Path.Combine(Path.GetTempPath(), "OnlyWorkspace-config-" + Guid.NewGuid());
-        var thread = new Thread(() =>
+        UiTestThread.Run(() =>
         {
             try { action(directory); }
-            catch (Exception ex) { error = ex; }
             finally { if (Directory.Exists(directory)) TestArtifacts.DeleteDirectory(directory, true); }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(20)), "UI test did not complete.");
-        if (error != null) ExceptionDispatchInfo.Capture(error).Throw();
+        }, TimeSpan.FromSeconds(20));
     }
 
     // Local bearer profiles produce no validation warning, so saving shows no modal dialog.

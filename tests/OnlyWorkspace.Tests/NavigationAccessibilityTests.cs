@@ -159,21 +159,7 @@ public sealed class NavigationAccessibilityTests
 
     private static void OnSta(Action action)
     {
-        Exception? error = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                UiTestThread.KeepWinFormsContext();
-                action();
-            }
-            catch (Exception ex) { error = ex; }
-        });
-        thread.IsBackground = true;
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(20)), "Navigation UI test did not complete.");
-        if (error != null) ExceptionDispatchInfo.Capture(error).Throw();
+        UiTestThread.Run(action, TimeSpan.FromSeconds(20), "Navigation UI test did not complete.", background: true);
     }
 
     private static IEnumerable<Control> Descendants(Control parent)

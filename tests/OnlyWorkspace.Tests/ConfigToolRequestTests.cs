@@ -33,11 +33,8 @@ public sealed class ConfigToolRequestTests
     }
     private static void Sta(Action<string> action)
     {
-        Exception? error = null;
         string dir = Path.Combine(Path.GetTempPath(), "ow-request-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir);
-        var thread = new Thread(() => { try { SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext()); action(dir); } catch (Exception ex) { error = ex; } });
-        thread.SetApartmentState(ApartmentState.STA); thread.Start(); Assert.True(thread.Join(TimeSpan.FromSeconds(40)));
-        if (error != null) ExceptionDispatchInfo.Capture(error).Throw();
+        UiTestThread.Run(() => action(dir), TimeSpan.FromSeconds(40));
     }
     private static LlmProfileConfig Profile() => new() { Id = "fixture", DisplayName = "Fixture", Type = "ollama", Model = "synthetic", BaseUrl = "http://127.0.0.1:1" };
 

@@ -24,4 +24,28 @@ internal static class UiTestThread
         WindowsFormsSynchronizationContext.AutoInstall = false;
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
     }
+
+    /// <summary>
+    /// Runs a UI test on its own STA thread that keeps WinForms' context (#72), waits for it up to
+    /// <paramref name="timeout"/> and rethrows its failure with the original stack. Threads that run their own
+    /// message loop (Application.Run) or test a missing context on purpose do not use it.
+    /// </summary>
+    public static void Run(Action action, TimeSpan timeout, string message = "UI test did not complete.", bool background = false)
+    {
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                KeepWinFormsContext();
+                action();
+            }
+            catch (Exception ex) { error = ex; }
+        })
+        { IsBackground = background };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(timeout), message);
+        if (error != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
+    }
 }

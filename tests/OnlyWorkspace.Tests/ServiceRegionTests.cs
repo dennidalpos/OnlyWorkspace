@@ -77,26 +77,17 @@ public sealed class ServiceRegionTests
     [InlineData(ServiceRegion.Eu, false)]
     public void ConsentForm_AsksAnExplicitConfirmation_OnlyForAnUnspecifiedArea(ServiceRegion region, bool needsConfirmation)
     {
-        Exception? error = null;
-        var thread = new Thread(() =>
+        UiTestThread.Run(() =>
         {
-            try
-            {
-                using var form = new OnlyWorkspace.ConfigTool.Forms.DataEgressConsentForm(new[] { Cloud(region) });
-                var read = Field<System.Windows.Forms.CheckBox>(form, "_read");
-                var accept = Field<System.Windows.Forms.Button>(form, "_accept");
-                var confirm = Descendants(form).OfType<System.Windows.Forms.CheckBox>().FirstOrDefault(c => c.Text.StartsWith("Confermo", StringComparison.Ordinal));
-                Assert.Equal(needsConfirmation, confirm != null);
-                read.Checked = true;
-                Assert.Equal(!needsConfirmation, accept.Enabled);
-                if (confirm != null) { confirm.Checked = true; Assert.True(accept.Enabled); confirm.Checked = false; Assert.False(accept.Enabled); }
-            }
-            catch (Exception ex) { error = ex; }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (error != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
+            using var form = new OnlyWorkspace.ConfigTool.Forms.DataEgressConsentForm(new[] { Cloud(region) });
+            var read = Field<System.Windows.Forms.CheckBox>(form, "_read");
+            var accept = Field<System.Windows.Forms.Button>(form, "_accept");
+            var confirm = Descendants(form).OfType<System.Windows.Forms.CheckBox>().FirstOrDefault(c => c.Text.StartsWith("Confermo", StringComparison.Ordinal));
+            Assert.Equal(needsConfirmation, confirm != null);
+            read.Checked = true;
+            Assert.Equal(!needsConfirmation, accept.Enabled);
+            if (confirm != null) { confirm.Checked = true; Assert.True(accept.Enabled); confirm.Checked = false; Assert.False(accept.Enabled); }
+        }, TimeSpan.FromSeconds(30));
     }
 
     private static IEnumerable<System.Windows.Forms.Control> Descendants(System.Windows.Forms.Control root)

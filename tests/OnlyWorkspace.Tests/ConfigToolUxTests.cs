@@ -301,18 +301,12 @@ public sealed class ConfigToolUxTests
 
     private static void OnSta(Action<string> action)
     {
-        Exception? error = null;
         string directory = Path.Combine(Path.GetTempPath(), "OnlyWorkspace-ux-" + Guid.NewGuid());
-        var thread = new Thread(() =>
+        UiTestThread.Run(() =>
         {
             try { action(directory); }
-            catch (Exception ex) { error = ex; }
             finally { if (Directory.Exists(directory)) TestArtifacts.DeleteDirectory(directory, true); }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(20)), "UI test did not complete.");
-        if (error != null) ExceptionDispatchInfo.Capture(error).Throw();
+        }, TimeSpan.FromSeconds(20));
     }
 
     private static LlmProfileConfig Local(string id) => new()

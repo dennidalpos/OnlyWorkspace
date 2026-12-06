@@ -126,11 +126,6 @@ public sealed class ThemedControlsPaintTests
 
     private static void OnSta(Action action)
     {
-        Exception? error = null;
-        var thread = new Thread(() => { try { action(); } catch (Exception ex) { error = ex; } });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(20)), "UI test did not complete.");
-        if (error != null) ExceptionDispatchInfo.Capture(error).Throw();
+        UiTestThread.Run(action, TimeSpan.FromSeconds(20));
     }
 }
