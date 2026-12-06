@@ -233,7 +233,7 @@ public sealed class WebSearchServiceTests
             (p, _) => { shown = p; return Task.FromResult(MaskPreviewDecision.Cancel()); }));
         Assert.Equal(0, calls);
         Assert.Equal(new[] { "blocked", "cancelled" }, audit.Read().Select(r => r.Outcome).OrderBy(o => o, StringComparer.Ordinal));
-        Assert.StartsWith("[Allegato: a.txt]", shown!.Texts.Single());
+        Assert.StartsWith("[Allegato: [ALLEGATO_1]]", shown!.Texts.Single()); // #64: the marker's file name is masked too
         Assert.DoesNotContain("mario.rossi@example.org", shown.Texts.Single());
 
         await search.SearchAsync(messages, default, "chat", new Pseudonymizer(), audit,

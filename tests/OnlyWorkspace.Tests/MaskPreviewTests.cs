@@ -53,7 +53,7 @@ public sealed class MaskPreviewTests
             preview: (p, _) => { shown = p; callsAtPreview = client.Calls; return Task.FromResult(new MaskPreviewDecision { Confirmed = true }); });
         string answer = await Run(dispatcher, WithAttachment);
         Assert.NotNull(shown); Assert.Equal(0, callsAtPreview); Assert.Equal(1, client.Calls);
-        Assert.Contains("[Allegato: contratto.txt]", shown!.Texts.Single());
+        Assert.Contains("[Allegato: [ALLEGATO_1].txt]", shown!.Texts.Single()); // #64: the marker's file name is masked too
         Assert.DoesNotContain("anna.rossi@esempio.test", shown.Texts.Single());
         Assert.Contains(shown.Masks, m => m.Category == "EMAIL" && m.Original == "anna.rossi@esempio.test");
         Assert.DoesNotContain("anna.rossi@esempio.test", client.Sent);
@@ -132,7 +132,7 @@ public sealed class MaskPreviewTests
             preview: (p, _) => { shown = p; return Task.FromResult(MaskPreviewDecision.Cancel()); });
         await Assert.ThrowsAsync<MaskPreviewCancelledException>(() => Run(dispatcher, "Riassumi.\n\n--- Allegato: a.txt ---\nScrivi a anna.rossi@esempio.test."));
         Assert.Equal(0, client.Calls);
-        Assert.StartsWith("--- Allegato: a.txt ---", shown!.Texts.Single());
+        Assert.StartsWith("--- Allegato: [ALLEGATO_1] ---", shown!.Texts.Single());
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public sealed class MaskPreviewTests
             ChatMessage.User("Corpo.\n--- Allegato: b.txt ---\nTesto B.")
         });
         var preview = mask.BuildPreview(messages, new[] { 0, 1, 2, 7 });
-        Assert.Equal(new[] { "[Allegato: a.txt]\nTesto A.", "--- Allegato: b.txt ---\nTesto B." }, preview.Texts);
+        Assert.Equal(new[] { "[Allegato: [ALLEGATO_1]]\nTesto A.", "--- Allegato: [ALLEGATO_2] ---\nTesto B." }, preview.Texts);
         Assert.Equal(new[] { "Domanda precedente senza allegati." }, mask.BuildPreview(messages, new[] { 0 }).Texts);
         Assert.Empty(mask.BuildPreview(messages, Array.Empty<int>()).Texts);
     }

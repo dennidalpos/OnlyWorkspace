@@ -209,6 +209,45 @@ public sealed class PseudonymizationGapsTests
     }
 
     [Fact]
+    public void MeetingOrganizer_IsMaskedEverywhere_AsAKnownPerson()
+    {
+        string calendar = new OnlyWorkspace.Core.Context.ContextBuilder().FormatCalendarContext(new[]
+        {
+            new AppointmentInfo { Subject = "Revisione contratto", Start = new DateTime(2026, 12, 9, 10, 0, 0), End = new DateTime(2026, 12, 9, 11, 0, 0), Organizer = "Fontana, Carla" },
+            new AppointmentInfo { Subject = "Sopralluogo", Start = new DateTime(2026, 12, 10, 9, 0, 0), End = new DateTime(2026, 12, 10, 10, 0, 0), Organizer = "Studio Pellegrini" }
+        }, 4000, out int included);
+        Assert.Equal(2, included);
+        var mask = new Pseudonymizer(maskAmounts: true, maskDates: false);
+        string text = calendar + "Chiedi a Carla Fontana e a Fontana Carla; il cliente è Studio Pellegrini.";
+        string masked = mask.Mask(new[] { ChatMessage.User(text) })[0].Content;
+        AssertHidden(masked, "Fontana", "Carla", "Pellegrini");
+        Assert.Contains("Organizzatore: [PERSONA_", masked);
+        Assert.Contains("Organizzatore: [AZIENDA_", masked);
+        Assert.Equal(text, mask.Restore(masked));
+    }
+
+    [Fact]
+    public void NestedAttachmentNames_InAnAttachedEmail_AreMaskedEverywhere()
+    {
+        // As the attachment reader writes an attached .msg: its own name, then the names of the files inside it.
+        var mask = new Pseudonymizer(RequestNames.Entities(Array.Empty<string>(), new[] { "Pratica.msg" }), true, false);
+        string text = "[Allegato: Pratica.msg]\n[Email allegata: Pratica Ferri 2026.msg]\nVedi la perizia.\n" +
+            "[Allegato: Perizia Galli Tommaso.pdf]\nContenuto della perizia.\n" +
+            "[Allegato: Contratto Neri Sara.docx — non letto: troppo grande]\n[Email allegata: Sollecito Bruni Elena.msg — non letta]\n" +
+            "[Email allegata: allegato]\n\n--- Allegato: Verbale Costa Ivo.pdf ---\nTesto archiviato.\n" +
+            "Nel testo: Perizia Galli Tommaso, Contratto Neri Sara, Sollecito Bruni Elena, Verbale Costa Ivo, Pratica Ferri 2026, un allegato.";
+        string masked = mask.Mask(new[] { ChatMessage.User(text) })[0].Content;
+        AssertHidden(masked, "Galli", "Neri Sara", "Bruni", "Costa Ivo", "Ferri");
+        Assert.Contains("[Allegato: [ALLEGATO_", masked);
+        Assert.Matches(@"\[Allegato: \[ALLEGATO_\d+\]\.pdf\]", masked);
+        Assert.Matches(@"\[Allegato: \[ALLEGATO_\d+\]\.docx — non letto: troppo grande\]", masked);
+        Assert.Matches(@"--- Allegato: \[ALLEGATO_\d+\]\.pdf ---", masked);
+        Assert.Contains("[Email allegata: allegato]", masked);
+        Assert.EndsWith("un allegato.", masked);
+        Assert.Equal(text, mask.Restore(masked));
+    }
+
+    [Fact]
     public void ManualMask_IgnoresCaseAndSpacing()
     {
         var mask = new Pseudonymizer();

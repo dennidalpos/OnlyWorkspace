@@ -64,10 +64,16 @@ public sealed partial class Pseudonymizer
             {
                 context.Check();
                 foreach (Match p in ProtectedToken.Matches(message.Content)) _reserved.Add(p.Value);
-                foreach (Match match in names.Matches(PrivacyText.NormalizeSpaces(message.Content)))
+                string plain = PrivacyText.NormalizeSpaces(message.Content);
+                foreach (Match match in names.Matches(plain))
                 {
                     context.Check();
                     foreach (string name in NameForms(match.Groups["name"].Value)) entities.Add(new PrivacyEntity { Value = name });
+                }
+                foreach (Match match in WrittenNames.Matches(plain))
+                {
+                    context.Check();
+                    entities.AddRange(WrittenNameEntities(match));
                 }
             }
             // Keep the same deadline for discovery and detection.
@@ -83,6 +89,29 @@ public sealed partial class Pseudonymizer
         catch (DataEgressBlockedException) { Audit.Outcome = "blocked"; throw; }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         { Audit.Outcome = "blocked"; throw new DataEgressBlockedException("Pseudonimizzazione non completata: la richiesta non è stata inviata.", ex); }
+    }
+
+    /// <summary>
+    /// Names the product writes in its own lines (#64): the organizer of a calendar item and the file names in the
+    /// attachment markers, including those of attachments nested in an attached email ([Email allegata: ...] and the
+    /// [Allegato: ...] lines under it) and of archived attachments (--- Allegato: ... ---). They become request entities
+    /// with the same neutral labels as the names the pane knows (#52), so they are masked wherever they appear.
+    /// </summary>
+    private static readonly Regex WrittenNames = new(
+        @"^[ \t]*Organizzatore:[ \t]*(?<organizer>[^\r\n]+?)[ \t]*\r?$" +
+        @"|\[(?:Allegato|Email allegata):[ \t]*(?<file>[^\[\]\r\n][^\]\r\n]*?)(?:[ \t]+—[^\]\r\n]*)?\]" +
+        @"|^---[ \t]Allegato:[ \t]*(?<file>[^\r\n]+?)[ \t]+---[ \t]*\r?$",
+        RegexOptions.Multiline | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
+
+    // «allegato» is the reader's placeholder for an attachment without a name: masking it would hide the word everywhere.
+    private static IEnumerable<PrivacyEntity> WrittenNameEntities(Match match)
+    {
+        var organizer = match.Groups["organizer"];
+        if (organizer.Success) return RequestNames.Entities(new[] { organizer.Value }, Array.Empty<string>());
+        string file = match.Groups["file"].Value.Trim();
+        return string.Equals(file, "allegato", StringComparison.OrdinalIgnoreCase)
+            ? Array.Empty<PrivacyEntity>()
+            : RequestNames.Entities(Array.Empty<string>(), new[] { file });
     }
 
     /// <summary>
