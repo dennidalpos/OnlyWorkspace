@@ -86,6 +86,64 @@ public sealed class StatusAndCreditsTests
         Assert.All(ThirdPartyComponents.All, c => Assert.StartsWith("https://", c.Url));
     }
 
+    /// <summary>
+    /// The version lists written by hand follow Directory.Packages.props and ThirdPartyComponents (#73): Dependabot updates
+    /// only the props and the lock files, so a version left behind in CREDITS.md or in the technical guides fails here.
+    /// </summary>
+    [Fact]
+    public void HandWrittenVersionLists_FollowThePackageVersions()
+    {
+        string root = TestBuildPaths.RepositoryRoot;
+        var notPackages = new[] { "Public Suffix List", "NSIS" };
+        var versions = ThirdPartyComponents.All.Where(c => !notPackages.Contains(c.Name)).ToDictionary(c => c.Name, c => c.Version, StringComparer.OrdinalIgnoreCase);
+        foreach (var central in XDocument.Load(Path.Combine(root, "Directory.Packages.props")).Descendants("PackageVersion"))
+            versions[(string)central.Attribute("Include")!] = (string)central.Attribute("Version")!;
+        var failures = new List<string>();
+
+        // CREDITS.md has one table row per package, with the credited version.
+        string credits = File.ReadAllText(Path.Combine(root, "CREDITS.md"));
+        var rows = System.Text.RegularExpressions.Regex.Matches(credits, @"^\| `(?<id>[^`]+)` \| (?<version>[^ |]+) \|", System.Text.RegularExpressions.RegexOptions.Multiline)
+            .Cast<System.Text.RegularExpressions.Match>().ToDictionary(m => m.Groups["id"].Value, m => m.Groups["version"].Value, StringComparer.OrdinalIgnoreCase);
+        foreach (var package in versions)
+            if (!rows.TryGetValue(package.Key, out var row)) failures.Add($"CREDITS.md: no row for {package.Key} {package.Value}.");
+            else if (row != package.Value) failures.Add($"CREDITS.md: {package.Key} {row} but the package is {package.Value}.");
+        foreach (var row in rows)
+            if (!versions.ContainsKey(row.Key)) failures.Add($"CREDITS.md: {row.Key} is neither in Directory.Packages.props nor credited.");
+
+        // Every «Package x.y.z», NuGet link «packages/Package/x.y.z» or family prefix («SQLite3MC.PCLRaw 2.7.1») in the guides.
+        var mention = new System.Text.RegularExpressions.Regex(@"(?<![\w.])(?<id>[A-Za-z][\w]*(?:\.[A-Za-z][\w]*)*)[ /](?<version>\d+(?:\.\d+)+)(?!\.?\d)");
+        var aliases = new[]
+        {
+            (Pattern: @"WebView2 Runtime \(SDK (?<version>\d+(?:\.\d+)+)\)", Package: "Microsoft.Web.WebView2"),
+            (Pattern: @"interop Office (?<version>\d+(?:\.\d+)+)", Package: "Microsoft.Office.Interop.Outlook"),
+            (Pattern: @"pacchetti \.NET (?<version>\d+(?:\.\d+)+)", Package: "System.Text.Json")
+        };
+        foreach (string file in new[] { "docs/tecnico/dipendenze.md", "docs/tecnico/allegati.md" })
+        {
+            string text = File.ReadAllText(Path.Combine(root, file));
+            int checkedMentions = 0;
+            foreach (System.Text.RegularExpressions.Match m in mention.Matches(text))
+            {
+                string id = m.Groups["id"].Value, version = m.Groups["version"].Value;
+                var family = versions.TryGetValue(id, out var exact) ? new[] { new KeyValuePair<string, string>(id, exact) }
+                    : id.Contains('.') ? versions.Where(v => v.Key.StartsWith(id + ".", StringComparison.OrdinalIgnoreCase)).ToArray()
+                    : Array.Empty<KeyValuePair<string, string>>();
+                foreach (var package in family)
+                    if (package.Value != version) failures.Add($"{file}: «{m.Value}» but {package.Key} is {package.Value}.");
+                if (family.Length > 0) checkedMentions++;
+            }
+            foreach (var alias in aliases)
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, alias.Pattern))
+                {
+                    checkedMentions++;
+                    if (m.Groups["version"].Value != versions[alias.Package]) failures.Add($"{file}: «{m.Value}» but {alias.Package} is {versions[alias.Package]}.");
+                }
+            // A guide that stops naming versions in a recognisable form would pass silently: both name SDK Contracts.
+            Assert.True(checkedMentions > 0 && text.Contains("Microsoft.Windows.SDK.Contracts " + versions["Microsoft.Windows.SDK.Contracts"]), file + " names no package version in a form this test reads.");
+        }
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
     /// <summary>The restore is reproducible: SDK pinned, versions central, and every project has the lock file that pins the transitive packages.</summary>
     [Fact]
     public void Restore_IsPinned_BySdkCentralVersionsAndLockFiles()

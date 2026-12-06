@@ -25,12 +25,20 @@ Le interop Office 15.0.4797.1004 servono alla compilazione per leggere Outlook e
 | ExcelDataReader 3.9.0 | Celle dei fogli XLS binari |
 | MimeKitLite 4.18.1 | `.eml` e MIME |
 | Microsoft.Windows.SDK.Contracts 10.0.28000.3231 | Solo compilazione: metadati di Windows.Media.Ocr e Windows.Data.Pdf per l'OCR (E8); nessun file distribuito. Licenza del Windows SDK con accettazione richiesta dal pacchetto ([termini](https://aka.ms/WinSDKLicenseURL)) |
-| Microsoft.Data.Sqlite.Core 10.0.15, SQLite3MC.PCLRaw 2.7.0 | Database cifrato e FTS5 |
+| Microsoft.Data.Sqlite.Core 10.0.15, SQLite3MC.PCLRaw 2.7.1 | Database cifrato e FTS5 |
 | Nager.PublicSuffix 3.8.0 | Domini nei controlli di sicurezza (lista locale) |
 | Serilog 4.4.2, Serilog.Sinks.File 8.0.0 | Log |
 | System.Text.Json e pacchetti .NET 11.0.0 | JSON, canali, DPAPI su .NET Framework |
 
 OpenDocument, RTF e `.p7m` usano le API standard .NET/Windows. I provider cloud sono chiamati via HTTP, senza SDK.
+
+## Aggiornare un pacchetto
+
+Le versioni si cambiano solo in `Directory.Packages.props`. Il restore è bloccato (`dotnet restore --locked-mode` in `scripts/check-code.ps1`, che la CI esegue), quindi ogni `packages.lock.json` deve seguire.
+
+1. Dopo la modifica, o sul branch di una PR Dependabot NuGet, eseguire dalla radice `dotnet restore OnlyWorkspace.sln --force-evaluate`. Dependabot aggiorna di solito solo il lockfile del progetto che cita il pacchetto: i progetti che lo ricevono in modo transitivo restano indietro e la CI fallisce con NU1004.
+2. Annullare i file che cambiano solo nelle fine riga (`git diff --ignore-cr-at-eol --stat` li mostra vuoti) e controllare che nessuna sezione di runtime sparisca dai lockfile, per esempio `.NETFramework,Version=v4.8/win-x86` dell'estrattore.
+3. Allineare a mano le versioni scritte in `CREDITS.md`, in questa pagina, in [allegati.md](allegati.md) (SDK Contracts) e in `src/OnlyWorkspace.Core/ThirdPartyComponents.cs`. I test `StatusAndCreditsTests` falliscono se una di queste liste diverge dalle versioni dei pacchetti.
 
 ## Servizi esterni (facoltativi)
 
