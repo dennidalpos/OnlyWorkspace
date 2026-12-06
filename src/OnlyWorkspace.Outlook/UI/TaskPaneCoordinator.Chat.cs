@@ -330,9 +330,9 @@ public partial class TaskPaneCoordinator
                 writing, timings.Local, timings.Archive, timings.Intent, timings.Search, timings.Read, timings.Web, timings.FirstToken,
                 timings.Emails, timings.Facts, timings.Originals);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (PaneCancellation.IsStop(ex, ct))
         {
-            PostStream(turn, new { type = "stream_cancelled", message = "Operazione interrotta." });
+            PostStream(turn, PaneCancellation.Terminal(ex, "Chat"));
         }
         catch (Exception ex)
         {

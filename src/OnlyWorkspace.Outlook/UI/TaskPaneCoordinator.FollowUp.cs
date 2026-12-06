@@ -91,9 +91,9 @@ public partial class TaskPaneCoordinator
                     profile, _owner._contextBuilder, _owner.WebForTurn(profile), ct);
                 _owner.PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = false, op });
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            catch (OperationCanceledException ex) when (PaneCancellation.IsStop(ex, ct))
             {
-                _owner.PostStream(turn, new { type = "stream_cancelled", message = "Operazione interrotta." });
+                _owner.PostStream(turn, PaneCancellation.Terminal(ex, "Email follow-up"));
             }
             catch (Exception ex)
             {

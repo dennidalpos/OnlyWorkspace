@@ -255,10 +255,10 @@ public partial class TaskPaneCoordinator
             OnlyWorkspaceLog.Logger.Information("Mailbox scan: {Read}/{Total} read, {Candidates} candidates in {Requests} request, {Items} items ({Unverified} not verified), {TooLong} too long, stopped={Stopped}, {LatencyMs} ms",
                 read, headers.Count, pack.Count, requested ? 1 : 0, items.Count, unverified, tooLong, stopped, sw.ElapsedMilliseconds);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (PaneCancellation.IsStop(ex, ct))
         {
             OnlyWorkspaceLog.Logger.Information("Mailbox scan cancelled after {LatencyMs} ms", sw.ElapsedMilliseconds);
-            PostStream(turn, new { type = "stream_cancelled", message = "Operazione interrotta." });
+            PostStream(turn, PaneCancellation.Terminal(ex, "Mailbox scan"));
         }
         catch (Exception ex)
         {

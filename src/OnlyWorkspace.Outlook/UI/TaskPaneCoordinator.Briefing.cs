@@ -121,9 +121,9 @@ public partial class TaskPaneCoordinator
                     return entries;
                 }
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            catch (OperationCanceledException ex) when (PaneCancellation.IsStop(ex, ct))
             {
-                _owner.PostStream(turn, new { type = "stream_cancelled", message = "Operazione interrotta." });
+                _owner.PostStream(turn, PaneCancellation.Terminal(ex, "Briefing"));
             }
             catch (Exception ex)
             {

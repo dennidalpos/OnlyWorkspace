@@ -273,6 +273,32 @@ assert.equal(ending('cancelled', 'Operazione interrotta.').children[0].className
 assert.deepEqual(terminalSpeech, ['Errore: Operazione non riuscita.', 'Operazione interrotta.']);
 console.log('PASS A192: real finishTurn renders and announces failures separately from cancellation');
 
+// #66: «Annulla» in the masking preview is a grey note, never an error with Riprova; once an earlier request of the turn
+// reached the cloud, the note no longer claims that nothing was sent.
+terminalResults.length = 0;
+terminal.dispatch({ type: 'stream_cancelled', message: 'Invio annullato: nessun dato inviato.', previewDeclined: true,
+  afterCloud: 'Invio annullato: questa richiesta non è stata inviata.' });
+assert.equal(terminalResults[0].status, 'cancelled');
+assert.equal(terminalResults[0].previewDeclined, true);
+finish.cloudIcon = '';
+function declined(cloud) {
+  const assistant = node('div');
+  terminalState.current = { phase: { remove() {} }, body: node('div'), assistant, text: '', startedAt: 0, cloud };
+  finish.finishTurn(Object.assign({}, terminalResults[0]));
+  return assistant;
+}
+terminalSpeech.length = 0;
+const local = declined(false);
+assert.equal(local.children.length, 1, 'No cloud footer when nothing reached the cloud.');
+assert.equal(local.children[0].className, 'msg-note');
+assert.equal(local.children[0].textContent, 'Invio annullato: nessun dato inviato.');
+const sent = declined(true);
+assert.equal(sent.children[0].className, 'msg-note');
+assert.equal(sent.children[0].textContent, 'Invio annullato: questa richiesta non è stata inviata.');
+assert.equal(sent.children[1].className, 'msg-footer', 'The cloud icon stays when an earlier request was sent.');
+assert.deepEqual(terminalSpeech, ['Invio annullato: nessun dato inviato.', 'Invio annullato: questa richiesta non è stata inviata.']);
+console.log('PASS #66: a declined masking preview ends with a grey note that matches what reached the cloud');
+
 announced.length = 0;
 context.setArchiveIndicator({ light: 'Error', label: 'errori', reason: 'Primo errore.' });
 context.setArchiveIndicator({ light: 'Error', label: 'errori', reason: 'Secondo errore.' });

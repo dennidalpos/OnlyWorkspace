@@ -83,6 +83,7 @@
     <Compile Include="..\..\src\OnlyWorkspace.Outlook\UI\FlowSeedAvailability.cs" Link="Outlook\FlowSeedAvailability.cs" />
     <!-- Running work replayed to a page loaded again and listed by the other windows' panes: PaneJobsTests. -->
     <Compile Include="..\..\src\OnlyWorkspace.Outlook\UI\PaneJobs.cs" Link="Outlook\PaneJobs.cs" />
+    <Compile Include="..\..\src\OnlyWorkspace.Outlook\UI\PaneCancellation.cs" Link="Outlook\PaneCancellation.cs" />
     <Compile Include="..\..\src\OnlyWorkspace.Outlook\UI\ActionItemSaves.cs" Link="Outlook\ActionItemSaves.cs" />
     <!-- Wording of the Appuntamenti e scadenze result: CalendarScanReportTests. -->
     <Compile Include="..\..\src\OnlyWorkspace.Outlook\UI\CalendarScanReport.cs" Link="Outlook\CalendarScanReport.cs" />

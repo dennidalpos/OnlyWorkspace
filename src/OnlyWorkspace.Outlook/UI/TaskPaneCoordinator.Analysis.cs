@@ -998,9 +998,9 @@ public partial class TaskPaneCoordinator
                 "Mail analysis: {Analyzed}/{Found} emails, {Whole} whole, {Relevant} cited, {Docs} attachments, stopped={Stopped}, {LatencyMs} ms",
                 stats.Analyzed, stats.Found, reading.Pack.Whole, stats.Relevant, stats.Documents.Count, stats.Stopped, sw.ElapsedMilliseconds);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (PaneCancellation.IsStop(ex, ct))
         {
-            PostStream(turn, new { type = "stream_cancelled", message = "Operazione interrotta." });
+            PostStream(turn, PaneCancellation.Terminal(ex, "Mail analysis"));
         }
         catch (Exception ex)
         {
@@ -1197,9 +1197,9 @@ public partial class TaskPaneCoordinator
             sw.Stop();
             PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = false, op, analysisNotes = true, analysisId });
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (PaneCancellation.IsStop(ex, ct))
         {
-            PostStream(turn, new { type = "stream_cancelled", message = "Operazione interrotta." });
+            PostStream(turn, PaneCancellation.Terminal(ex, "Analysis question"));
         }
         catch (Exception ex)
         {

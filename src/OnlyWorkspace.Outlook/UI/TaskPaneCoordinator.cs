@@ -748,10 +748,10 @@ public partial class TaskPaneCoordinator : IDisposable
             PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = client.LastCompletion?.IsTruncated == true, op });
             timings.LogCompleted(OnlyWorkspaceLog.Logger, logOp, sw.ElapsedMilliseconds);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (PaneCancellation.IsStop(ex, ct))
         {
-            PostStream(turn, new { type = "stream_cancelled", message = "Operazione interrotta." });
-            OnlyWorkspaceLog.Logger.Information("{Op} cancelled by user", logOp);
+            PostStream(turn, PaneCancellation.Terminal(ex, logOp));
+            if (!PaneCancellation.IsPreviewDeclined(ex)) OnlyWorkspaceLog.Logger.Information("{Op} cancelled by user", logOp);
         }
         catch (Exception ex)
         {
@@ -1037,9 +1037,9 @@ public partial class TaskPaneCoordinator : IDisposable
             PostStream(turn, end);
             timings.LogCompleted(OnlyWorkspaceLog.Logger, opType, sw.ElapsedMilliseconds);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (PaneCancellation.IsStop(ex, ct))
         {
-            PostStream(turn, new { type = "stream_cancelled", message = "Operazione interrotta." });
+            PostStream(turn, PaneCancellation.Terminal(ex, opType));
         }
         catch (Exception ex)
         {
@@ -1279,6 +1279,12 @@ public partial class TaskPaneCoordinator : IDisposable
                 OnlyWorkspaceLog.Logger.Information("Security content review: accepted {Accepted}, rejected {Rejected}",
                     review.Assessment.Findings.Count, review.Assessment.RejectedFindings);
             }
+        }
+        catch (OperationCanceledException ex) when (PaneCancellation.IsPreviewDeclined(ex) && !ct.IsCancellationRequested)
+        {
+            await FinishAsync(SecurityCheckState.Stopped, "Lettura IA annullata: contenuto non inviato.", "Lettura IA annullata nell'anteprima del mascheramento.",
+                PaneCancellation.Terminal(ex, "Security check", declined: "Lettura IA annullata: conservati i controlli locali, nessun dato inviato.",
+                    afterCloud: "Lettura IA annullata: conservati i controlli locali, questa richiesta non è stata inviata."));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

@@ -2136,6 +2136,8 @@
       // Instant results end while the smooth scroll to the new turn is still running: keep following it.
       var stick = isNearBottom() || Date.now() - c.startedAt < 800;
       c.body.innerHTML = renderMarkdown(c.text, false);
+      // A send declined in the masking preview: if an earlier request of this turn reached the cloud, "nothing sent" is not true.
+      if (result.status === 'cancelled' && result.previewDeclined && c.cloud && result.afterCloud) result.message = result.afterCloud;
 
       announce(result.status === 'ok' ? (c.kind === 'chat' ? 'Risposta' : c.action || 'Risposta') + ' completata' +
           (c.securityReport ? ': ' + securityLabel(c.securityReport) + (c.securityReport.partial ? ', controllo parziale.' : '.') : '.')
@@ -3829,7 +3831,7 @@
 
       case 'stream_cancelled':
         clearPendingSend();
-        finishTurn({ status: 'cancelled', message: data.message, documents: data.documents });
+        finishTurn({ status: 'cancelled', message: data.message, previewDeclined: data.previewDeclined === true, afterCloud: data.afterCloud, documents: data.documents });
         break;
 
 

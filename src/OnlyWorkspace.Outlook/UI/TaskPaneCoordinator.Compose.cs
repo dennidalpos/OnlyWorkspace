@@ -124,9 +124,9 @@ public partial class TaskPaneCoordinator
             });
             timings.LogCompleted(OnlyWorkspaceLog.Logger, op["type"], sw.ElapsedMilliseconds);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (PaneCancellation.IsStop(ex, ct))
         {
-            PostStream(turn, new { type = "stream_cancelled", message = "Operazione interrotta." });
+            PostStream(turn, PaneCancellation.Terminal(ex, op["type"] ?? "Compose"));
         }
         catch (Exception ex)
         {

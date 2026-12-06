@@ -85,9 +85,9 @@ public partial class TaskPaneCoordinator
                 sw.Stop();
                 _owner.PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = false, op, items, export });
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            catch (OperationCanceledException ex) when (PaneCancellation.IsStop(ex, ct))
             {
-                _owner.PostStream(turn, new { type = "stream_cancelled", message = "Operazione interrotta." });
+                _owner.PostStream(turn, PaneCancellation.Terminal(ex, "Follow-up scan"));
             }
             catch (Exception ex)
             {
