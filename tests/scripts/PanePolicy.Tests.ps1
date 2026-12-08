@@ -1281,7 +1281,7 @@ try {
             foreach ($question in @("Qual è l'importo dell'ordine 4471?", "Elenca le email sull'ordine 4471", "Elenca le email sull'ordine 9999")) {
                 Set-Field '_currentConversation' ([OnlyWorkspace.Core.Privacy.ConversationPolicy]::Create($localProfile))
                 $pending.Clear()
-                [void](Wait-PaneTask (Call 'ExecuteChatAsync' @($question,$null,$false)))
+                [void](Wait-PaneTask (Call 'ExecuteChatAsync' @($question,$null,$false,$null)))
                 $localMessages=@($pending | ForEach-Object { $_ | ConvertFrom-Json })
                 Assert-Pass (@($localMessages | Where-Object type -eq 'stream_end').Count -eq 1) ('A224 local Chat did not finish: ' + ($localMessages | ConvertTo-Json -Depth 8 -Compress))
                 Assert-Pass (!($localMessages | Where-Object { $_.type -eq 'stream_error' -or $_.type -eq 'cloud_used' }) -and !$localCapture.Pending) 'A224 local Chat required consent or reached HTTP'
