@@ -32,7 +32,8 @@ public sealed class PiiRecognizerClient : INerRecognizer, INerStartup, IDisposab
     private readonly string _modelDirectory;
     private readonly INerChannelFactory _channels;
     private readonly object _lock = new();
-    private INerChannel? _channel;
+    // Volatile: PendingStartup reads it without the lock, which a running analysis may hold for many seconds (#81).
+    private volatile INerChannel? _channel;
     private PiiModelPackage? _verified;
     private string _stamp = string.Empty;
     private readonly PiiModelSource? _expected;
@@ -82,7 +83,7 @@ public sealed class PiiRecognizerClient : INerRecognizer, INerStartup, IDisposab
     /// (#67). Read after <see cref="ModelRevision"/>, which drops the process of a changed model. Lets the request deadline
     /// cover the restart, not only the call that pays for it.
     /// </summary>
-    public TimeSpan PendingStartup { get { lock (_lock) return _channel == null ? _coldStartMargin : TimeSpan.Zero; } }
+    public TimeSpan PendingStartup => _channel == null ? _coldStartMargin : TimeSpan.Zero;
 
     public IReadOnlyList<NerSpan> Recognize(string block, TimeSpan budget, CancellationToken token)
     {

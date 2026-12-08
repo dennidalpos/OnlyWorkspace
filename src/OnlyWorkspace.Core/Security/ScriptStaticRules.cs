@@ -228,9 +228,9 @@ public static class ScriptStaticRules
 
     private static string PathToken(string value) => value.Trim().Trim('"', '\'', '(', ')', ' ').Trim();
 
-    /// <summary>A single finding in <paramref name="text"/>: its line is counted once, nothing is kept after the call.</summary>
+    /// <summary>A single finding in <paramref name="text"/>: the breaks before it are counted, no list is built or kept (#81).</summary>
     public static void Add(AttachmentInspection result, string rule, string file, string text, int index, int lineOffset) =>
-        Add(result, rule, file, new TextLines(text), index, lineOffset);
+        Add(result, rule, file, new TextLines(text, single: true), index, lineOffset);
 
     internal static void Add(AttachmentInspection result, string rule, string file, TextLines lines, int index, int lineOffset)
     {
@@ -269,20 +269,30 @@ public static class ScriptStaticRules
     {
         private List<int>? _breaks;
 
-        public TextLines(string text) { Text = text; }
+        private readonly bool _single;
+
+        /// <param name="single">One lookup only: count the breaks before the index instead of listing them all.</param>
+        public TextLines(string text, bool single = false) { Text = text; _single = single; }
 
         public string Text { get; }
 
         /// <summary>1-based line of <paramref name="index"/>.</summary>
         public int LineOf(int index)
         {
+            int end = Math.Max(0, Math.Min(index, Text.Length));
+            if (_single)
+            {
+                int count = 1;
+                for (int i = Text.IndexOf('\n', 0, end); i >= 0; i = i + 1 < end ? Text.IndexOf('\n', i + 1, end - i - 1) : -1) count++;
+                return count;
+            }
             if (_breaks == null)
             {
                 _breaks = new List<int>();
                 for (int i = Text.IndexOf('\n'); i >= 0; i = Text.IndexOf('\n', i + 1)) _breaks.Add(i);
             }
             // Breaks strictly before index, as the old count of '\n' in text[0..index).
-            int found = _breaks.BinarySearch(Math.Max(0, Math.Min(index, Text.Length)));
+            int found = _breaks.BinarySearch(end);
             return (found >= 0 ? found : ~found) + 1;
         }
     }

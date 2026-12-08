@@ -206,6 +206,37 @@ public class ScriptStaticRulesTests
         Assert.Equal(Enumerable.Range(1, result.Findings.Count), result.Findings.Select(f => f.Line).Distinct().OrderBy(l => l).Take(result.Findings.Count));
     }
 
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(4, 1)]
+    [InlineData(5, 2)]
+    [InlineData(9, 3)]
+    [InlineData(10, 3)]
+    [InlineData(500, 3)]
+    [InlineData(-3, 1)]
+    public void SingleFinding_CountsTheLineWithoutAList(int index, int line)
+    {
+        // #81: the public Add (HtmlActiveContent) counts the breaks before the index; same numbers as the listed breaks.
+        var result = new AttachmentInspection();
+        ScriptStaticRules.Add(result, "html.test", "f.html", "abcd\nefg\nhi", index, 0);
+        Assert.Equal(line, Assert.Single(result.Findings).Line);
+    }
+
+#if NET
+    [Fact]
+    public void SingleFinding_OnALongPage_AllocatesNoLineList()
+    {
+        string page = string.Concat(Enumerable.Repeat("<p>riga</p>\n", 100_000));
+        ScriptStaticRules.Add(new AttachmentInspection(), "html.test", "f.html", page, 10, 0);
+        var result = new AttachmentInspection();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        ScriptStaticRules.Add(result, "html.test", "f.html", page, page.Length - 5, 0);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(100_000, result.Findings[0].Line);
+        Assert.True(allocated < 64 * 1024, "allocated " + allocated + " bytes");
+    }
+#endif
+
     [Fact]
     public void NoStaticFieldKeepsTheInspectedText()
     {

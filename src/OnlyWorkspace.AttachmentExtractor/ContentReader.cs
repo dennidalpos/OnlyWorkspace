@@ -565,7 +565,7 @@ internal static partial class ContentReader
     /// Cells placed by their column (#56): the empty cells used to vanish, so a value moved under the wrong
     /// heading ("Nome  Importo" over "Rossi  1200" when the middle column was blank).
     /// </summary>
-    internal static string RowText(S.Row row, string[] sharedStrings, IReadOnlyDictionary<uint, SerialKind> dates, bool date1904)
+    internal static string RowText(S.Row row, string[] sharedStrings, IReadOnlyDictionary<uint, SerialFormat> dates, bool date1904)
     {
         var sb = new StringBuilder();
         int previous = 0, written = 0;
@@ -594,7 +594,7 @@ internal static partial class ContentReader
         return i == 0 || column < 1 ? null : column;
     }
 
-    private static string CellText(S.Cell cell, string[] sharedStrings, IReadOnlyDictionary<uint, SerialKind> dates, bool date1904)
+    private static string CellText(S.Cell cell, string[] sharedStrings, IReadOnlyDictionary<uint, SerialFormat> dates, bool date1904)
     {
         var raw = cell.CellValue?.Text ?? cell.InlineString?.InnerText ?? string.Empty;
         if (cell.DataType?.Value == S.CellValues.SharedString && int.TryParse(raw, out var index) && index >= 0 && index < sharedStrings.Length)
@@ -614,9 +614,19 @@ internal static partial class ContentReader
     /// <summary>How a cell style shows a serial number: a date, a time of day, or a duration in total hours, minutes or seconds.</summary>
     internal enum SerialKind { Date, Time, ElapsedHours, ElapsedHoursSeconds, ElapsedMinutes, ElapsedSeconds }
 
-    internal static string? SerialDate(double serial, SerialKind kind, bool date1904)
+    /// <summary>A serial-number format and, for a duration with seconds, the decimals it shows («[ss].00»: 2, #81).</summary>
+    internal readonly struct SerialFormat
+    {
+        public SerialFormat(SerialKind kind, int decimals = 0) { Kind = kind; Decimals = decimals; }
+        public SerialKind Kind { get; }
+        public int Decimals { get; }
+        public static implicit operator SerialFormat(SerialKind kind) => new(kind);
+    }
+
+    internal static string? SerialDate(double serial, SerialFormat format, bool date1904)
     {
         var culture = System.Globalization.CultureInfo.InvariantCulture;
+        var kind = format.Kind;
         // A duration ([h]:mm) counts past 24 hours: 1.5 is 36:00, not the time 12:00. The 1904 base moves dates, not durations.
         if (kind >= SerialKind.ElapsedHours)
         {
@@ -626,12 +636,16 @@ internal static partial class ContentReader
                 long minutes = (long)Math.Round(serial * 1440, MidpointRounding.AwayFromZero);
                 return (minutes / 60).ToString(culture) + ":" + (minutes % 60).ToString("00", culture);
             }
-            long seconds = (long)Math.Round(serial * 86400, MidpointRounding.AwayFromZero);
+            int decimals = Math.Max(0, Math.Min(format.Decimals, 3));
+            long scale = decimals switch { 1 => 10, 2 => 100, 3 => 1000, _ => 1 };
+            long units = (long)Math.Round(serial * 86400 * scale, MidpointRounding.AwayFromZero);
+            long seconds = units / scale;
+            string fraction = decimals == 0 ? string.Empty : "." + (units % scale).ToString("D" + decimals, culture);
             return kind switch
             {
-                SerialKind.ElapsedHoursSeconds => (seconds / 3600).ToString(culture) + ":" + (seconds / 60 % 60).ToString("00", culture) + ":" + (seconds % 60).ToString("00", culture),
-                SerialKind.ElapsedMinutes => (seconds / 60).ToString(culture) + ":" + (seconds % 60).ToString("00", culture),
-                _ => seconds.ToString(culture)
+                SerialKind.ElapsedHoursSeconds => (seconds / 3600).ToString(culture) + ":" + (seconds / 60 % 60).ToString("00", culture) + ":" + (seconds % 60).ToString("00", culture) + fraction,
+                SerialKind.ElapsedMinutes => (seconds / 60).ToString(culture) + ":" + (seconds % 60).ToString("00", culture) + fraction,
+                _ => seconds.ToString(culture) + fraction
             };
         }
         if (date1904) serial += 1462;
@@ -646,13 +660,20 @@ internal static partial class ContentReader
     private static readonly System.Text.RegularExpressions.Regex FormatLiterals =
         new(@"""[^""]*""|\[[^\]]*\]|\\.|_.|\*.", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
+    // Quoted text and escaped characters only: the [h], [m], [s] units are read from what is left (#81).
+    private static readonly System.Text.RegularExpressions.Regex QuotedLiterals =
+        new(@"""[^""]*""|\\.|_.|\*.", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     private static readonly System.Text.RegularExpressions.Regex ElapsedUnit =
         new(@"\[(h+|m+|s+)\]", System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
+    private static readonly System.Text.RegularExpressions.Regex SecondDecimals =
+        new(@"s\]?\.(0+)", System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     /// <summary>Cell format indexes that show a date, a time or a duration.</summary>
-    internal static IReadOnlyDictionary<uint, SerialKind> DateStyles(S.Stylesheet? stylesheet)
+    internal static IReadOnlyDictionary<uint, SerialFormat> DateStyles(S.Stylesheet? stylesheet)
     {
-        var custom = new Dictionary<uint, SerialKind>();
+        var custom = new Dictionary<uint, SerialFormat>();
         foreach (var format in stylesheet?.NumberingFormats?.Elements<S.NumberingFormat>() ?? Enumerable.Empty<S.NumberingFormat>())
         {
             if (format.NumberFormatId?.Value is not uint id || format.FormatCode?.Value is not string code) continue;
@@ -660,7 +681,7 @@ internal static partial class ContentReader
             if (kind != null) custom[id] = kind.Value;
         }
 
-        var result = new Dictionary<uint, SerialKind>();
+        var result = new Dictionary<uint, SerialFormat>();
         uint index = 0;
         foreach (var cellFormat in stylesheet?.CellFormats?.Elements<S.CellFormat>() ?? Enumerable.Empty<S.CellFormat>())
         {
@@ -675,19 +696,25 @@ internal static partial class ContentReader
     }
 
     /// <summary>null for a number format; otherwise a date, a time without a date, or a duration ([h], [m], [s]).</summary>
-    internal static SerialKind? FormatKind(string code)
+    internal static SerialFormat? FormatKind(string code)
     {
         string first = code.Split(';')[0];
         var section = FormatLiterals.Replace(first, string.Empty).ToLowerInvariant();
         if (section.Contains("general")) return null;
         bool date = section.IndexOfAny(new[] { 'd', 'y' }) >= 0;
-        if (!date && ElapsedUnit.Match(first) is { Success: true } elapsed)
+        // A «[h]» inside quotes is text, not a unit.
+        string units = QuotedLiterals.Replace(first, string.Empty);
+        if (!date && ElapsedUnit.Match(units) is { Success: true } elapsed)
+        {
+            var decimals = SecondDecimals.Match(units);
+            int shown = decimals.Success ? decimals.Groups[1].Length : 0;
             return char.ToLowerInvariant(elapsed.Groups[1].Value[0]) switch
             {
-                'h' => section.IndexOf('s') >= 0 ? SerialKind.ElapsedHoursSeconds : SerialKind.ElapsedHours,
-                'm' => SerialKind.ElapsedMinutes,
-                _ => SerialKind.ElapsedSeconds
+                'h' => section.IndexOf('s') >= 0 ? new SerialFormat(SerialKind.ElapsedHoursSeconds, shown) : SerialKind.ElapsedHours,
+                'm' => new SerialFormat(SerialKind.ElapsedMinutes, shown),
+                _ => new SerialFormat(SerialKind.ElapsedSeconds, shown)
             };
+        }
         bool time = section.IndexOfAny(new[] { 'h', 's' }) >= 0;
         return date ? SerialKind.Date : time ? SerialKind.Time : null;
     }

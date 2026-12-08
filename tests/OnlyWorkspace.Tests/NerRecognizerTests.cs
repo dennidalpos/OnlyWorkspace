@@ -221,6 +221,26 @@ public sealed class NerRecognizerTests : IDisposable
         Assert.Equal(2, factory.Opened);
     }
 
+    [Fact]
+    public async Task PendingStartup_DoesNotWaitForAnAnalysisInProgress()
+    {
+        // #81: reading it took the client lock, so a request waited for a running pre-analysis outside its deadline.
+        byte[] bytes = Encoding.UTF8.GetBytes("synthetic weights");
+        File.WriteAllBytes(Path.Combine(_dir, "m.bin"), bytes);
+        Manifest("rev-81", "m.bin", Hash(bytes));
+        var factory = new PipeFactory(new SlowModel(TimeSpan.FromSeconds(3)));
+        using var client = new PiiRecognizerClient(_dir, factory, TimeSpan.FromSeconds(5));
+        var running = Task.Run(() => client.Recognize("Luigi Verdi", TimeSpan.FromSeconds(5), CancellationToken.None));
+        var wait = System.Diagnostics.Stopwatch.StartNew();
+        while (factory.Opened == 0 && wait.Elapsed < TimeSpan.FromSeconds(5)) await Task.Delay(10);
+        Assert.Equal(1, factory.Opened);
+        var read = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal(TimeSpan.Zero, client.PendingStartup);
+        Assert.True(read.Elapsed < TimeSpan.FromSeconds(1), "PendingStartup waited " + read.Elapsed);
+        Assert.False(running.IsCompleted);
+        await running;
+    }
+
     private sealed class SlowCallsModel : IPiiModel
     {
         private readonly TimeSpan _delay;

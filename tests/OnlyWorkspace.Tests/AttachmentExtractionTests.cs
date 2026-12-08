@@ -327,7 +327,9 @@ public class AttachmentExtractionTests
     {
         var result = await ExtractAsync("scadenze.xlsx", XlsxWithDates());
 
-        Assert.Equal(new[] { "[Foglio: Scadenze]", "Data\t\tImporto", "06/12/2024\t\t12.5", "12:00\t06/12/2024 18:00\t7", "06/12/2024\t\t3.5", "36:00\t30:00:00" }, Lines(result));
+        Assert.Equal(new[] { "[Foglio: Scadenze]", "Data\t\tImporto", "06/12/2024\t\t12.5", "12:00\t06/12/2024 18:00\t7", "06/12/2024\t\t3.5", "36:00\t30:00:00",
+            // #81: decimals of a duration in seconds are kept; a «[h]» in quotes is text, so the cell stays a number.
+            "10.63\t1.5\t2:09.6" }, Lines(result));
     }
 
     [Fact]
@@ -408,8 +410,10 @@ public class AttachmentExtractionTests
             ("xl/workbook.xml", $"<workbook xmlns=\"{s}\" xmlns:r=\"{OfficeRels}\"><sheets><sheet name=\"Scadenze\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"),
             ("xl/styles.xml",
                 $"<styleSheet xmlns=\"{s}\"><numFmts count=\"5\"><numFmt numFmtId=\"168\" formatCode=\"[h]:mm\"/><numFmt numFmtId=\"164\" formatCode=\"hh:mm\"/><numFmt numFmtId=\"165\" formatCode=\"dd/mm/yyyy hh:mm\"/>" +
-                "<numFmt numFmtId=\"166\" formatCode=\"[$-410]d mmmm yyyy;@\"/><numFmt numFmtId=\"167\" formatCode=\"#,##0.0 &quot;giorni&quot;\"/></numFmts>" +
-                "<cellXfs count=\"8\"><xf numFmtId=\"0\"/><xf numFmtId=\"14\"/><xf numFmtId=\"164\"/><xf numFmtId=\"165\"/><xf numFmtId=\"166\"/><xf numFmtId=\"167\"/><xf numFmtId=\"168\"/><xf numFmtId=\"46\"/></cellXfs></styleSheet>"),
+                "<numFmt numFmtId=\"166\" formatCode=\"[$-410]d mmmm yyyy;@\"/><numFmt numFmtId=\"167\" formatCode=\"#,##0.0 &quot;giorni&quot;\"/>" +
+                "<numFmt numFmtId=\"169\" formatCode=\"[ss].00\"/><numFmt numFmtId=\"170\" formatCode=\"&quot;[h]&quot; 0.0\"/><numFmt numFmtId=\"171\" formatCode=\"[mm]:ss.0\"/></numFmts>" +
+                "<cellXfs count=\"11\"><xf numFmtId=\"0\"/><xf numFmtId=\"14\"/><xf numFmtId=\"164\"/><xf numFmtId=\"165\"/><xf numFmtId=\"166\"/><xf numFmtId=\"167\"/><xf numFmtId=\"168\"/><xf numFmtId=\"46\"/>" +
+                "<xf numFmtId=\"169\"/><xf numFmtId=\"170\"/><xf numFmtId=\"171\"/></cellXfs></styleSheet>"),
             ("xl/worksheets/sheet1.xml",
                 $"<worksheet xmlns=\"{s}\"><sheetData>" +
                 "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Data</t></is></c><c r=\"C1\" t=\"inlineStr\"><is><t>Importo</t></is></c></row>" +
@@ -417,6 +421,7 @@ public class AttachmentExtractionTests
                 "<row r=\"3\"><c r=\"A3\" s=\"2\"><v>0.5</v></c><c r=\"B3\" s=\"3\"><v>45632.75</v></c><c r=\"C3\"><v>7</v></c></row>" +
                 "<row r=\"4\"><c r=\"A4\" s=\"4\"><v>45632</v></c><c r=\"C4\" s=\"5\"><v>3.5</v></c></row>" +
                 "<row r=\"5\"><c r=\"A5\" s=\"6\"><v>1.5</v></c><c r=\"B5\" s=\"7\"><v>1.25</v></c></row>" +
+                "<row r=\"6\"><c r=\"A6\" s=\"8\"><v>0.000123</v></c><c r=\"B6\" s=\"9\"><v>1.5</v></c><c r=\"C6\" s=\"10\"><v>0.0015</v></c></row>" +
                 "</sheetData></worksheet>"));
     }
 
