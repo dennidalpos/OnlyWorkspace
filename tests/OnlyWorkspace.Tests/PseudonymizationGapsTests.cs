@@ -193,6 +193,52 @@ public sealed class PseudonymizationGapsTests
         AssertHidden(masked, "Anna", "Bianchi", "Acquisti");
     }
 
+    [Fact]
+    public void SingleWordNames_AreMaskedInHeadersAndMarkers_ButCommonWordsStayInTheText()
+    {
+        // #74: «documento.pdf», «offerta.docx», a mailbox called «Info» and a first name alone used to hide the same words everywhere.
+        var entities = RequestNames.Entities(new[] { "Info", "Mario" }, new[] { "documento.pdf", "offerta.docx" }).ToList();
+        Assert.All(entities, e => Assert.True(e.HeaderOnly, e.Value));
+        string text = "Da: Info\nA: Mario\nOggetto: richiesta\n[Allegato: documento.pdf]\nTesto.\n" +
+            "[Email allegata: offerta.docx — non letta]\n--- Allegato: offerta.docx ---\n«documento.pdf»: contenuto non incluso.\n" +
+            "Corpo: invio il documento e l'offerta firmata; per info chiedi a Mario.";
+        var mask = new Pseudonymizer(entities, true, false);
+        string masked = mask.Mask(new[] { ChatMessage.User(text) })[0].Content;
+        Assert.DoesNotContain("Da: Info", masked);
+        Assert.DoesNotContain("A: Mario", masked);
+        Assert.Matches(@"\[Allegato: \[ALLEGATO_\d+\]\.pdf\]", masked);
+        Assert.Matches(@"\[Email allegata: \[ALLEGATO_\d+\]\.docx — non letta\]", masked);
+        Assert.Matches(@"--- Allegato: \[ALLEGATO_\d+\]\.docx ---", masked);
+        Assert.Matches(@"«\[ALLEGATO_\d+\]\.pdf»", masked);
+        Assert.EndsWith("Corpo: invio il documento e l'offerta firmata; per info chiedi a Mario.", masked);
+        Assert.Equal(text, mask.Restore(masked));
+    }
+
+    [Theory]
+    [InlineData("Mario Rossi", "Mario Rossi")]
+    [InlineData("Rossi, Mario", "Mario Rossi")]
+    [InlineData("McKenzie", "McKenzie")]
+    [InlineData("Ufficio2", "Ufficio2")]
+    public void DistinctivePeople_StayMaskedEverywhere(string person, string inText)
+    {
+        var entities = RequestNames.Entities(new[] { person }, Array.Empty<string>()).ToList();
+        Assert.Contains(entities, e => !e.HeaderOnly);
+        AssertHidden(Mask("Da: " + person + "\nCorpo: risponde " + inText + " domani.", entities), inText);
+    }
+
+    [Theory]
+    [InlineData("Fattura2024.pdf", "Fattura2024")]
+    [InlineData("OffertaRossi.docx", "OffertaRossi")]
+    [InlineData("offerta cliente.docx", "offerta cliente")]
+    [InlineData("CI_RSSMRA80A01H501U.pdf", "RSSMRA80A01H501U")]
+    public void DistinctiveFileNames_StayMaskedEverywhere(string file, string inText)
+    {
+        var entities = RequestNames.Entities(Array.Empty<string>(), new[] { file }).ToList();
+        Assert.All(entities, e => Assert.False(e.HeaderOnly, e.Value));
+        string text = "[Allegato: " + file + "]\nTesto.\nNel corpo: " + Path.GetFileNameWithoutExtension(file) + ".";
+        AssertHidden(Mask(text, entities), inText);
+    }
+
     [Theory]
     [InlineData("CI_RSSMRA80A01H501U.pdf", "[ALLEGATO_1].pdf")]
     [InlineData("Offerta Beta S.r.l. firmata.docx", "[ALLEGATO_1].docx")]

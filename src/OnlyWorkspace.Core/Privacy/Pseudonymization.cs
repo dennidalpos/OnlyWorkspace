@@ -15,6 +15,8 @@ public sealed class PrivacyEntity
     public long Id { get; set; }
     public string Category { get; set; } = "PERSONA";
     public string Value { get; set; } = string.Empty;
+    /// <summary>Masked only in the header lines and attachment markers of the request, not in the free text (#74).</summary>
+    public bool HeaderOnly { get; set; }
 }
 
 public sealed class PseudonymizationContext

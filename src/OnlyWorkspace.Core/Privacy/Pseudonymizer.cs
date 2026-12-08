@@ -43,7 +43,7 @@ public sealed partial class Pseudonymizer
         if (_strategies.Count == 0 || _strategies.Any(s => string.IsNullOrWhiteSpace(s.Id) || string.IsNullOrWhiteSpace(s.Revision)) ||
             _strategies.Select(s => s.Id).Distinct(StringComparer.Ordinal).Count() != _strategies.Count)
             throw new DataEgressBlockedException("Strategie di pseudonimizzazione non valide: nessun dato inviato.");
-        _entities = (entities ?? Array.Empty<PrivacyEntity>()).Select(e => new PrivacyEntity { Id = e.Id, Category = e.Category, Value = e.Value }).ToArray();
+        _entities = (entities ?? Array.Empty<PrivacyEntity>()).Select(e => new PrivacyEntity { Id = e.Id, Category = e.Category, Value = e.Value, HeaderOnly = e.HeaderOnly }).ToArray();
         _amounts = maskAmounts; _dates = maskDates; _budget = budget;
         Audit.Revisions["catalog"] = _catalog.Revision;
         foreach (var strategy in _strategies) Audit.Revisions[strategy.Id] = strategy.Revision;
@@ -77,9 +77,11 @@ public sealed partial class Pseudonymizer
                 }
             }
             // Keep the same deadline for discovery and detection.
-            var detected = new PseudonymizationContext(entities.GroupBy(e => e.Category + "\0" + e.Value, StringComparer.OrdinalIgnoreCase).Select(g => g.First()), _amounts, _dates, token, budget);
+            var unique = entities.GroupBy(e => e.Category + "\0" + e.Value + "\0" + e.HeaderOnly, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+            var detected = new PseudonymizationContext(unique.Where(e => !e.HeaderOnly), _amounts, _dates, token, budget);
+            var headerNames = new PseudonymizationContext(unique.Where(e => e.HeaderOnly), _amounts, _dates, token, budget);
             var output = new List<ChatMessage>();
-            foreach (var message in list) { context.Check(); output.Add(new ChatMessage(message.Role, MaskText(message.Content, detected, context))); }
+            foreach (var message in list) { context.Check(); output.Add(new ChatMessage(message.Role, MaskText(message.Content, detected, headerNames, context))); }
             context.Check();
             foreach (var message in output) _produced.Add(message);
             return output;
@@ -147,7 +149,22 @@ public sealed partial class Pseudonymizer
         return budget > TimeSpan.FromMinutes(5) ? TimeSpan.FromMinutes(5) : budget;
     }
 
-    private string MaskText(string text, PseudonymizationContext detected, PseudonymizationContext deadline)
+    /// <summary>
+    /// Where the product writes names: header lines (Da:, A:, Cc:, Ccn:, Organizzatore:, Partecipanti:), attachment
+    /// markers ([Allegato: …], [Allegati …], [Email allegata: …], --- Allegato: … ---) and names quoted in «…».
+    /// A single-word name (#74) is masked only inside these spans.
+    /// </summary>
+    private static readonly Regex HeaderSpans = new(
+        @"^[ \t]*(?:Da|A|Cc|Ccn|Organizzatore|Partecipanti)[ \t]*:[^\r\n]*" +
+        @"|\[(?:Allegat|Email allegat)[^\]\r\n]*\]" +
+        @"|^---[ \t]Allegat[^\r\n]*" +
+        @"|«[^»\r\n]*»",
+        RegexOptions.Multiline | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
+
+    // Same priorities as the strategies for the names masked everywhere: a file name before every rule, a person after the rules (an address stays whole).
+    private static int HeaderNamePriority(string category) => category == PseudonymizationContext.AttachmentCategory ? 1000 : 50;
+
+    private string MaskText(string text, PseudonymizationContext detected, PseudonymizationContext headerNames, PseudonymizationContext deadline)
     {
         // Rules read a copy of the same length with odd spaces made plain; the masks are cut from the original.
         string original = text; text = PrivacyText.NormalizeSpaces(text);
@@ -163,6 +180,16 @@ public sealed partial class Pseudonymizer
                 if (!protectedSpans.Any(p => match.Start < p.End && match.Start + match.Length > p.Start)) candidates.Add((match, strategy.Priority, strategy.Id));
             }
         }
+        if (headerNames.Entities.Count > 0)
+            foreach (Match span in HeaderSpans.Matches(text))
+            {
+                deadline.Check();
+                foreach (var found in headerNames.MatchEntities(span.Value))
+                {
+                    var match = new PseudonymMatch(span.Index + found.Start, found.Length, found.Category);
+                    if (!protectedSpans.Any(p => match.Start < p.End && match.Start + match.Length > p.Start)) candidates.Add((match, HeaderNamePriority(match.Category), "header-names"));
+                }
+            }
         var chosen = new List<PseudonymMatch>();
         foreach (var candidate in candidates.OrderByDescending(c => c.Priority).ThenByDescending(c => c.Match.Length).ThenBy(c => c.Match.Start).ThenBy(c => c.Strategy, StringComparer.Ordinal))
         {
