@@ -265,6 +265,27 @@ public sealed class PseudonymizationGapsTests
         Assert.Throws<DataEgressBlockedException>(() => mask.ApplyManualEdits(masked, null, new[] { "Zeta Consultingg" }));
     }
 
+    [Theory]
+    [InlineData("Zeta Consulting", "Consulting")]
+    [InlineData("zeta consulting", "Zeta Consulting")]
+    public void ManualMask_ValueCoveredByAnotherValue_IsNotReportedMissing(string first, string second)
+    {
+        var mask = new Pseudonymizer();
+        var masked = mask.Mask(new[] { ChatMessage.User("[Allegato: a.txt]\nFornitore Zeta Consulting.") });
+        var edited = mask.ApplyManualEdits(masked, null, new[] { first, second });
+        AssertHidden(edited[0].Content, "Zeta", "Consulting");
+        Assert.Equal("[Allegato: a.txt]\nFornitore Zeta Consulting.", mask.Restore(edited[0].Content));
+    }
+
+    [Fact]
+    public void ManualMask_ValueOfInvisibleSpacesOnly_IsIgnored()
+    {
+        var mask = new Pseudonymizer();
+        var masked = mask.Mask(new[] { ChatMessage.User("[Allegato: a.txt]\nFornitore Zeta Consulting.") });
+        var edited = mask.ApplyManualEdits(masked, null, new[] { "​​" });
+        Assert.Same(masked, edited);
+    }
+
     [Fact]
     public void LocalRecognition_IsPartOfConsentAndConversationPolicy()
     {
