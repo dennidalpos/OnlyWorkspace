@@ -26,7 +26,7 @@ public interface INerChannelFactory
 /// The add-in side of the second masking layer (#247): checks the installed model by hash, talks to the separate
 /// recognizer process and blocks the request on every failure (model missing or different, process dead, budget spent).
 /// </summary>
-public sealed class PiiRecognizerClient : INerRecognizer, IDisposable
+public sealed class PiiRecognizerClient : INerRecognizer, INerStartup, IDisposable
 {
     public const string HelperFileName = "OnlyWorkspace.PiiRecognizer.exe";
     private readonly string _modelDirectory;
@@ -76,6 +76,13 @@ public sealed class PiiRecognizerClient : INerRecognizer, IDisposable
     }
 
     public string ModelRevision { get { lock (_lock) return Model().Revision; } }
+
+    /// <summary>
+    /// The cold-start margin while no process is running: first use, after a failure, or after the model changed on disk
+    /// (#67). Read after <see cref="ModelRevision"/>, which drops the process of a changed model. Lets the request deadline
+    /// cover the restart, not only the call that pays for it.
+    /// </summary>
+    public TimeSpan PendingStartup { get { lock (_lock) return _channel == null ? _coldStartMargin : TimeSpan.Zero; } }
 
     public IReadOnlyList<NerSpan> Recognize(string block, TimeSpan budget, CancellationToken token)
     {

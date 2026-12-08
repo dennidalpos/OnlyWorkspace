@@ -28,6 +28,16 @@ public interface INerRecognizer
 }
 
 /// <summary>
+/// A recognizer whose next call may first have to start its process and load the model (#67): the masking deadline of
+/// the request grows by <see cref="PendingStartup"/>, so a restart after a model change does not run out of time.
+/// </summary>
+public interface INerStartup
+{
+    /// <summary>Extra time the next call may need to start; zero while the process is running.</summary>
+    TimeSpan PendingStartup { get; }
+}
+
+/// <summary>
 /// Adds entities the rules cannot see (people and companies in free text, addresses without a keyword). It only adds:
 /// <see cref="Pseudonymizer"/> keeps every rule match that overlaps an entity because rules have a higher priority.
 /// </summary>
@@ -48,6 +58,7 @@ internal sealed class NerStrategy : IPseudonymizationStrategy
 
     public string Id => "ner";
     public string Revision { get; }
+    internal TimeSpan PendingStartup => _recognizer is INerStartup startup ? startup.PendingStartup : TimeSpan.Zero;
     // Below every rule (the lowest is 50, the local entities): a rule mask is never replaced by a model one.
     public int Priority => 10;
 
@@ -130,7 +141,7 @@ internal sealed class NerStrategy : IPseudonymizationStrategy
 /// Remembers what the recognizer found for a block of text, keyed by the hash of its content (no text is kept),
 /// so the pre-analysis done when a mail opens makes the later masking instant (#247).
 /// </summary>
-public sealed class CachingNerRecognizer : INerRecognizer
+public sealed class CachingNerRecognizer : INerRecognizer, INerStartup
 {
     private readonly INerRecognizer _inner;
     private readonly int _capacity;
@@ -145,6 +156,7 @@ public sealed class CachingNerRecognizer : INerRecognizer
     }
 
     public string ModelRevision => _inner.ModelRevision;
+    public TimeSpan PendingStartup => _inner is INerStartup startup ? startup.PendingStartup : TimeSpan.Zero;
     public int Count { get { lock (_lock) return _cache.Count; } }
 
     public IReadOnlyList<NerSpan> Recognize(string block, TimeSpan budget, CancellationToken token)

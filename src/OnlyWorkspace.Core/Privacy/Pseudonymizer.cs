@@ -57,7 +57,8 @@ public sealed partial class Pseudonymizer
         try
         {
             var list = messages.ToArray(); var entities = new List<PrivacyEntity>(_entities);
-            var budget = _budget ?? BudgetFor(list);
+            // A recognizer that must start again (new process, model changed on disk: #67) gets its start-up time on top.
+            var budget = (_budget ?? BudgetFor(list)) + PendingStartup();
             var context = new PseudonymizationContext(_entities, _amounts, _dates, token, budget); context.Check();
             var names = PseudonymizationCatalog.Regex(_catalog.NamePattern);
             foreach (var message in list)
@@ -163,6 +164,13 @@ public sealed partial class Pseudonymizer
 
     // Same priorities as the strategies for the names masked everywhere: a file name before every rule, a person after the rules (an address stays whole).
     private static int HeaderNamePriority(string category) => category == PseudonymizationContext.AttachmentCategory ? 1000 : 50;
+
+    private TimeSpan PendingStartup()
+    {
+        var total = TimeSpan.Zero;
+        foreach (var ner in _strategies.OfType<NerStrategy>()) total += ner.PendingStartup;
+        return total;
+    }
 
     private string MaskText(string text, PseudonymizationContext detected, PseudonymizationContext headerNames, PseudonymizationContext deadline)
     {

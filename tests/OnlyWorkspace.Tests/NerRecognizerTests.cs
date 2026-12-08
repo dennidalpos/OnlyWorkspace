@@ -194,6 +194,48 @@ public sealed class NerRecognizerTests : IDisposable
     }
 
     [Fact]
+    public void ModelChangedAndRestored_TheFirstRequestHasTheStartupTimeInItsDeadline()
+    {
+        // #67: after the manifest changed and came back, the restart ran inside the masking deadline and timed out.
+        byte[] bytes = Encoding.UTF8.GetBytes("synthetic weights");
+        File.WriteAllBytes(Path.Combine(_dir, "m.bin"), bytes);
+        Manifest("rev-67", "m.bin", Hash(bytes));
+        // Calls 1 and 3 are the first of a process: they pay for the model load.
+        var factory = new PipeFactory(new SlowCallsModel(TimeSpan.FromMilliseconds(1500), 1, 3));
+        using var client = new PiiRecognizerClient(_dir, factory, TimeSpan.FromSeconds(5));
+        var ner = new CachingNerRecognizer(client);
+        var deadline = TimeSpan.FromMilliseconds(500);
+        string Mask(string text) => new Pseudonymizer(recognizer: ner, budget: deadline).Mask(User(text))[0].Content;
+
+        Assert.Equal(TimeSpan.FromSeconds(5), ner.PendingStartup);
+        Assert.Equal("Chiama [PERSONA_1] domani", Mask("Chiama Luigi Verdi domani"));
+        Assert.Equal(TimeSpan.Zero, ner.PendingStartup);
+        Assert.Equal("Chiama [PERSONA_1] oggi", Mask("Chiama Luigi Verdi oggi"));
+        Assert.Equal(1, factory.Opened);
+
+        // The manifest is written again (same model, new time stamp): reading the revision drops the running process.
+        File.SetLastWriteTimeUtc(Path.Combine(_dir, PiiModelPackage.ManifestFileName), DateTime.UtcNow.AddMinutes(1));
+        _ = ner.ModelRevision;
+        Assert.Equal(TimeSpan.FromSeconds(5), ner.PendingStartup);
+        Assert.Equal("Chiama [PERSONA_1] stasera", Mask("Chiama Luigi Verdi stasera"));
+        Assert.Equal(2, factory.Opened);
+    }
+
+    private sealed class SlowCallsModel : IPiiModel
+    {
+        private readonly TimeSpan _delay;
+        private readonly int[] _slow;
+        private int _calls;
+        public SlowCallsModel(TimeSpan delay, params int[] slow) { _delay = delay; _slow = slow; }
+        public IReadOnlyList<NerSpan> Recognize(string block, CancellationToken token)
+        {
+            if (_slow.Contains(Interlocked.Increment(ref _calls))) token.WaitHandle.WaitOne(_delay);
+            int at = block.IndexOf("Luigi Verdi", StringComparison.Ordinal);
+            return at < 0 ? Array.Empty<NerSpan>() : new[] { new NerSpan { Start = at, Length = 11, Label = "FULLNAME" } };
+        }
+    }
+
+    [Fact]
     public void Cancellation_IsClean_AndTheNextRequestStartsAFreshProcess()
     {
         byte[] bytes = Encoding.UTF8.GetBytes("synthetic weights");
