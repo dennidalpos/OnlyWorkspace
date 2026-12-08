@@ -47,11 +47,14 @@ public static class DraftFormatter
             listTag = null;
         }
 
-        void OpenList(string tag)
+        // A numbered list split by a paragraph goes on from its own number, not from 1 (#58).
+        void OpenList(string tag, int start = 1)
         {
             if (listTag == tag) return;
             CloseList();
-            sb.Append('<').Append(tag).Append(" style=\"margin-top:0;margin-bottom:0\">");
+            sb.Append('<').Append(tag);
+            if (start > 1) sb.Append(" start=\"").Append(start.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('"');
+            sb.Append(" style=\"margin-top:0;margin-bottom:0\">");
             listTag = tag;
         }
 
@@ -67,7 +70,7 @@ public static class DraftFormatter
             }
             if ((m = NumberedRegex.Match(raw)).Success)
             {
-                OpenList("ol");
+                OpenList("ol", int.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : 1);
                 sb.Append("<li class=MsoNormal>").Append(InlineHtml(m.Groups[2].Value)).Append("</li>");
                 continue;
             }

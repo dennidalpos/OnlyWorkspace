@@ -1327,7 +1327,7 @@
       if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; }
     }
     function flushList() {
-      if (list) { out.push('<' + list.tag + '>' + list.items.map(function (i) { return '<li>' + inline(i) + '</li>'; }).join('') + '</' + list.tag + '>'); list = null; }
+      if (list) { out.push('<' + list.tag + (list.start > 1 ? ' start="' + list.start + '"' : '') + '>' + list.items.map(function (i) { return '<li>' + inline(i) + '</li>'; }).join('') + '</' + list.tag + '>'); list = null; }
     }
 
     for (var i = 0; i < lines.length; i++) {
@@ -1368,10 +1368,11 @@
         list.items.push(m[1]);
         continue;
       }
-      if ((m = /^\s*\d+[.)]\s+(.*)$/.exec(line))) {
+      if ((m = /^\s*(\d+)[.)]\s+(.*)$/.exec(line))) {
         flushPara();
-        if (!list || list.tag !== 'ol') { flushList(); list = { tag: 'ol', items: [] }; }
-        list.items.push(m[1]);
+        // A numbered list split by a paragraph goes on from its own number, not from 1 (#58).
+        if (!list || list.tag !== 'ol') { flushList(); list = { tag: 'ol', items: [], start: parseInt(m[1], 10) || 1 }; }
+        list.items.push(m[2]);
         continue;
       }
       if (list && /^\s{2,}\S/.test(line)) { list.items[list.items.length - 1] += ' ' + line.trim(); continue; }

@@ -87,4 +87,18 @@ public class ActionItemParserTests
         var ex = Assert.Throws<InvalidModelOutputException>(() => ModelOutput.EnsureComplete(new OnlyWorkspace.Core.Models.LlmCompletion { IsTruncated = true }));
         Assert.Equal(ModelOutput.TruncatedMessage, ex.Message);
     }
+    [Fact]
+    public void MultiDayAllDayAppointment_KeepsItsLastDay_AndShowsIt()
+    {
+        // #58: «dal 10 al 12» ended at the start of the 12th (end exclusive) and the label showed only the 10th.
+        var item = Assert.Single(ActionItemParser.Parse("{\"items\":[{\"type\":\"appointment\",\"title\":\"Fiera\",\"start\":\"2026-12-10\",\"end\":\"2026-12-12\"}]}"));
+        Assert.True(item.AllDay);
+        Assert.Equal(new DateTime(2026, 12, 13), item.End);
+        Assert.Contains("10 dic 2026 – ", item.WhenLabel);
+        Assert.Contains("12 dic 2026 (tutto il giorno)", item.WhenLabel);
+
+        var single = Assert.Single(ActionItemParser.Parse("{\"items\":[{\"type\":\"appointment\",\"title\":\"Ferie\",\"start\":\"2026-12-10\",\"end\":\"2026-12-10\"}]}"));
+        Assert.Equal(new DateTime(2026, 12, 11), single.End);
+        Assert.DoesNotContain("–", single.WhenLabel);
+    }
 }

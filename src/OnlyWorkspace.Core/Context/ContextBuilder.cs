@@ -12,7 +12,8 @@ public sealed class ContextBuilder : IContextBuilder
 {
     // Tags only: <mario@example.com> and <https://…> in a plain-text body are addresses and links to keep.
     // A tag never spans another '<': [^>]+ rescanned to the end from every '<' (quadratic on crafted bodies).
-    private static readonly Regex HtmlTagRegex = new(@"<(?![^\s<>]*(?:@|://)[^\s<>]*>)[^<>]+>", RegexOptions.Compiled);
+    // A tag starts with a name, '/', '!' or '?' right after '<' (#58): «se < 10 pezzi … se > 10» is text, not a tag.
+    private static readonly Regex HtmlTagRegex = new(@"<(?=[/!?]?[A-Za-z!-])(?![^\s<>]*(?:@|://)[^\s<>]*>)[^<>]+>", RegexOptions.Compiled);
     private static readonly Regex MultipleNewlinesRegex = new(@"(\r?\n\s*){3,}", RegexOptions.Compiled);
     private static readonly Regex QuoteFromRegex = new(@"^(Da|From)\s*:\s*\S", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex QuoteFieldRegex = new(@"^(Inviato|Sent|Data|Date|A|To|Cc|Oggetto|Subject)\s*:", RegexOptions.Compiled | RegexOptions.IgnoreCase);

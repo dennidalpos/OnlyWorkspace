@@ -225,4 +225,14 @@ Oggetto: Riunione budget
         Assert.Contains("<https://example.com/ordine?id=7>", clean);
         Assert.DoesNotContain("href", clean);
     }
+    [Fact]
+    public void ComparisonSignsInPlainText_AreNotTags()
+    {
+        // #58: everything between a '<' and a later '>' was removed, even across lines.
+        var clean = new ContextBuilder().CleanEmailBody("Sconto se < 10 pezzi.\nPrezzo pieno se > 10 pezzi.\n<b>Grazie</b>");
+        Assert.Contains("Sconto se < 10 pezzi.", clean);
+        Assert.Contains("Prezzo pieno se > 10 pezzi.", clean);
+        Assert.DoesNotContain("<b>", clean);
+        Assert.Contains("Grazie", clean);
+    }
 }

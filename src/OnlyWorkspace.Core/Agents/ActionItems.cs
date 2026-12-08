@@ -35,9 +35,12 @@ public sealed class ExtractedActionItem
             var it = CultureInfo.GetCultureInfo("it-IT");
             if (IsAppointment && Start.HasValue)
             {
+                // Several days show the last one too (#58): an all-day end is the start of the day after.
+                var lastDay = AllDay && End.HasValue ? End.Value.AddDays(-1).Date : End?.Date;
                 var text = AllDay
-                    ? Start.Value.ToString("ddd d MMM yyyy", it) + " (tutto il giorno)"
-                    : Start.Value.ToString("ddd d MMM yyyy, HH:mm", it) + (End.HasValue ? "–" + End.Value.ToString("HH:mm", it) : "");
+                    ? Start.Value.ToString("ddd d MMM yyyy", it) + (lastDay > Start.Value.Date ? " – " + lastDay.Value.ToString("ddd d MMM yyyy", it) : "") + " (tutto il giorno)"
+                    : Start.Value.ToString("ddd d MMM yyyy, HH:mm", it) + (End.HasValue
+                        ? "–" + End.Value.ToString(lastDay > Start.Value.Date ? "ddd d MMM yyyy, HH:mm" : "HH:mm", it) : "");
                 return Location.Length > 0 ? text + " · " + Location : text;
             }
             return Due.HasValue ? "Scadenza " + Due.Value.ToString("ddd d MMM yyyy", it) : "Senza scadenza";
@@ -98,7 +101,9 @@ public static class ActionItemParser
                 {
                     item.Start = start;
                     item.AllDay = dateOnly;
-                    var end = ParseDate(ModelOutput.ReadTrimmedString(e, "end"), out _);
+                    var end = ParseDate(ModelOutput.ReadTrimmedString(e, "end"), out bool endDateOnly);
+                    // An all-day event ends at the start of the day after its last day: «dal 10 al 12» is 10, 11 and 12 (#58).
+                    if (dateOnly && endDateOnly && end.HasValue && end >= start) end = end.Value.AddDays(1);
                     item.End = end.HasValue && end > start ? end : dateOnly ? start.Value.AddDays(1) : start.Value.AddHours(1);
                 }
             }

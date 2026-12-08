@@ -25,4 +25,13 @@ public class DraftFormatterTests
         Assert.Contains("punto &lt;due&gt;", html);
         Assert.DoesNotContain("**", html);
     }
+
+    [Fact]
+    public void ToHtml_NumberedListSplitByAParagraph_GoesOnFromItsNumber()
+    {
+        // #58: «3. tre» after a paragraph was shown as 1.
+        var html = DraftFormatter.ToHtml("1. uno\n2. due\n\nNota intermedia.\n\n3. tre\n4. quattro");
+        Assert.Contains("<ol style=", html);
+        Assert.Contains("<ol start=\"3\" style=", html);
+    }
 }
