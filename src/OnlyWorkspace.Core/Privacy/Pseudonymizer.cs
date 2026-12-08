@@ -151,12 +151,16 @@ public sealed partial class Pseudonymizer
     }
 
     /// <summary>
-    /// Where the product writes names: header lines (Da:, A:, Cc:, Ccn:, Organizzatore:, Partecipanti:), attachment
-    /// markers ([Allegato: …], [Allegati …], [Email allegata: …], --- Allegato: … ---) and names quoted in «…».
+    /// Where names are written as names: header lines, also quoted (&gt;), in bold, after a list number («[1] Da: …») or in
+    /// English (Da:, A:, Cc:, Ccn:, Mittente:, Destinatari:, From:, To:, Bcc:, Organizzatore:, Partecipanti:), the headers of
+    /// the conversation messages ([Messaggio #n - Nome (data)]:) and of archived emails ([Email del … da Nome …]),
+    /// attachment markers ([Allegato: …], [Allegati …], [Email allegata: …], --- Allegato: … ---) and names quoted in «…».
     /// A single-word name (#74) is masked only inside these spans.
     /// </summary>
     private static readonly Regex HeaderSpans = new(
-        @"^[ \t]*(?:Da|A|Cc|Ccn|Organizzatore|Partecipanti)[ \t]*:[^\r\n]*" +
+        @"^[ \t>*]*(?:\[[^\]\r\n]{1,12}\][ \t]*)?\**(?:Da|A|Cc|Ccn|Bcc|From|To|Mittente|Destinatari?|Organizzatore|Partecipanti)\**[ \t]*:[^\r\n]*" +
+        @"|^[ \t]*\[Messaggio #\d+[^\r\n]*" +
+        @"|\[Email del [^\]\r\n]*\]" +
         @"|\[(?:Allegat|Email allegat)[^\]\r\n]*\]" +
         @"|^---[ \t]Allegat[^\r\n]*" +
         @"|«[^»\r\n]*»",

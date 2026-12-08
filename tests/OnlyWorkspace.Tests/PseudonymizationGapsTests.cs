@@ -215,6 +215,24 @@ public sealed class PseudonymizationGapsTests
     }
 
     [Theory]
+    [InlineData("[Messaggio #2 - Mario (08/12/2026 10:15)]:\nCiao, ecco il preventivo.")]
+    [InlineData("[3] Da: Mario <x> | Oggetto: preventivo | Ricevuta: oggi")]
+    [InlineData("> From: Mario\n> Sent: Monday\n> To: Info")]
+    [InlineData("**Da:** Mario\n**A:** Info")]
+    [InlineData("Mittente: Mario\nDestinatari: Info")]
+    [InlineData("[M1] [Email del 08/12/2026 10:15 da Mario — «preventivo»]")]
+    public void SingleWordPeople_AreMaskedInEveryHeaderThePaneWrites(string header)
+    {
+        // Audit #80 (F1): the thread headers, the briefing list and quoted English headers carry names too.
+        var entities = RequestNames.Entities(new[] { "Mario", "Info" }, Array.Empty<string>()).ToList();
+        string masked = Mask(header + "\nPer info scrivi a Mario.", entities);
+        string headers = masked.Substring(0, masked.LastIndexOf('\n'));
+        Assert.DoesNotContain("Mario", headers);
+        Assert.DoesNotContain(" Info", headers);
+        Assert.EndsWith("\nPer info scrivi a Mario.", masked);
+    }
+
+    [Theory]
     [InlineData("Mario Rossi", "Mario Rossi")]
     [InlineData("Rossi, Mario", "Mario Rossi")]
     [InlineData("McKenzie", "McKenzie")]
