@@ -109,19 +109,19 @@ public static class ScriptStaticRules
             string bare = code.Bare(s), whole = code.Whole(s);
             bool download = PsDownload.IsMatch(bare), exec = PsExec.IsMatch(bare);
 
-            if (DefenseChange.IsMatch(whole)) Add(result, "script.defense-change", file, code.Text, s.Start, lineOffset);
-            if (PsEncoded.IsMatch(whole)) Add(result, "script.encoded", file, code.Text, s.Start, lineOffset);
-            if (PsHidden.IsMatch(whole) && exec) Add(result, "script.hidden-exec", file, code.Text, s.Start, lineOffset);
+            if (DefenseChange.IsMatch(whole)) Add(result, "script.defense-change", file, code.Lines, s.Start, lineOffset);
+            if (PsEncoded.IsMatch(whole)) Add(result, "script.encoded", file, code.Lines, s.Start, lineOffset);
+            if (PsHidden.IsMatch(whole) && exec) Add(result, "script.hidden-exec", file, code.Lines, s.Start, lineOffset);
             if ((PsObfuscated.IsMatch(bare) && exec) || CharCodes.Matches(bare).Count >= 8)
             {
-                Add(result, "script.obfuscated", file, code.Text, s.Start, lineOffset);
+                Add(result, "script.obfuscated", file, code.Lines, s.Start, lineOffset);
                 Limit(result, file, "obfuscated");
             }
 
             if (download)
             {
                 // iex (iwr …) or iwr … | iex: the same statement downloads and runs.
-                if (exec && !OnlyDownloadsToFile(bare)) { Add(result, "script.download-exec", file, code.Text, s.Start, lineOffset); continue; }
+                if (exec && !OnlyDownloadsToFile(bare)) { Add(result, "script.download-exec", file, code.Lines, s.Start, lineOffset); continue; }
                 var assigned = PsAssign.Match(bare);
                 var path = PsOutPath.Match(whole);
                 downloads.Add((i, assigned.Success ? assigned.Groups[1].Value : null,
@@ -134,11 +134,11 @@ public static class ScriptStaticRules
                     ((d.Variable != null && Regex.IsMatch(bare, @"\$" + Regex.Escape(d.Variable) + @"\b", Options, Timeout)) ||
                      (d.Path != null && whole.IndexOf(d.Path, StringComparison.OrdinalIgnoreCase) >= 0)));
                 Add(result, source.Statement < i && (source.Variable != null || source.Path != null) ? "script.download-exec" : "script.exec",
-                    file, code.Text, s.Start, lineOffset);
+                    file, code.Lines, s.Start, lineOffset);
             }
         }
         foreach (var d in downloads.Where(d => !result.Findings.Any(f => f.Rule == "script.download-exec" && f.File == file)))
-            Add(result, "script.download", file, code.Text, statements[d.Statement].Start, lineOffset);
+            Add(result, "script.download", file, code.Lines, statements[d.Statement].Start, lineOffset);
     }
 
     // «iwr $url -OutFile x.exe»: the statement downloads, the execution (if any) comes later through the path.
@@ -152,27 +152,27 @@ public static class ScriptStaticRules
         {
             var s = statements[i];
             string line = code.Whole(s);
-            if (DefenseChange.IsMatch(line)) Add(result, "script.defense-change", file, code.Text, s.Start, lineOffset);
+            if (DefenseChange.IsMatch(line)) Add(result, "script.defense-change", file, code.Lines, s.Start, lineOffset);
             if (Regex.IsMatch(line, @"(?<![\w-])(powershell|pwsh)(\.exe)?\b", Options, Timeout))
             {
                 // The PowerShell command line inside the batch file, read with the PowerShell rules.
-                CommandLine(line, file, code.Text, s.Start, result, lineOffset);
+                CommandLine(line, file, code.Lines, s.Start, result, lineOffset);
                 continue;
             }
             bool download = BatDownload.IsMatch(line), exec = BatExec.IsMatch(line);
             if (download)
             {
                 var path = BatOutPath.Match(line);
-                if (exec) Add(result, "script.download-exec", file, code.Text, s.Start, lineOffset);
+                if (exec) Add(result, "script.download-exec", file, code.Lines, s.Start, lineOffset);
                 else if (path.Success) paths.Add((i, PathToken(path.Groups[1].Value)));
-                else Add(result, "script.download", file, code.Text, s.Start, lineOffset);
+                else Add(result, "script.download", file, code.Lines, s.Start, lineOffset);
                 continue;
             }
             var runs = paths.FirstOrDefault(p => p.Statement < i && line.IndexOf(p.Path, StringComparison.OrdinalIgnoreCase) >= 0);
-            if (runs.Path != null) { paths.Remove(runs); Add(result, "script.download-exec", file, code.Text, s.Start, lineOffset); }
-            else if (exec) Add(result, "script.exec", file, code.Text, s.Start, lineOffset);
+            if (runs.Path != null) { paths.Remove(runs); Add(result, "script.download-exec", file, code.Lines, s.Start, lineOffset); }
+            else if (exec) Add(result, "script.exec", file, code.Lines, s.Start, lineOffset);
         }
-        foreach (var p in paths) Add(result, "script.download", file, code.Text, statements[p.Statement].Start, lineOffset);
+        foreach (var p in paths) Add(result, "script.download", file, code.Lines, statements[p.Statement].Start, lineOffset);
     }
 
     private static void ScriptHost(CodeView code, IReadOnlyList<Statement> statements, Language language, string file, AttachmentInspection result, int lineOffset)
@@ -185,13 +185,13 @@ public static class ScriptStaticRules
         foreach (var s in statements)
         {
             string bare = code.Bare(s), whole = code.Whole(s);
-            if (DefenseChange.IsMatch(whole)) Add(result, "script.defense-change", file, code.Text, s.Start, lineOffset);
+            if (DefenseChange.IsMatch(whole)) Add(result, "script.defense-change", file, code.Lines, s.Start, lineOffset);
             bool obfuscated = language == Language.JScript
                 ? JsObfuscated.IsMatch(bare) || HexEscapes.Matches(whole).Count >= 40
                 : VbsCharCodes.Matches(bare).Count >= 8;
             if (obfuscated)
             {
-                Add(result, "script.obfuscated", file, code.Text, s.Start, lineOffset);
+                Add(result, "script.obfuscated", file, code.Lines, s.Start, lineOffset);
                 Limit(result, file, "obfuscated");
             }
             if (downloader && Regex.IsMatch(bare, @"\.(open|send)\b", Options, Timeout)) downloadSeen = true;
@@ -202,19 +202,19 @@ public static class ScriptStaticRules
             bool eval = WshEval.IsMatch(bare);
             if (!run && !eval) continue;
 
-            if (eval && WshResponse.IsMatch(bare) && downloader) { linked = true; Add(result, "script.download-exec", file, code.Text, s.Start, lineOffset); continue; }
-            if (run && saved.Any(p => whole.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0)) { linked = true; Add(result, "script.download-exec", file, code.Text, s.Start, lineOffset); continue; }
+            if (eval && WshResponse.IsMatch(bare) && downloader) { linked = true; Add(result, "script.download-exec", file, code.Lines, s.Start, lineOffset); continue; }
+            if (run && saved.Any(p => whole.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0)) { linked = true; Add(result, "script.download-exec", file, code.Lines, s.Start, lineOffset); continue; }
             if (!run) continue; // eval of the page's own code is not a command
-            if (WshHiddenRun.IsMatch(bare)) Add(result, "script.hidden-exec", file, code.Text, s.Start, lineOffset);
+            if (WshHiddenRun.IsMatch(bare)) Add(result, "script.hidden-exec", file, code.Lines, s.Start, lineOffset);
             // The command line passed to Run/Exec as a literal is code too.
-            foreach (var literal in code.StringsIn(s)) CommandLine(literal, file, code.Text, s.Start, result, lineOffset);
-            Add(result, "script.exec", file, code.Text, s.Start, lineOffset);
+            foreach (var literal in code.StringsIn(s)) CommandLine(literal, file, code.Lines, s.Start, result, lineOffset);
+            Add(result, "script.exec", file, code.Lines, s.Start, lineOffset);
         }
-        if (downloadSeen && !linked) Add(result, "script.download", file, code.Text, statements.FirstOrDefault().Start, lineOffset);
+        if (downloadSeen && !linked) Add(result, "script.download", file, code.Lines, statements.FirstOrDefault().Start, lineOffset);
     }
 
     /// <summary>A command line given to cmd, powershell or WScript.Shell.Run: read with batch and PowerShell rules.</summary>
-    private static void CommandLine(string commandLine, string file, string text, int at, AttachmentInspection result, int lineOffset)
+    private static void CommandLine(string commandLine, string file, TextLines text, int at, AttachmentInspection result, int lineOffset)
     {
         bool powershell = Regex.IsMatch(commandLine, @"(?<![\w-])(powershell|pwsh)(\.exe)?\b", Options, Timeout);
         bool download = PsDownload.IsMatch(commandLine) || BatDownload.IsMatch(commandLine);
@@ -228,10 +228,16 @@ public static class ScriptStaticRules
 
     private static string PathToken(string value) => value.Trim().Trim('"', '\'', '(', ')', ' ').Trim();
 
-    public static void Add(AttachmentInspection result, string rule, string file, string text, int index, int lineOffset)
+    /// <summary>A single finding in <paramref name="text"/>: its line is counted once, nothing is kept after the call.</summary>
+    public static void Add(AttachmentInspection result, string rule, string file, string text, int index, int lineOffset) =>
+        Add(result, rule, file, new TextLines(text), index, lineOffset);
+
+    internal static void Add(AttachmentInspection result, string rule, string file, TextLines lines, int index, int lineOffset)
     {
-        // The line is computed once per finding (#56): recomputing it for every earlier finding made a long repetitive script quadratic.
-        int line = LineOf(text, index) + lineOffset;
+        // The line breaks are listed once per inspected text (#56): recounting them for every finding made a long repetitive script quadratic.
+        // The list lives with the text of one inspection, not in a static cache that would keep the last script alive (#79).
+        string text = lines.Text;
+        int line = lines.LineOf(index) + lineOffset;
         if (result.Findings.Any(f => f.Rule == rule && f.File == file && f.Line == line)) return;
         if (result.Findings.Count >= MaxFindings)
         {
@@ -258,22 +264,27 @@ public static class ScriptStaticRules
         if (!result.Limits.Any(l => l.File == file && l.Reason == reason)) result.Limits.Add(new InspectionLimit { File = file, Reason = reason });
     }
 
-    [ThreadStatic] private static string? _lineText;
-    [ThreadStatic] private static List<int>? _lineBreaks;
-
-    /// <summary>1-based line of <paramref name="index"/>: the line breaks of the last text are kept and searched, not counted again.</summary>
-    private static int LineOf(string text, int index)
+    /// <summary>The line breaks of one text, listed when first needed and searched for each finding.</summary>
+    internal sealed class TextLines
     {
-        if (!ReferenceEquals(text, _lineText) || _lineBreaks == null)
+        private List<int>? _breaks;
+
+        public TextLines(string text) { Text = text; }
+
+        public string Text { get; }
+
+        /// <summary>1-based line of <paramref name="index"/>.</summary>
+        public int LineOf(int index)
         {
-            var breaks = new List<int>();
-            for (int i = text.IndexOf('\n'); i >= 0; i = text.IndexOf('\n', i + 1)) breaks.Add(i);
-            _lineBreaks = breaks;
-            _lineText = text;
+            if (_breaks == null)
+            {
+                _breaks = new List<int>();
+                for (int i = Text.IndexOf('\n'); i >= 0; i = Text.IndexOf('\n', i + 1)) _breaks.Add(i);
+            }
+            // Breaks strictly before index, as the old count of '\n' in text[0..index).
+            int found = _breaks.BinarySearch(Math.Max(0, Math.Min(index, Text.Length)));
+            return (found >= 0 ? found : ~found) + 1;
         }
-        // Breaks strictly before index, as the old count of '\n' in text[0..index).
-        int found = _lineBreaks.BinarySearch(Math.Max(0, Math.Min(index, text.Length)));
-        return (found >= 0 ? found : ~found) + 1;
     }
 
     internal readonly struct Statement
@@ -296,11 +307,13 @@ public static class ScriptStaticRules
         private CodeView(string text)
         {
             Text = text;
+            Lines = new TextLines(text);
             _whole = text.ToCharArray();
             _bare = text.ToCharArray();
         }
 
         public string Text { get; }
+        public TextLines Lines { get; }
         public string WholeText => new(_whole);
 
         public string Whole(Statement s) => new(_whole, s.Start, s.End - s.Start);

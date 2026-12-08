@@ -207,6 +207,18 @@ public class ScriptStaticRulesTests
     }
 
     [Fact]
+    public void NoStaticFieldKeepsTheInspectedText()
+    {
+        // #79: a [ThreadStatic] line cache kept the last script (up to 2 MB) alive on every thread of a long-lived process.
+        var types = typeof(ScriptStaticRules).GetNestedTypes(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public).Append(typeof(ScriptStaticRules));
+        var holders = types
+            .SelectMany(t => t.GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public))
+            .Where(f => !f.IsLiteral && !f.IsInitOnly)
+            .Select(f => f.DeclaringType!.Name + "." + f.Name);
+        Assert.Empty(holders);
+    }
+
+    [Fact]
     public void EveryRuleHasAMeaning()
     {
         foreach (var rule in new[] { "script.download-exec", "script.hidden-exec", "script.defense-change", "script.encoded", "script.obfuscated",
