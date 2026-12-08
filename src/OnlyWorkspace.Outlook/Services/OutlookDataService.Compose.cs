@@ -89,8 +89,8 @@ public sealed partial class OutlookDataService
     {
         EnsureUiThread();
         var window = ResolveWindow(contextWindow);
-        return window is MSOutlook.Inspector inspector && TryInsertIntoCompose(inspector, markdown)
-            || window is MSOutlook.Explorer explorer && TryInsertIntoInlineResponse(explorer, markdown);
+        return window is MSOutlook.Inspector inspector && TryInsertIntoCompose(inspector, markdown, string.Empty)
+            || window is MSOutlook.Explorer explorer && TryInsertIntoInlineResponse(explorer, markdown, string.Empty);
     }
 
     /// <summary>

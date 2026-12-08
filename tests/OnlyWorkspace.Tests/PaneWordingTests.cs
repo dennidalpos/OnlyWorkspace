@@ -143,4 +143,27 @@ public sealed class PaneWordingTests
     [Fact]
     public void WholeEmailsRefused_AtMinimal_ExplainsHowToUnlockTheAction() =>
         Assert.Equal(PaneWording.FactsOnly, PaneWording.WholeEmailsRefused(Cloud(ExposureLevel.Minimal)));
+
+    [Theory]
+    [InlineData(49, 50, false)]
+    [InlineData(50, 50, true)]
+    [InlineData(200, 500, true)]
+    [InlineData(199, 500, false)]
+    public void LimitNotice_WhenOutlookGaveAsManyAsAsked_SaysOthersMayExist(int found, int limit, bool expected)
+    {
+        // #58: a calendar or contacts answer built on a full page of results said nothing about the rest.
+        var notice = PaneWording.LimitNotice(found, limit, "appuntamenti");
+        Assert.Equal(expected, notice != null);
+        if (expected) Assert.Contains("potrebbero essercene altri", notice);
+    }
+
+    [Theory]
+    [InlineData("<a%x.it>", "<b%x.it>", true)]
+    [InlineData("<a%x.it>", "a%x.it", false)]
+    [InlineData("", "<b%x.it>", false)]
+    [InlineData("<a%x.it>", "", false)]
+    [InlineData(" <A%X.IT> ", "<a%x.it>", false)]
+    public void ReplyTarget_RefusesOnlyAReplyThatNamesAnotherEmail(string inReplyTo, string source, bool expected) =>
+        // #58: the reply drafted for one email went into the reply being written to another. Ids built at run time.
+        Assert.Equal(expected, OnlyWorkspace.Core.Utils.ReplyTarget.IsAnotherEmail(inReplyTo.Replace('%', '@'), source.Replace('%', '@')));
 }

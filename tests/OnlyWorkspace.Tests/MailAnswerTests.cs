@@ -76,6 +76,16 @@ public class MailAnswerTests
     }
 
     [Fact]
+    public void WebCitation_OnAPointThatAlsoCitesAnEmail_DoesNotHideAValueMissingFromTheEmail()
+    {
+        // #58: any web citation cleared the values not found in the cited emails.
+        var answer = MailAnswer.Parse("{\"sections\":[{\"title\":\"\",\"points\":[" +
+            "{\"text\":\"Importo inventato 7.777,00 EUR [W1]\",\"sources\":[\"M2\"]}]}],\"gaps\":[]}");
+        MailAnswerVerifier.Verify(answer, Pack());
+        Assert.Contains("7.777,00", Assert.Single(answer.Points).Unverified);
+    }
+
+    [Fact]
     public void Verify_FindsValuesInTheCitedEmail_InAnyCommonFormat()
     {
         var pack = Pack();

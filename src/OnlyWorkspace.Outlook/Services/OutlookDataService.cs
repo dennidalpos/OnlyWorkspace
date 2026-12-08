@@ -1155,12 +1155,14 @@ public sealed partial class OutlookDataService
         EnsureUiThread();
 
         var window = ResolveWindow(contextWindow);
+        // #58: the email the draft was written for; an open reply to another email is refused, not filled.
+        string sourceMessageId = string.IsNullOrEmpty(entryId) ? string.Empty : GetEmailMessageId(entryId!, storeId ?? string.Empty);
 
         // Open compose window: the user is writing, insert at the cursor.
-        if (window is MSOutlook.Inspector inspector && TryInsertIntoCompose(inspector, draftMarkdown)) return true;
+        if (window is MSOutlook.Inspector inspector && TryInsertIntoCompose(inspector, draftMarkdown, sourceMessageId)) return true;
 
         // Inline reply/draft being edited in the reading pane: same rule (and Reply() fails on such an item).
-        if (window is MSOutlook.Explorer explorer && TryInsertIntoInlineResponse(explorer, draftMarkdown)) return true;
+        if (window is MSOutlook.Explorer explorer && TryInsertIntoInlineResponse(explorer, draftMarkdown, sourceMessageId)) return true;
 
         if (!string.IsNullOrEmpty(entryId))
         {
@@ -1174,13 +1176,28 @@ public sealed partial class OutlookDataService
         return false;
     }
 
-    private static bool TryInsertIntoCompose(MSOutlook.Inspector inspector, string draftMarkdown)
+    /// <summary>The message an open reply answers (In-Reply-To), empty for a new message or when unreadable.</summary>
+    private static string InReplyTo(MSOutlook.MailItem mail)
+    {
+        MSOutlook.PropertyAccessor? accessor = null;
+        try { accessor = mail.PropertyAccessor; return accessor.GetProperty("http://schemas.microsoft.com/mapi/proptag/0x1042001F") as string ?? string.Empty; }
+        catch { return string.Empty; } // property absent on a new message
+        finally { ComObjects.Release(accessor); }
+    }
+
+    private static void EnsureSameEmail(MSOutlook.MailItem mail, string sourceMessageId)
+    {
+        if (ReplyTarget.IsAnotherEmail(InReplyTo(mail), sourceMessageId)) throw new ReplyTargetMismatchException();
+    }
+
+    private static bool TryInsertIntoCompose(MSOutlook.Inspector inspector, string draftMarkdown, string sourceMessageId)
     {
         object? currentItem = null;
         try
         {
             currentItem = inspector.CurrentItem;
             if (currentItem is not MSOutlook.MailItem mail || mail.Sent) return false;
+            EnsureSameEmail(mail, sourceMessageId);
 
             if (inspector.EditorType == MSOutlook.OlEditorType.olEditorWord && inspector.WordEditor is MSWord.Document wordDoc)
             {
@@ -1213,9 +1230,10 @@ public sealed partial class OutlookDataService
         }
     }
 
-    private static bool TryInsertIntoInlineResponse(MSOutlook.Explorer explorer, string draftMarkdown)
+    private static bool TryInsertIntoInlineResponse(MSOutlook.Explorer explorer, string draftMarkdown, string sourceMessageId)
     {
         object? editor = null;
+        object? inline = null;
         MSWord.Application? wordApp = null;
         MSWord.Selection? wordSel = null;
         try
@@ -1223,6 +1241,8 @@ public sealed partial class OutlookDataService
             // Null when no inline response is active.
             editor = explorer.ActiveInlineResponseWordEditor;
             if (editor is not MSWord.Document wordDoc) return false;
+            inline = explorer.ActiveInlineResponse;
+            if (inline is MSOutlook.MailItem inlineMail) EnsureSameEmail(inlineMail, sourceMessageId);
 
             // Document.ActiveWindow is null for the inline editor: the selection comes from the application.
             wordApp = wordDoc.Application;
@@ -1242,6 +1262,7 @@ public sealed partial class OutlookDataService
             ComObjects.Release(wordSel);
             ComObjects.Release(wordApp);
             ComObjects.Release(editor);
+            ComObjects.Release(inline);
         }
     }
 
@@ -1478,7 +1499,7 @@ public sealed partial class OutlookDataService
         {
             session = _application.Session;
             item = storeId.Length > 0 ? session.GetItemFromID(entryId, storeId) : session.GetItemFromID(entryId);
-            return item is MSOutlook.MailItem threadMail ? ThreadMessageInfo(threadMail) : null;
+            return item is MSOutlook.MailItem threadMail && threadMail.Sent ? ThreadMessageInfo(threadMail) : null;
         }
         catch (Exception ex)
         {
@@ -1514,6 +1535,9 @@ public sealed partial class OutlookDataService
     /// EntryIDs of the conversation's most recent emails (at most <see cref="MaxThreadMessages"/>) and how many it has, from
     /// Conversation.GetTable: rows cost no item opening. Null when the table fails.
     /// </summary>
+    private const string MessageFlagsProperty = "http://schemas.microsoft.com/mapi/proptag/0x0E070003";
+    private const int MessageFlagUnsent = 0x8;
+
     private static List<string>? RecentConversationIds(MSOutlook.Conversation conv, out int total)
     {
         total = 0;
@@ -1524,6 +1548,7 @@ public sealed partial class OutlookDataService
             table = conv.GetTable();
             columns = table.Columns;
             ComObjects.Release(columns.Add("ReceivedTime"));
+            ComObjects.Release(columns.Add(MessageFlagsProperty));
             var rows = new List<(string EntryId, DateTime Received)>();
             while (!table.EndOfTable)
             {
@@ -1531,7 +1556,9 @@ public sealed partial class OutlookDataService
                 try
                 {
                     // Emails only, as the tree walk (MailItem): meeting items and reports stay out.
+                    // #58: an unsent draft of a reply is not a message of the thread.
                     if ((row["MessageClass"] as string ?? string.Empty).StartsWith("IPM.Note", StringComparison.OrdinalIgnoreCase) &&
+                        !(row[MessageFlagsProperty] is int flags && (flags & MessageFlagUnsent) != 0) &&
                         row["EntryID"] is string id && id.Length > 0)
                         rows.Add((id, row["ReceivedTime"] is DateTime received ? received : DateTime.MinValue));
                 }
@@ -1579,7 +1606,7 @@ public sealed partial class OutlookDataService
             try
             {
                 obj = items[i];
-                if (obj is MSOutlook.MailItem threadMail) acc.Add(ThreadMessageInfo(threadMail));
+                if (obj is MSOutlook.MailItem threadMail && threadMail.Sent) acc.Add(ThreadMessageInfo(threadMail));
 
                 if (obj != null && depth < MaxThreadMessages && acc.Count < MaxThreadMessages)
                 {
@@ -1807,7 +1834,7 @@ public sealed partial class OutlookDataService
                     }
 
                     string storeDisplayName = store.DisplayName ?? string.Empty;
-                    FetchAppointmentsFromStore(store, filter, storeDisplayName, maxResults, result);
+                    FetchAppointmentsFromStore(store, filter, storeDisplayName, maxResults, result, query.IncludeBody);
                 }
                 catch (Exception ex)
                 {
@@ -1836,7 +1863,8 @@ public sealed partial class OutlookDataService
         string filter,
         string storeDisplayName,
         int maxResults,
-        List<AppointmentInfo> appointments)
+        List<AppointmentInfo> appointments,
+        bool includeBody = true)
     {
         MSOutlook.MAPIFolder? folder = null;
         MSOutlook.Items? items = null;
@@ -1881,7 +1909,7 @@ public sealed partial class OutlookDataService
                             Organizer = appt.Organizer ?? string.Empty,
                             IsAllDayEvent = appt.AllDayEvent,
                             IsRecurring = appt.IsRecurring,
-                            Body = appt.Body ?? string.Empty,
+                            Body = includeBody ? appt.Body ?? string.Empty : string.Empty,
                             EntryId = appt.EntryID ?? string.Empty,
                             StoreDisplayName = storeDisplayName
                         });

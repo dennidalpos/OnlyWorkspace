@@ -308,6 +308,42 @@ public class AnthropicClientTests
         Assert.Contains(error, ex.Message);
     }
 
+    [Fact]
+    public async Task ChatStream_RefusedAfterSomeText_KeepsTheTextAndIsMarkedFiltered()
+    {
+        // #58: a refusal after part of the answer was shown as a complete answer.
+        var sse = Event(new { type = "content_block_delta", delta = new { type = "text_delta", text = "Prima parte" } }) +
+            Event(new { type = "message_delta", delta = new { stop_reason = "refusal" } }) +
+            Event(new { type = "message_stop" });
+        using var client = Create("claude-chat-refused-" + Guid.NewGuid().ToString("N"), _ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new UnbufferedHttpContent(sse)
+        });
+        var text = new System.Text.StringBuilder();
+        await foreach (var chunk in client.StreamProtocolAsync(new[] { ChatMessage.User("Test") })) text.Append(chunk);
+        Assert.Equal("Prima parte", text.ToString());
+        Assert.True(client.LastCompletion!.IsFiltered);
+        Assert.False(client.LastCompletion.IsTruncated);
+    }
+
+    [Theory]
+    [InlineData("content_filter", true)]
+    [InlineData("SAFETY", true)]
+    [InlineData("RECITATION", true)]
+    [InlineData("refusal", true)]
+    [InlineData("stop", false)]
+    [InlineData("length", false)]
+    [InlineData("MAX_TOKENS", false)]
+    [InlineData(null, false)]
+    public void Completion_FilterReasons_AreRecognised_AndStructuredOutputIsRefused(string? reason, bool filtered)
+    {
+        var completion = new LlmCompletion { Reason = reason };
+        Assert.Equal(filtered, completion.IsFiltered);
+        if (filtered)
+            Assert.Equal(LlmCompletion.FilteredMessage, Assert.Throws<OnlyWorkspace.Core.Agents.InvalidModelOutputException>(() => OnlyWorkspace.Core.Agents.ModelOutput.EnsureComplete(completion)).Message);
+        else OnlyWorkspace.Core.Agents.ModelOutput.EnsureComplete(completion);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

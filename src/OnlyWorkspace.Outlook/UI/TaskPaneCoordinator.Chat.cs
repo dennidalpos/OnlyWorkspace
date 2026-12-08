@@ -28,9 +28,11 @@ namespace OnlyWorkspace.Outlook.UI;
 public partial class TaskPaneCoordinator
 {
 
-    private async Task ExecuteChatAsync(string userInstruction, EmailRef? target = null, bool retry = false)
+    /// <param name="replaced">Rigenera: the turn this answer replaces, put back if no new answer is shown (#58).</param>
+    private async Task ExecuteChatAsync(string userInstruction, EmailRef? target = null, bool retry = false, IReadOnlyList<HistoryChatMessage>? replaced = null)
     {
         if (string.IsNullOrWhiteSpace(userInstruction)) return;
+        var replacedIn = _currentConversation;
 
         var initialProfile = GetActiveProfile();
         if (initialProfile != null && _currentConversation.Messages.Count > 0 &&
@@ -47,6 +49,7 @@ public partial class TaskPaneCoordinator
         ILlmClient? client = null;
         HistoryChatMessage? pendingUserMessage = null;
         LlmProfileConfig? activeProfile = null;
+        bool ended = false;
 
         var sw = Stopwatch.StartNew();
         PostStream(turn, new { type = "stream_start", kind = "chat", action = "Chat", prompt = userInstruction });
@@ -175,6 +178,7 @@ public partial class TaskPaneCoordinator
                 if (LocalChatIntent.NamesPecMailbox(userInstruction))
                 {
                     PostStream(turn, new { type = "stream_chunk", chunk = "Non posso applicare un filtro alla cassetta PEC in questa ricerca. Scegli la cassetta o la cartella PEC in Cerca e analizza, poi ripeti la richiesta." });
+                    ended = true;
                     PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = false, op });
                     return;
                 }
@@ -211,6 +215,7 @@ public partial class TaskPaneCoordinator
                         _currentConversation.Messages.Add(new HistoryChatMessage { Role = "assistant", Content = evidence.Listing, Timestamp = DateTimeOffset.UtcNow });
                         pendingUserMessage = null;
                         await SaveConversationAsync();
+                        ended = true;
                         PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = false, op });
                         return;
                     }
@@ -222,12 +227,14 @@ public partial class TaskPaneCoordinator
                         pendingUserMessage = null;
                         await SaveConversationAsync();
                         OnlyWorkspaceLog.Logger.Information("Chat answered from local facts: {Emails} emails", evidence.Found);
+                        ended = true;
                         PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = false, op });
                         return;
                     }
                     if (evidence.Pack.Count == 0)
                     {
                         PostStream(turn, new { type = "stream_chunk", chunk = (evidence.Listing.Length == 0 ? "Nessuna email trovata." : "Nessuna email leggibile.") + evidence.Notice });
+                        ended = true;
                         PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = false, op });
                         return;
                     }
@@ -329,7 +336,8 @@ public partial class TaskPaneCoordinator
                     tokenUsage.PromptTokens, tokenUsage.CompletionTokens, client.LastCompletion?.IsTruncated == true);
             }
 
-            PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = client.LastCompletion?.IsTruncated == true, op, writing = WritingTargets(writing, draft) });
+            ended = true;
+            PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = client.LastCompletion?.IsTruncated == true, filtered = client.LastCompletion?.IsFiltered == true, op, writing = WritingTargets(writing, draft) });
             OnlyWorkspaceLog.Logger.Information("Chat turn completed in {LatencyMs} ms", sw.ElapsedMilliseconds);
             OnlyWorkspaceLog.Logger.Information(
                 "Chat phases: write={Write} local={Local} archive={Archive} intent={Intent} search={Search} read={Read} web={Web} answer={FirstToken} ms; emails={Emails} facts={Facts} whole={Originals}",
@@ -351,6 +359,11 @@ public partial class TaskPaneCoordinator
             if (pendingUserMessage != null)
             {
                 _currentConversation.Messages.Remove(pendingUserMessage);
+            }
+            // The pane keeps the old answer when the new one fails or is stopped: so does the history.
+            if (!ended && replaced != null && ReferenceEquals(replacedIn, _currentConversation))
+            {
+                _currentConversation.Messages.AddRange(replaced);
             }
             DisposeClient(client);
             EndOperation(cts);
@@ -403,7 +416,8 @@ public partial class TaskPaneCoordinator
         }
         PostPhase(turn, $"Trovati {appts.Count} appuntamenti. Generazione risposta…");
         var contextData = _contextBuilder.FormatCalendarContext(appts, dataBudget, out int shown);
-        notice = LeftOutNotice(shown, appts.Count, "appuntamenti");
+        notice = LeftOutNotice(shown, appts.Count, "appuntamenti") + PaneWording.LimitNotice(appts.Count, maxSearchItems, "appuntamenti");
+        if (notice?.Length == 0) notice = null;
         return PromptCatalog.CreateAnswerPrompt(userInstruction, contextData, "agenda");
     }
 
@@ -428,7 +442,8 @@ public partial class TaskPaneCoordinator
         }
         PostPhase(turn, $"Trovati {contacts.Count} contatti. Generazione risposta…");
         var contextData = _contextBuilder.FormatContactsContext(contacts, dataBudget, out int shown);
-        notice = LeftOutNotice(shown, contacts.Count, "contatti");
+        notice = LeftOutNotice(shown, contacts.Count, "contatti") + PaneWording.LimitNotice(contacts.Count, maxSearchItems, "contatti");
+        if (notice?.Length == 0) notice = null;
         return PromptCatalog.CreateAnswerPrompt(userInstruction, contextData, "contatti");
     }
 

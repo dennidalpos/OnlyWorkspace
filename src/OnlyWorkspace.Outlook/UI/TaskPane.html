@@ -1705,8 +1705,8 @@
     if (opts.regenerate) {
       var regen = actionButton('refresh', 'Rigenera', function () {
         if (state.busy) return;
-        // Chat: the new answer replaces this turn (host drops it from the history too).
-        if (opts.replaceTurn) opts.replaceTurn.remove();
+        // Chat: the new answer replaces this turn once it arrives; on error or stop the old one stays (#58).
+        state.replacing = opts.replaceTurn || null;
         post(opts.regenerate);
       }, 'Genera una nuova versione di questa risposta');
       if (opts.replaceTurn) regen.setAttribute('data-latest-only', '');
@@ -2145,12 +2145,15 @@
         : result.status === 'error' ? 'Errore: ' + (result.message || '')
         : result.status === 'cancelled' ? (result.message || 'Operazione interrotta.') : '');
       if (result.status === 'ok') {
+        if (c.replaces) c.replaces.remove();
         if (!c.text.trim() && !c.securityReport) {
           // Not a dead end: the same request can be sent again.
           c.assistant.appendChild(el('div', 'msg-note', 'Il modello non ha restituito testo.'));
           if (result.op) addRetry(c, result.op);
         } else {
           if (result.truncated) c.assistant.appendChild(el('div', 'msg-warn', 'Risposta troncata: superato il limite di token del modello.'));
+          // #58: a content filter or a refusal stopped the answer; the text so far is shown, not passed off as complete.
+          if (result.filtered) c.assistant.appendChild(el('div', 'msg-warn', 'Risposta interrotta dal filtro del provider: può essere incompleta.'));
           if (result.items && result.items.length) addActionItems(c.assistant, result.items, result.exportData);
           if (result.table) addDataTable(c.assistant, result.table);
           // The web search sent only the end of a longer request (A44): say so, the answer itself cannot.
@@ -3732,6 +3735,8 @@
         if (state.current) finishTurn({ status: 'cancelled', message: 'Operazione sostituita.' });
         state.current = createTurn(data.kind || 'action', data.action || '', data.prompt || null);
         state.current.turnId = data.turnId;
+        state.current.replaces = data.kind === 'chat' ? state.replacing : null;
+        state.replacing = null;
         state.job = { message: 'In attesa del modello…', done: 0, total: 0 };
         setBusy(true);
         announce((data.kind === 'chat' ? 'Risposta' : data.action || 'Operazione') + ' in corso.');
@@ -3821,11 +3826,12 @@
         break;
 
       case 'stream_end':
-        finishTurn({ status: 'ok', latencyMs: data.latencyMs, truncated: data.truncated, op: data.op, items: data.items, table: data.table, exportData: data.export, choices: data.choices, analysisNotes: data.analysisNotes, analysisId: data.analysisId, webSources: data.webSources, webNotice: data.webNotice, mailSources: data.mailSources, documents: data.documents, writing: data.writing });
+        finishTurn({ status: 'ok', latencyMs: data.latencyMs, truncated: data.truncated, filtered: data.filtered, op: data.op, items: data.items, table: data.table, exportData: data.export, choices: data.choices, analysisNotes: data.analysisNotes, analysisId: data.analysisId, webSources: data.webSources, webNotice: data.webNotice, mailSources: data.mailSources, documents: data.documents, writing: data.writing });
         break;
 
       case 'stream_error':
         clearPendingSend();
+        state.replacing = null;
         if (!state.current) state.current = createTurn('action', 'Errore', null);
         finishTurn({ status: 'error', message: data.message, retryable: data.retryable !== false, op: data.op, documents: data.documents });
         break;

@@ -93,15 +93,14 @@ public sealed class CalendarScanReportTests
     }
 
     [Fact]
-    public void Summary_AppendsPluralAndSingularLossesAndTheWebNoteLast()
+    public void Summary_AppendsPluralAndSingularLosses()
     {
-        string text = CalendarScanReport.Summary(Outcome(o => { o.TooLong = 2; o.NoFacts = 1; o.UnreadDocuments = 3; o.WebNote = " [web]"; }),
+        string text = CalendarScanReport.Summary(Outcome(o => { o.TooLong = 2; o.NoFacts = 1; o.UnreadDocuments = 3; }),
             Array.Empty<ExtractedActionItem>(), _ => false);
 
         Assert.Contains(" 2 email non lette: sono troppo lunghe per il contesto del profilo in uso.", text, StringComparison.Ordinal);
         Assert.Contains(" 1 email senza fatti locali utilizzabili.", text, StringComparison.Ordinal);
         Assert.Contains(" 3 allegati non letti; il loro contenuto può mancare dal risultato.", text, StringComparison.Ordinal);
-        Assert.EndsWith(" [web]", text, StringComparison.Ordinal);
     }
 
     [Fact]

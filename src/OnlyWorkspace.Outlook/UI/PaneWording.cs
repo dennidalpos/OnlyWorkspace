@@ -68,6 +68,11 @@ internal static class PaneWording
     public static string? LeftOutNotice(int included, int total, string what) =>
         included >= total ? null : $"\n\n*Risposta basata su {included} {what} su {total}: gli altri non entrano nel contesto del profilo in uso.*";
 
+    /// <summary>#58: Outlook gave as many items as the search asks for, so others may exist past them.</summary>
+    public static string? LimitNotice(int found, int limit, string what) =>
+        found < Math.Max(1, Math.Min(limit, 200)) ? null
+            : $"\n\n*La ricerca si è fermata a {found} {what}: potrebbero essercene altri. Restringere il periodo o il nome per vederli tutti.*";
+
     /// <summary>Why an action that sends whole emails is refused at this exposure level.</summary>
     public static string WholeEmailsRefused(LlmProfileConfig profile) =>
         ExposurePolicy.Of(profile).Level == ExposureLevel.LocalOnly

@@ -83,7 +83,6 @@ public partial class TaskPaneCoordinator
                 return;
             }
 
-            string webNote = await CalendarWebNoteAsync(activeProfile, headers, turn, ct);
             // Collection below chooses permitted originals or local facts; the factory still checks the notice.
             client = CreateLlmClient(activeProfile, wholeEmails: false);
             int budget = ProviderCatalog.PromptBudget(activeProfile);
@@ -224,7 +223,6 @@ public partial class TaskPaneCoordinator
                 NoFacts = noFacts,
                 UnreadDocuments = documents.Documents.Count(d => !d.WasRead),
                 Coverage = coverage.Explain(),
-                WebNote = webNote,
                 Diagnostics = extractionDiagnostics
             }, items, inOutlook));
             PostStream(turn, new { type = "stream_chunk", chunk = sb.ToString() });
@@ -232,7 +230,7 @@ public partial class TaskPaneCoordinator
 
             var payload = CalendarScanReport.Payload(items, pack, inOutlook);
             CalendarScanReport.AppendItems(sb, items, pack);
-            if (items.Count > 0 || stopped || webNote.Length > 0 || extractionDiagnostics.IsPartial)
+            if (items.Count > 0 || stopped || extractionDiagnostics.IsPartial)
             {
                 // Source labels and scope stay visible locally, without re-entering a subsequent Minimal request.
                 string? modelContent = factsOnly ? JsonSerializer.Serialize(items.Select(i => new
@@ -275,20 +273,6 @@ public partial class TaskPaneCoordinator
             DisposeClient(client);
             EndOperation(cts);
         }
-    }
-
-    /// <summary>
-    /// Public notices and deadlines of the senders' companies, kept apart from what Outlook says. Short and about
-    /// the companies (18/10/2026): "deadlines of the domains" brought back domain renewal pages, and a request for
-    /// recent news ran past the 180 s limit three times.
-    /// </summary>
-    private Task<string> CalendarWebNoteAsync(LlmProfileConfig activeProfile, List<AnalysisEmail> headers, int turn, CancellationToken ct)
-    {
-        // Sender domains come from the mail and the Pseudonymizer does not mask them: mail-derived queries stay
-        // blocked at every level (docs/tecnico/pseudonimizzazione.md, decision of 9/11/2026 on #154).
-        if (WebForTurn(activeProfile))
-            OnlyWorkspaceLog.Logger.Information("Calendar web search skipped: queries built from sender domains are blocked");
-        return Task.FromResult(string.Empty);
     }
 
     /// <summary>Exact copies in authorized stores only; never a subject/date or Message-ID approximation.</summary>

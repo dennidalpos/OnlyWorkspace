@@ -20,6 +20,8 @@ public static class ModelOutput
     public static void EnsureComplete(LlmCompletion? completion)
     {
         if (completion?.IsTruncated == true) throw new InvalidModelOutputException(TruncatedMessage);
+        // Structured output cut by the provider's filter cannot be shown in part (#58).
+        if (completion?.IsFiltered == true) throw new InvalidModelOutputException(LlmCompletion.FilteredMessage);
     }
 
     /// <summary>Model strings are trimmed; missing fields and other JSON kinds are not converted to text.</summary>

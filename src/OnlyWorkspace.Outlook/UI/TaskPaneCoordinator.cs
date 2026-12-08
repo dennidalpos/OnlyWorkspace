@@ -1,4 +1,5 @@
 using System;
+using OnlyWorkspace.Core.Utils;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -499,8 +500,8 @@ public partial class TaskPaneCoordinator : IDisposable
     {
         var prompt = GetString(message, "prompt");
         if (string.IsNullOrWhiteSpace(prompt)) return;
-        if (message.TryGetProperty("regenerate", out var regen) && regen.ValueKind == JsonValueKind.True) DropLastChatTurn(prompt!);
-        _ = ExecuteChatAsync(prompt!, EmailRefOf(message), IsRetry(message));
+        var replaced = message.TryGetProperty("regenerate", out var regen) && regen.ValueKind == JsonValueKind.True ? DropLastChatTurn(prompt!) : null;
+        _ = ExecuteChatAsync(prompt!, EmailRefOf(message), IsRetry(message), replaced);
     }
 
     private static bool IsRetry(JsonElement message) => message.TryGetProperty("retry", out var retry) && retry.ValueKind == JsonValueKind.True;
@@ -747,7 +748,7 @@ public partial class TaskPaneCoordinator : IDisposable
                     logOp, tokenUsage.PromptTokens, tokenUsage.CompletionTokens, client.LastCompletion?.IsTruncated == true);
             }
 
-            PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = client.LastCompletion?.IsTruncated == true, op });
+            PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = client.LastCompletion?.IsTruncated == true, filtered = client.LastCompletion?.IsFiltered == true, op });
             timings.LogCompleted(OnlyWorkspaceLog.Logger, logOp, sw.ElapsedMilliseconds);
         }
         catch (OperationCanceledException ex) when (PaneCancellation.IsStop(ex, ct))
@@ -870,7 +871,10 @@ public partial class TaskPaneCoordinator : IDisposable
         }
         var attachments = await BuildAttachmentContextAsync(email, profile, turn, ct);
         foreach (var d in attachments.Documents) { d.EntryId = email.EntryId; d.StoreId = email.StoreId; d.EmailSubject = email.Subject; d.EmailDate = email.ReceivedTime; }
-        _chatAttachments = (key, attachments);
+        // #58: a read that failed (email not opened, file not saved, reader error) is tried again on the next question.
+        bool failed = ReferenceEquals(attachments, EmailAttachments.None) ||
+            attachments.Documents.Any(d => d.Status is DocumentStatus.Error or DocumentStatus.NotCopiable);
+        _chatAttachments = failed ? default : (key, attachments);
         return attachments;
     }
 
@@ -1123,11 +1127,14 @@ public partial class TaskPaneCoordinator : IDisposable
     /// <summary>True for an item already in the calendar (up to a year ahead) or among the open tasks.</summary>
     private Func<ExtractedActionItem, bool> InOutlook(IReadOnlyList<ExtractedActionItem> items)
     {
-        var lastStart = items.Where(i => i.IsAppointment && i.Start.HasValue).Select(i => i.Start!.Value).DefaultIfEmpty(DateTime.Today).Max();
-        var horizon = lastStart > DateTime.Today.AddYears(1) ? DateTime.Today.AddYears(1) : lastStart;
-        var calendar = items.Any(i => i.IsAppointment)
-            ? _dataService.GetAppointments(new CalendarQuery { StartDate = DateTime.Today, EndDate = horizon.Date.AddDays(1), MaxResults = 200 })
-            : new List<AppointmentInfo>();
+        // #58: one read per day of the items, not one 200-item read of the whole year: a busy calendar filled it
+        // before the later days and an appointment already there was offered again.
+        var calendar = new List<AppointmentInfo>();
+        foreach (var day in items.Where(i => i.IsAppointment && i.Start.HasValue).Select(i => i.Start!.Value.Date).Distinct()
+                     .Where(d => d >= DateTime.Today && d <= DateTime.Today.AddYears(1)))
+        {
+            calendar.AddRange(_dataService.GetAppointments(new CalendarQuery { StartDate = day.AddDays(-1), EndDate = day.AddDays(2), MaxResults = 200, IncludeBody = false }));
+        }
         var openTasks = items.Any(i => !i.IsAppointment) ? _dataService.GetOpenTasks(500) : new List<ExtractedActionItem>();
         return i => ActionItemMerger.ExistsInCalendar(i, calendar) || ActionItemMerger.ExistsInTasks(i, openTasks);
     }
@@ -1528,34 +1535,6 @@ public partial class TaskPaneCoordinator : IDisposable
     }
 
     /// <summary>
-    /// Web references shown apart from what was found in Outlook: a skipped or failed search leaves a note
-    /// instead of stopping the action (on 18/10/2026 a 180 s timeout discarded a scan of 59 emails).
-    /// </summary>
-    private async Task<string> SeparateWebReferencesAsync(LlmProfileConfig profile, string query, string heading, int turn, CancellationToken ct)
-    {
-        try
-        {
-            var web = await SearchForActionAsync(profile, new[] { ChatMessage.User(query) }, turn, ct);
-            return web == null ? string.Empty : $"\n\n**{heading}**\n" + web.DisplayText();
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (WebSearchSkippedException)
-        {
-            OnlyWorkspaceLog.Logger.Information("Web search skipped by the model for profile {Profile}", profile.Id);
-            _webForTurn.MarkSkipped(turn);
-            return string.Empty;
-        }
-        catch (Exception ex)
-        {
-            OnlyWorkspaceLog.Logger.Warning(ex, "Web search failed for profile {Profile}: the action goes on without it", profile.Id);
-            return $"\n\n**{heading}**\nRicerca web non riuscita: {LlmErrorText.Describe(ex, profile)}";
-        }
-    }
-
-    /// <summary>
     /// A web search on the user's question alone, started as soon as the turn knows it needs one, while Outlook data is
     /// still being searched and read: the search used to start only after the reading (20-144 s, Danny 26/10/2026).
     /// Null when the action does not search the web. Failures surface where the result joins the request.
@@ -1637,15 +1616,18 @@ public partial class TaskPaneCoordinator : IDisposable
         _control.PostMessage(new { type = "toast", message, kind, action });
     }
 
-    /// <summary>Rigenera on the latest chat bubble: drop that user/assistant pair so it is not sent twice as history.</summary>
-    private void DropLastChatTurn(string prompt)
+    /// <summary>Rigenera on the latest chat bubble: drop that user/assistant pair so it is not sent twice as history; returns it to put back on failure.</summary>
+    private List<HistoryChatMessage>? DropLastChatTurn(string prompt)
     {
         var messages = _currentConversation.Messages;
         int n = messages.Count;
         if (n >= 2 && messages[n - 1].Role == "assistant" && messages[n - 2].Role == "user" && messages[n - 2].Content == prompt)
         {
+            var pair = messages.GetRange(n - 2, 2);
             messages.RemoveRange(n - 2, 2);
+            return pair;
         }
+        return null;
     }
 
     /// <summary>Summaries and drafts join the conversation: saved in history and usable as context by the next chat turn.</summary>
@@ -1764,8 +1746,16 @@ public partial class TaskPaneCoordinator : IDisposable
                 return;
             }
             var atCursor = _dataService.InsertReplyDraft(text, _contextWindow, replyAll, source?.EntryId, source?.StoreId);
-            Toast(replyAll && !atCursor ? "Bozza «Rispondi a tutti» aperta in Outlook." : "Bozza inserita in Outlook. Rivedila prima di inviare.", "success");
+            Toast(replyAll && !atCursor ? "Bozza «Rispondi a tutti» aperta in Outlook."
+                // #58: «A tutti» cannot change the recipients of a message already being written.
+                : replyAll ? "Bozza inserita nel messaggio aperto: i destinatari restano quelli scelti lì, controlla «A tutti» prima di inviare."
+                : "Bozza inserita in Outlook. Rivedila prima di inviare.", "success");
             OnlyWorkspaceLog.Logger.Information("Draft inserted into Outlook (replyAll={ReplyAll}, atCursor={AtCursor})", replyAll, atCursor);
+        }
+        catch (ReplyTargetMismatchException ex)
+        {
+            Toast(ex.Message, "error");
+            OnlyWorkspaceLog.Logger.Information("Draft not inserted: the open reply answers another email");
         }
         catch (Exception ex)
         {
@@ -1844,6 +1834,9 @@ public partial class TaskPaneCoordinator : IDisposable
     public const string ConfigUnavailableText = "Strumento di configurazione non trovato. Contatta l'amministratore.";
 
     public void ShowConfigUnavailable() => Toast(ConfigUnavailableText, "error");
+
+    /// <summary>Context menu on an item that is not an email (meeting, report): nothing to act on.</summary>
+    public void ShowNotAnEmail() => Toast("L'elemento scelto non è un'email: questa azione funziona sui messaggi di posta.", "error");
 
     /// <summary>toggle: a second click on a pane already on screen closes the screen instead of reopening it.</summary>
     public void ShowHistoryDrawer(bool toggle = false)

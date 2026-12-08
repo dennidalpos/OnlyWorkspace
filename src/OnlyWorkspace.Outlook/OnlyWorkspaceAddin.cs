@@ -437,13 +437,20 @@ public class OnlyWorkspaceAddin : IDTExtensibility2, IRibbonExtensibility, ICust
         string? entryId = null, storeId = null;
         if (control.Context is MSOutlook.Selection selection)
         {
+            bool isMail = false;
             try
             {
-                _dataService?.TryGetFirstMailId(selection, out entryId, out storeId);
+                isMail = _dataService?.TryGetFirstMailId(selection, out entryId, out storeId) == true;
             }
             finally
             {
                 ComObjects.Release(selection);
+            }
+            // #58: a meeting, report or other item under the pointer must not send the action to the Explorer's selection.
+            if (!isMail && _dataService != null)
+            {
+                entry.Coordinator.ShowNotAnEmail();
+                return;
             }
         }
         entry.Coordinator.ExecuteOnEmail(control.Tag, entryId, storeId);

@@ -228,8 +228,9 @@ public static class MailAnswerVerifier
         foreach (var point in answer.Points)
         {
             Check(point.Text, point.Sources, point.Unverified, point.InvalidSources, pack, cache);
-            // A value the point takes from the web cannot be looked up in the emails.
-            if (point.WebSources.Count > 0) point.Unverified.Clear();
+            // A point that cites only the web cannot be looked up in the emails. One that cites emails too keeps the values
+            // not found in them (#58): a web citation must not make an email value look checked.
+            if (point.WebSources.Count > 0 && point.Sources.Count == 0) point.Unverified.Clear();
         }
     }
 

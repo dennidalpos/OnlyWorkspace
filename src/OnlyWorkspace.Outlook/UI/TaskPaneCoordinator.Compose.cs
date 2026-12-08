@@ -119,6 +119,7 @@ public partial class TaskPaneCoordinator
                 type = "stream_end",
                 latencyMs = sw.ElapsedMilliseconds,
                 truncated = client.LastCompletion?.IsTruncated == true,
+                filtered = client.LastCompletion?.IsFiltered == true,
                 op,
                 writing = subject ? new { insert = false, replace = false, newMail = false, subject = true } : WritingTargets(true, draft)
             });

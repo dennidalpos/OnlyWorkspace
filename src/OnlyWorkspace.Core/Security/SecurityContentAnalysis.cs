@@ -108,6 +108,7 @@ public static class SecurityContentAnalysis
             var output = await client.CompleteStructuredAsync(messages, PromptCatalog.SecurityJsonSchema, ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (client.LastCompletion?.IsTruncated == true) throw new InvalidOperationException("Risposta IA incompleta: limite di output del modello raggiunto.");
+            if (client.LastCompletion?.IsFiltered == true) throw new InvalidOperationException(LlmCompletion.FilteredMessage);
             return new SecurityReviewResult(Parse(output, sources),
                 "Lettura IA del contenuto completata: le citazioni sono state ritrovate nelle fonti, le interpretazioni restano da valutare.", completed: true);
         }

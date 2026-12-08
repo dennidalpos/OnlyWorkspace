@@ -27,7 +27,6 @@ internal static class CalendarScanReport
         public int NoFacts { get; set; }
         public int UnreadDocuments { get; set; }
         public string Coverage { get; set; } = string.Empty;
-        public string WebNote { get; set; } = string.Empty;
         public ExtractionDiagnostics Diagnostics { get; set; } = new();
     }
 
@@ -52,7 +51,6 @@ internal static class CalendarScanReport
         if (o.TooLong > 0) sb.Append(o.TooLong == 1 ? " 1 email non letta: è troppo lunga per il contesto del profilo in uso." : $" {o.TooLong} email non lette: sono troppo lunghe per il contesto del profilo in uso.");
         if (o.NoFacts > 0) sb.Append(o.NoFacts == 1 ? " 1 email senza fatti locali utilizzabili." : $" {o.NoFacts} email senza fatti locali utilizzabili.");
         if (o.UnreadDocuments > 0) sb.Append($" {o.UnreadDocuments} allegati non letti; il loro contenuto può mancare dal risultato.");
-        sb.Append(o.WebNote);
         return sb.ToString();
     }
 
