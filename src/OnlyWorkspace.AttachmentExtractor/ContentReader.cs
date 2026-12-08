@@ -565,7 +565,7 @@ internal static partial class ContentReader
     /// Cells placed by their column (#56): the empty cells used to vanish, so a value moved under the wrong
     /// heading ("Nome  Importo" over "Rossi  1200" when the middle column was blank).
     /// </summary>
-    internal static string RowText(S.Row row, string[] sharedStrings, IReadOnlyDictionary<uint, bool> dates, bool date1904)
+    internal static string RowText(S.Row row, string[] sharedStrings, IReadOnlyDictionary<uint, SerialKind> dates, bool date1904)
     {
         var sb = new StringBuilder();
         int previous = 0, written = 0;
@@ -594,7 +594,7 @@ internal static partial class ContentReader
         return i == 0 || column < 1 ? null : column;
     }
 
-    private static string CellText(S.Cell cell, string[] sharedStrings, IReadOnlyDictionary<uint, bool> dates, bool date1904)
+    private static string CellText(S.Cell cell, string[] sharedStrings, IReadOnlyDictionary<uint, SerialKind> dates, bool date1904)
     {
         var raw = cell.CellValue?.Text ?? cell.InlineString?.InnerText ?? string.Empty;
         if (cell.DataType?.Value == S.CellValues.SharedString && int.TryParse(raw, out var index) && index >= 0 && index < sharedStrings.Length)
@@ -603,21 +603,41 @@ internal static partial class ContentReader
         }
         // Dates are serial numbers formatted by the cell style: «45632» means nothing to a reader or a search (#56).
         if ((cell.DataType == null || cell.DataType.Value == S.CellValues.Number) && cell.StyleIndex?.Value is uint style
-            && dates.TryGetValue(style, out var timeOnly)
+            && dates.TryGetValue(style, out var kind)
             && double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var serial))
         {
-            return SerialDate(serial, timeOnly, date1904) ?? raw;
+            return SerialDate(serial, kind, date1904) ?? raw;
         }
         return raw;
     }
 
-    internal static string? SerialDate(double serial, bool timeOnly, bool date1904)
+    /// <summary>How a cell style shows a serial number: a date, a time of day, or a duration in total hours, minutes or seconds.</summary>
+    internal enum SerialKind { Date, Time, ElapsedHours, ElapsedHoursSeconds, ElapsedMinutes, ElapsedSeconds }
+
+    internal static string? SerialDate(double serial, SerialKind kind, bool date1904)
     {
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        // A duration ([h]:mm) counts past 24 hours: 1.5 is 36:00, not the time 12:00. The 1904 base moves dates, not durations.
+        if (kind >= SerialKind.ElapsedHours)
+        {
+            if (double.IsNaN(serial) || serial < 0 || serial > 2958465) return null;
+            if (kind == SerialKind.ElapsedHours)
+            {
+                long minutes = (long)Math.Round(serial * 1440, MidpointRounding.AwayFromZero);
+                return (minutes / 60).ToString(culture) + ":" + (minutes % 60).ToString("00", culture);
+            }
+            long seconds = (long)Math.Round(serial * 86400, MidpointRounding.AwayFromZero);
+            return kind switch
+            {
+                SerialKind.ElapsedHoursSeconds => (seconds / 3600).ToString(culture) + ":" + (seconds / 60 % 60).ToString("00", culture) + ":" + (seconds % 60).ToString("00", culture),
+                SerialKind.ElapsedMinutes => (seconds / 60).ToString(culture) + ":" + (seconds % 60).ToString("00", culture),
+                _ => seconds.ToString(culture)
+            };
+        }
         if (date1904) serial += 1462;
         if (double.IsNaN(serial) || serial < 0 || serial > 2958465) return null;
         var value = DateTime.FromOADate(serial);
-        var culture = System.Globalization.CultureInfo.InvariantCulture;
-        if (timeOnly) return value.ToString(value.Second == 0 ? "HH:mm" : "HH:mm:ss", culture);
+        if (kind == SerialKind.Time) return value.ToString(value.Second == 0 ? "HH:mm" : "HH:mm:ss", culture);
         return value.TimeOfDay == TimeSpan.Zero
             ? value.ToString("dd/MM/yyyy", culture)
             : value.ToString(value.Second == 0 ? "dd/MM/yyyy HH:mm" : "dd/MM/yyyy HH:mm:ss", culture);
@@ -626,10 +646,13 @@ internal static partial class ContentReader
     private static readonly System.Text.RegularExpressions.Regex FormatLiterals =
         new(@"""[^""]*""|\[[^\]]*\]|\\.|_.|\*.", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    /// <summary>Cell format indexes that show a date (false) or only a time (true).</summary>
-    internal static IReadOnlyDictionary<uint, bool> DateStyles(S.Stylesheet? stylesheet)
+    private static readonly System.Text.RegularExpressions.Regex ElapsedUnit =
+        new(@"\[(h+|m+|s+)\]", System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>Cell format indexes that show a date, a time or a duration.</summary>
+    internal static IReadOnlyDictionary<uint, SerialKind> DateStyles(S.Stylesheet? stylesheet)
     {
-        var custom = new Dictionary<uint, bool>();
+        var custom = new Dictionary<uint, SerialKind>();
         foreach (var format in stylesheet?.NumberingFormats?.Elements<S.NumberingFormat>() ?? Enumerable.Empty<S.NumberingFormat>())
         {
             if (format.NumberFormatId?.Value is not uint id || format.FormatCode?.Value is not string code) continue;
@@ -637,27 +660,36 @@ internal static partial class ContentReader
             if (kind != null) custom[id] = kind.Value;
         }
 
-        var result = new Dictionary<uint, bool>();
+        var result = new Dictionary<uint, SerialKind>();
         uint index = 0;
         foreach (var cellFormat in stylesheet?.CellFormats?.Elements<S.CellFormat>() ?? Enumerable.Empty<S.CellFormat>())
         {
             uint id = cellFormat.NumberFormatId?.Value ?? 0;
-            if (custom.TryGetValue(id, out var timeOnly)) result[index] = timeOnly;
-            else if (id is >= 14 and <= 17 or 22) result[index] = false;
-            else if (id is >= 18 and <= 21 or >= 45 and <= 47) result[index] = true;
+            if (custom.TryGetValue(id, out var kind)) result[index] = kind;
+            else if (id is >= 14 and <= 17 or 22) result[index] = SerialKind.Date;
+            else if (id == 46) result[index] = SerialKind.ElapsedHoursSeconds; // [h]:mm:ss
+            else if (id is >= 18 and <= 21 or 45 or 47) result[index] = SerialKind.Time;
             index++;
         }
         return result;
     }
 
-    /// <summary>null for a number format, false for a date, true for a time without a date.</summary>
-    internal static bool? FormatKind(string code)
+    /// <summary>null for a number format; otherwise a date, a time without a date, or a duration ([h], [m], [s]).</summary>
+    internal static SerialKind? FormatKind(string code)
     {
-        var section = FormatLiterals.Replace(code.Split(';')[0], string.Empty).ToLowerInvariant();
-        bool date = section.IndexOfAny(new[] { 'd', 'y' }) >= 0;
-        bool time = section.IndexOfAny(new[] { 'h', 's' }) >= 0;
+        string first = code.Split(';')[0];
+        var section = FormatLiterals.Replace(first, string.Empty).ToLowerInvariant();
         if (section.Contains("general")) return null;
-        return date ? false : time ? true : null;
+        bool date = section.IndexOfAny(new[] { 'd', 'y' }) >= 0;
+        if (!date && ElapsedUnit.Match(first) is { Success: true } elapsed)
+            return char.ToLowerInvariant(elapsed.Groups[1].Value[0]) switch
+            {
+                'h' => section.IndexOf('s') >= 0 ? SerialKind.ElapsedHoursSeconds : SerialKind.ElapsedHours,
+                'm' => SerialKind.ElapsedMinutes,
+                _ => SerialKind.ElapsedSeconds
+            };
+        bool time = section.IndexOfAny(new[] { 'h', 's' }) >= 0;
+        return date ? SerialKind.Date : time ? SerialKind.Time : null;
     }
 
     private static bool ReadPowerPoint(string path, LimitedText text)
