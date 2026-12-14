@@ -18,6 +18,7 @@ using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Core.Validation;
 using OnlyWorkspace.Infrastructure.Configuration;
 using OnlyWorkspace.Infrastructure.Security;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -72,7 +73,7 @@ public sealed partial class MainConfigForm : Form
         Text = _isDirty ? WindowTitle + " *" : WindowTitle;
     }
 
-    private const string DetectModelsText = "Scegli modello…";
+    private static string DetectModelsText => L.T("Scegli modello…", "Choose model…");
 
     private Panel _sidebar = null!;
     private TableLayoutPanel _footer = null!;
@@ -204,30 +205,30 @@ public sealed partial class MainConfigForm : Form
 
         _lblStatus = new OperationalStatusLabel
         {
-            Text = "Pronto",
+            Text = L.T("Pronto", "Ready"),
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
             AutoEllipsis = true
         };
         Theme.SetTone(_lblStatus, Tone.Muted);
-        _btnSave = PrimaryButton("Salva");
+        _btnSave = PrimaryButton(L.T("Salva", "Save"));
         _btnSave.Click += async (s, e) =>
         {
             ApplyProfileIdChange();
             await SaveActiveConfiguration();
         };
-        Tip(_btnSave, "Controlla e salva le impostazioni per tutti gli utenti di questo PC (config.json e chiavi cifrate in %ProgramData%\\OnlyWorkspace). " +
-            "Serve un amministratore (richiesta UAC). Il riquadro di Outlook applica le modifiche entro pochi secondi.");
+        Tip(_btnSave, L.T("Controlla e salva le impostazioni per tutti gli utenti di questo PC (config.json e chiavi cifrate in %ProgramData%\\OnlyWorkspace). ", "Checks and saves the settings for every user of this PC (config.json and encrypted keys in %ProgramData%\\OnlyWorkspace). ") +
+            L.T("Serve un amministratore (richiesta UAC). Il riquadro di Outlook applica le modifiche entro pochi secondi.", "An administrator is needed (UAC prompt). The Outlook pane applies the changes within a few seconds."));
 
-        _btnUnlock = Metrics.DialogButton(new FlatButton { Text = "Sblocca" });
+        _btnUnlock = Metrics.DialogButton(new FlatButton { Text = L.T("Sblocca", "Unlock") });
         _btnUnlock.Click += (s, e) => AdminFlow.Unlock();
-        Tip(_btnUnlock, "La configurazione è protetta da password: inseriscila per modificare i campi in questa finestra. Le scelte personali (Le mie cassette) restano sempre modificabili.");
-        _btnResetPassword = Metrics.DialogButton(new FlatButton { Text = "Reimposta password (UAC)" });
+        Tip(_btnUnlock, L.T("La configurazione è protetta da password: inseriscila per modificare i campi in questa finestra. Le scelte personali (Le mie cassette) restano sempre modificabili.", "The configuration is protected by a password: enter it to change the fields in this window. Personal choices (My mailboxes) can always be changed."));
+        _btnResetPassword = Metrics.DialogButton(new FlatButton { Text = L.T("Reimposta password (UAC)", "Reset password (UAC)") });
         _btnResetPassword.Click += async (s, e) => await AdminFlow.ResetAsync();
-        Tip(_btnResetPassword, "Password dimenticata: un amministratore di Windows (richiesta UAC) ne imposta una nuova o la toglie.");
+        Tip(_btnResetPassword, L.T("Password dimenticata: un amministratore di Windows (richiesta UAC) ne imposta una nuova o la toglie.", "Forgotten password: a Windows administrator (UAC prompt) sets a new one or removes it."));
 
-        var btnClose = SecondaryButton("Chiudi");
-        Tip(btnClose, "Chiude la finestra; OnlyWorkspace resta attivo nell'area di notifica. Le modifiche non salvate vengono chieste prima di chiudere.");
+        var btnClose = SecondaryButton(L.T("Chiudi", "Close"));
+        Tip(btnClose, L.T("Chiude la finestra; OnlyWorkspace resta attivo nell'area di notifica. Le modifiche non salvate vengono chieste prima di chiudere.", "Closes the window; OnlyWorkspace stays active in the notification area. Unsaved changes are asked about before closing."));
         Metrics.DialogButton(btnClose);
         btnClose.Click += (s, e) => Close();
 
@@ -248,7 +249,7 @@ public sealed partial class MainConfigForm : Form
         }, 11F, family: "Segoe UI Semibold"));
         var lblVersion = Ui.SetFont(new SelectableLabel
         {
-            Text = "Configurazione · " + OnlyWorkspace.Core.ProductInfo.Version,
+            Text = L.T("Configurazione · ", "Configuration · ") + OnlyWorkspace.Core.ProductInfo.Version,
             AutoSize = true,
             Margin = new Padding(9, 0, 0, 14)
         }, 8.25F);
@@ -278,19 +279,19 @@ public sealed partial class MainConfigForm : Form
 
         BuildBatched(() =>
         {
-            AddPage(nav, "Profili IA", "\uE99A", BuildProfilesPage(),
-                "Quali modelli IA usa l'add-in, dove si trovano (sul PC o in cloud), con quale chiave e cosa possono ricevere.");
-            AddPage(nav, "Generale", "\uE713", BuildGeneralPage(),
-                "Profilo predefinito, limiti delle ricerche, storico delle chat, password amministrativa, avvio con Windows e stato dell'add-in in Outlook.");
-            AddPage(nav, "Archivio email", "\uE715", BuildArchivePage(),
-                "Archivio locale cifrato della posta e, per il tuo utente, quali cassette archiviare.");
-            AddPage(nav, "Manutenzione e backup", "\uE74E", BuildBackupPage(),
-                "Copia e ripristino di configurazione e chiavi, cartella dei dati e registro delle operazioni di questa sessione.");
+            AddPage(nav, L.T("Profili IA", "AI profiles"), "\uE99A", BuildProfilesPage(),
+                L.T("Quali modelli IA usa l'add-in, dove si trovano (sul PC o in cloud), con quale chiave e cosa possono ricevere.", "Which AI models the add-in uses, where they are (on the PC or in the cloud), with which key and what they can receive."));
+            AddPage(nav, L.T("Generale", "General"), "\uE713", BuildGeneralPage(),
+                L.T("Profilo predefinito, limiti delle ricerche, storico delle chat, password amministrativa, avvio con Windows e stato dell'add-in in Outlook.", "Default profile, search limits, chat history, administrative password, start with Windows and add-in status in Outlook."));
+            AddPage(nav, L.T("Archivio email", "Email archive"), "\uE715", BuildArchivePage(),
+                L.T("Archivio locale cifrato della posta e, per il tuo utente, quali cassette archiviare.", "Encrypted local mail archive and, for your user, which mailboxes to archive."));
+            AddPage(nav, L.T("Manutenzione e backup", "Maintenance and backup"), "\uE74E", BuildBackupPage(),
+                L.T("Copia e ripristino di configurazione e chiavi, cartella dei dati e registro delle operazioni di questa sessione.", "Copy and restore of configuration and keys, data folder and log of the operations of this session."));
             _privacyPage = new PrivacyPage(this);
-            AddPage(nav, "Privacy e dati", "\uE72E", _privacyPage.View,
-                "Informativa sull'uscita dei dati, spazio occupato dai file dell'app, chiavi di registro e server che ricevono dati.");
-            AddPage(nav, "Informazioni", "\uE897", BuildAboutPage(),
-                "Versione, autore, licenza e componenti di terze parti con le loro licenze.");
+            AddPage(nav, L.T("Privacy e dati", "Privacy and data"), "\uE72E", _privacyPage.View,
+                L.T("Informativa sull'uscita dei dati, spazio occupato dai file dell'app, chiavi di registro e server che ricevono dati.", "Notice on data leaving Outlook, space used by the app's files, registry keys and servers that receive data."));
+            AddPage(nav, L.T("Informazioni", "About"), "\uE897", BuildAboutPage(),
+                L.T("Versione, autore, licenza e componenti di terze parti con le loro licenze.", "Version, author, license and third-party components with their licenses."));
         });
         // Filler row: without it the last entry would take the leftover height.
         nav.RowCount++;
@@ -482,13 +483,13 @@ public sealed partial class MainConfigForm : Form
 
     private static readonly Dictionary<string, string> WebActionTips = new()
     {
-        [WebSearchAction.Chat] = "Chat: la risposta può includere notizie e fatti recenti trovati sul web.",
-        [WebSearchAction.Reply] = "Bozze di risposta: la bozza può tenere conto di informazioni pubbliche aggiornate.",
-        [WebSearchAction.FollowUp] = "Follow-up: verifica sul web novità utili prima di proporre il sollecito.",
-        [WebSearchAction.Security] = "Verifica sicurezza: la ricerca web riceve l'intera richiesta pseudonimizzata, con il testo dell'email (solo a Esteso).",
-        [WebSearchAction.Actions] = "Attività e scadenze: aggiunge, a parte, avvisi e scadenze pubbliche delle aziende dei mittenti.",
-        [WebSearchAction.Briefing] = "Briefing: aggiunge notizie recenti sugli interlocutori e sugli argomenti della giornata.",
-        [WebSearchAction.Analysis] = "Analisi della posta (Cerca e analizza): integra la risposta con fonti web, citate come [W1], [W2]…"
+        [WebSearchAction.Chat] = L.T("Chat: la risposta può includere notizie e fatti recenti trovati sul web.", "Chat: the answer can include recent news and facts found on the web."),
+        [WebSearchAction.Reply] = L.T("Bozze di risposta: la bozza può tenere conto di informazioni pubbliche aggiornate.", "Reply drafts: the draft can take updated public information into account."),
+        [WebSearchAction.FollowUp] = L.T("Follow-up: verifica sul web novità utili prima di proporre il sollecito.", "Follow-up: checks the web for useful news before proposing the reminder."),
+        [WebSearchAction.Security] = L.T("Verifica sicurezza: la ricerca web riceve l'intera richiesta pseudonimizzata, con il testo dell'email (solo a Esteso).", "Security check: the web search receives the whole pseudonymized request, with the email text (Extended only)."),
+        [WebSearchAction.Actions] = L.T("Attività e scadenze: aggiunge, a parte, avvisi e scadenze pubbliche delle aziende dei mittenti.", "Tasks and deadlines: adds, separately, public notices and deadlines of the senders' companies."),
+        [WebSearchAction.Briefing] = L.T("Briefing: aggiunge notizie recenti sugli interlocutori e sugli argomenti della giornata.", "Briefing: adds recent news about the contacts and the topics of the day."),
+        [WebSearchAction.Analysis] = L.T("Analisi della posta (Cerca e analizza): integra la risposta con fonti web, citate come [W1], [W2]…", "Mail analysis (Search and analyze): adds web sources to the answer, cited as [W1], [W2]…")
     };
 
     private Control BuildGeneralPage()
@@ -497,8 +498,8 @@ public sealed partial class MainConfigForm : Form
 
         var behavior = AddGroup(stack, "Add-in Outlook");
 
-        _cmbDefaultProfile = AddRow(behavior, "Profilo predefinito:", Combo(240),
-            "Modello IA usato da tutti gli utenti nel riquadro di Outlook.");
+        _cmbDefaultProfile = AddRow(behavior, L.T("Profilo predefinito:", "Default profile:"), Combo(240),
+            L.T("Modello IA usato da tutti gli utenti nel riquadro di Outlook.", "AI model every user gets in the Outlook pane."));
         _cmbDefaultProfile.SelectedIndexChanged += (s, e) =>
         {
             if (!_refreshingList && _cmbDefaultProfile.SelectedItem is DefaultChoice choice)
@@ -509,40 +510,40 @@ public sealed partial class MainConfigForm : Form
             }
         };
 
-        AddSubheading(behavior, "Allegati nell'archivio");
-        _chkIndexAttachments = AddWide(behavior, new ThemedCheckBox { Text = "Testo degli allegati nell'indice dell'archivio", AutoSize = true },
-            "Rende cercabile anche il testo degli allegati (PDF, Office, testo); i file non vengono copiati. Spegnendola si cancellano quelle parole e i fatti derivati (i nomi dei file restano); riaccendendola Outlook le rilegge.");
+        AddSubheading(behavior, L.T("Allegati nell'archivio", "Attachments in the archive"));
+        _chkIndexAttachments = AddWide(behavior, new ThemedCheckBox { Text = L.T("Testo degli allegati nell'indice dell'archivio", "Attachment text in the archive index"), AutoSize = true },
+            L.T("Rende cercabile anche il testo degli allegati (PDF, Office, testo); i file non vengono copiati. Spegnendola si cancellano quelle parole e i fatti derivati (i nomi dei file restano); riaccendendola Outlook le rilegge.", "Makes the attachment text searchable too (PDF, Office, text); the files are not copied. Turning it off deletes those words and the derived facts (file names stay); turning it on again makes Outlook read them again."));
         _chkIndexAttachments.CheckedChanged += (s, e) =>
         {
             _config.Archive.IndexAttachmentText = _chkIndexAttachments.Checked;
             MarkDirty();
         };
 
-        _chkAttachmentOcr = AddWide(behavior, new ThemedCheckBox { Text = "OCR di scansioni e immagini allegate", AutoSize = true },
-            "Legge sul PC, con l'OCR di Windows, PDF scansionati e immagini allegate. Spenta: restano non letti e i testi già riconosciuti restano; riaccendendola vengono riletti.");
+        _chkAttachmentOcr = AddWide(behavior, new ThemedCheckBox { Text = L.T("OCR di scansioni e immagini allegate", "OCR of scans and attached images"), AutoSize = true },
+            L.T("Legge sul PC, con l'OCR di Windows, PDF scansionati e immagini allegate. Spenta: restano non letti e i testi già riconosciuti restano; riaccendendola vengono riletti.", "Reads on the PC, with Windows OCR, scanned PDFs and attached images. Off: they stay unread and the texts already recognized stay; turning it on again reads them again."));
         _chkAttachmentOcr.CheckedChanged += (s, e) => { _config.AttachmentOcr = _chkAttachmentOcr.Checked; MarkDirty(); };
 
-        AddSubheading(behavior, "Protezione della configurazione");
-        _btnManagePassword = AddRow(behavior, "Password amministrativa:", SecondaryButton("Imposta / cambia / disattiva…"),
-            "Facoltativa: chi apre questa finestra vede le impostazioni ma può cambiarle solo con la password. Se la dimentichi, «Reimposta password» la reimposta con i diritti di amministratore.");
+        AddSubheading(behavior, L.T("Protezione della configurazione", "Configuration protection"));
+        _btnManagePassword = AddRow(behavior, L.T("Password amministrativa:", "Administrative password:"), SecondaryButton(L.T("Imposta / cambia / disattiva…", "Set / change / turn off…")),
+            L.T("Facoltativa: chi apre questa finestra vede le impostazioni ma può cambiarle solo con la password. Se la dimentichi, «Reimposta password» la reimposta con i diritti di amministratore.", "Optional: whoever opens this window sees the settings but can change them only with the password. If you forget it, «Reset password» resets it with administrator rights."));
         _btnManagePassword.Click += async (s, e) => await AdminFlow.ManageAsync();
 
-        AddSubheading(behavior, "Limiti e registro");
+        AddSubheading(behavior, L.T("Limiti e registro", "Limits and log"));
         _numMaxSearch = Numeric(10, 200, 50, 10);
         _numMaxSearch.ValueChanged += (s, e) => { _config.Limits.MaxSearchItems = (int)_numMaxSearch.Value; MarkDirty(); };
         _numFollowUpDays = Numeric(1, 30, 5, 1);
         _numFollowUpDays.ValueChanged += (s, e) => { _config.Limits.FollowUpDays = (int)_numFollowUpDays.Value; MarkDirty(); };
         AddPair(behavior,
-            "Max agenda/contatti:", _numMaxSearch, "Quanti appuntamenti o contatti al massimo mostra una ricerca nel riquadro. Non limita la ricerca nella posta.",
-            "Giorni per follow-up:", _numFollowUpDays, "In Cerca e analizza → Email senza risposta: dopo quanti giorni senza risposta un'email inviata viene proposta per un sollecito.");
+            L.T("Max agenda/contatti:", "Max calendar/contacts:"), _numMaxSearch, L.T("Quanti appuntamenti o contatti al massimo mostra una ricerca nel riquadro. Non limita la ricerca nella posta.", "How many appointments or contacts at most a search in the pane shows. It does not limit the mail search."),
+            L.T("Giorni per follow-up:", "Days for follow-up:"), _numFollowUpDays, L.T("In Cerca e analizza → Email senza risposta: dopo quanti giorni senza risposta un'email inviata viene proposta per un sollecito.", "In Search and analyze → Unanswered emails: after how many days without a reply a sent email is proposed for a reminder."));
 
         _numMaxAnalysis = Numeric(50, 2000, 300, 50);
         _numMaxAnalysis.ValueChanged += (s, e) => { _config.Limits.MaxAnalysisEmails = (int)_numMaxAnalysis.Value; MarkDirty(); };
         _cmbLogLevel = Combo(130);
         _cmbLogLevel.Items.AddRange(new object[] {
-            new LogLevelItem("Verbose", "Traccia dettagliata"), new LogLevelItem("Debug", "Diagnostica"),
-            new LogLevelItem("Information", "Informazioni"), new LogLevelItem("Warning", "Avvisi"),
-            new LogLevelItem("Error", "Errori"), new LogLevelItem("Fatal", "Errori critici") });
+            new LogLevelItem("Verbose", L.T("Traccia dettagliata", "Detailed trace")), new LogLevelItem("Debug", L.T("Diagnostica", "Diagnostics")),
+            new LogLevelItem("Information", L.T("Informazioni", "Information")), new LogLevelItem("Warning", L.T("Avvisi", "Warnings")),
+            new LogLevelItem("Error", L.T("Errori", "Errors")), new LogLevelItem("Fatal", L.T("Errori critici", "Critical errors")) });
         _cmbLogLevel.SelectedIndexChanged += (s, e) =>
         {
             if (_cmbLogLevel.SelectedItem != null)
@@ -552,15 +553,15 @@ public sealed partial class MainConfigForm : Form
             }
         };
         // Own rows: with a «?» the log level did not fit the pair's second column and its button was cut at the card edge.
-        AddRow(behavior, "Lotto analisi email:", _numMaxAnalysis,
-            "In Cerca e analizza: quante email leggere a ogni passaggio prima di chiedere se continuare. Non limita la ricerca. Con un modello locale ogni email può richiedere alcuni secondi.");
-        AddRow(behavior, "Livello di log:", _cmbLogLevel,
-            "Quanto scrive il registro tecnico dell'add-in. Informazioni per l'uso normale; Diagnostica o Traccia dettagliata solo per cercare un problema: scrivono molto di più.");
+        AddRow(behavior, L.T("Lotto analisi email:", "Email analysis batch:"), _numMaxAnalysis,
+            L.T("In Cerca e analizza: quante email leggere a ogni passaggio prima di chiedere se continuare. Non limita la ricerca. Con un modello locale ogni email può richiedere alcuni secondi.", "In Search and analyze: how many emails to read at each pass before asking whether to go on. It does not limit the search. With a local model each email can take a few seconds."));
+        AddRow(behavior, L.T("Livello di log:", "Log level:"), _cmbLogLevel,
+            L.T("Quanto scrive il registro tecnico dell'add-in. Informazioni per l'uso normale; Diagnostica o Traccia dettagliata solo per cercare un problema: scrivono molto di più.", "How much the add-in's technical log writes. Information for normal use; Diagnostics or Detailed trace only to look for a problem: they write much more."));
 
-        var history = AddGroup(stack, "Storico chat");
+        var history = AddGroup(stack, L.T("Storico chat", "Chat history"));
 
-        _chkHistoryEnabled = AddWide(history, new ThemedCheckBox { Text = "Abilita memorizzazione locale dello storico chat (%LOCALAPPDATA%, cifrato)", AutoSize = true },
-            "Conserva chat e risultati delle azioni per riaprirli dallo Storico del riquadro. Sono cifrati e leggibili solo dall'utente Windows che li ha creati.");
+        _chkHistoryEnabled = AddWide(history, new ThemedCheckBox { Text = L.T("Abilita memorizzazione locale dello storico chat (%LOCALAPPDATA%, cifrato)", "Enable local storage of the chat history (%LOCALAPPDATA%, encrypted)"), AutoSize = true },
+            L.T("Conserva chat e risultati delle azioni per riaprirli dallo Storico del riquadro. Sono cifrati e leggibili solo dall'utente Windows che li ha creati.", "Keeps chats and action results to open them again from the pane's History. They are encrypted and readable only by the Windows user who created them."));
         _chkHistoryEnabled.CheckedChanged += (s, e) => { _config.History.Enabled = _chkHistoryEnabled.Checked; MarkDirty(); };
 
         _numRetentionDays = Numeric(1, 365, 90, 1);
@@ -568,31 +569,31 @@ public sealed partial class MainConfigForm : Form
         _numMaxConversations = Numeric(10, 1000, 200, 10);
         _numMaxConversations.ValueChanged += (s, e) => { _config.History.MaxConversations = (int)_numMaxConversations.Value; MarkDirty(); };
         AddPair(history,
-            "Giorni di ritenzione:", _numRetentionDays, "Dopo quanti giorni le conversazioni salvate si cancellano da sole.",
-            "Max conversazioni:", _numMaxConversations, "Quante conversazioni tenere al massimo per utente: oltre, le più vecchie si cancellano.");
+            L.T("Giorni di ritenzione:", "Retention days:"), _numRetentionDays, L.T("Dopo quanti giorni le conversazioni salvate si cancellano da sole.", "After how many days the saved conversations are deleted automatically."),
+            L.T("Max conversazioni:", "Max conversations:"), _numMaxConversations, L.T("Quante conversazioni tenere al massimo per utente: oltre, le più vecchie si cancellano.", "How many conversations to keep at most per user: beyond that, the oldest are deleted."));
 
-        var setup = AddGroup(stack, "Primo avvio");
-        var btnWizard = AddRow(setup, "Procedura guidata:", SecondaryButton("Configurazione guidata…"),
-            "Riapre la procedura guidata del primo avvio, in cinque passi: modello IA, archivio, avvio con Windows e controllo dell'add-in in Outlook.");
+        var setup = AddGroup(stack, L.T("Primo avvio", "First start"));
+        var btnWizard = AddRow(setup, L.T("Procedura guidata:", "Setup wizard:"), SecondaryButton(L.T("Configurazione guidata…", "Guided setup…")),
+            L.T("Riapre la procedura guidata del primo avvio, in cinque passi: modello IA, archivio, avvio con Windows e controllo dell'add-in in Outlook.", "Opens again the first-start wizard, in five steps: AI model, archive, start with Windows and the add-in check in Outlook."));
         btnWizard.Click += (s, e) => RunSetupWizard();
         _lblAddinState = AddRow(setup, "Add-in Outlook:", new SelectableLabel { AutoSize = true, MaximumSize = new Size(Metrics.TextWidthMedium, 0), Margin = new Padding(3, 6, 3, 6) },
-            "Se Outlook carica OnlyWorkspace per il tuo utente, letto dalle impostazioni di Windows.");
-        _btnRepairAddin = AddRow(setup, "", SecondaryButton("Ripara add-in"),
-            "Se la scheda OnlyWorkspace non compare in Outlook: la riattiva per il tuo utente e chiede a Outlook di non disattivarla più. Poi chiudi e riapri Outlook.");
+            L.T("Se Outlook carica OnlyWorkspace per il tuo utente, letto dalle impostazioni di Windows.", "Whether Outlook loads OnlyWorkspace for your user, read from the Windows settings."));
+        _btnRepairAddin = AddRow(setup, "", SecondaryButton(L.T("Ripara add-in", "Repair add-in")),
+            L.T("Se la scheda OnlyWorkspace non compare in Outlook: la riattiva per il tuo utente e chiede a Outlook di non disattivarla più. Poi chiudi e riapri Outlook.", "If the OnlyWorkspace tab does not appear in Outlook: turns it on again for your user and asks Outlook not to turn it off again. Then close and reopen Outlook."));
         _btnRepairAddin.Click += (s, e) =>
         {
             try { AddinRegistration.Repair(); }
-            catch (Exception ex) { LogActivity("Riparazione dell'add-in non riuscita: " + ex.Message); CopyableMessageBox.Show(this, "Riparazione non riuscita: " + ErrorText.For(ex), "Add-in Outlook", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            catch (Exception ex) { LogActivity(L.T("Riparazione dell'add-in non riuscita: ", "Repairing the add-in failed: ") + ex.Message); CopyableMessageBox.Show(this, L.T("Riparazione non riuscita: ", "Repair failed: ") + ErrorText.For(ex), "Add-in Outlook", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             RefreshAddinState();
         };
 
-        var tray = AddGroup(stack, "Area di notifica (utente corrente)");
+        var tray = AddGroup(stack, L.T("Area di notifica (utente corrente)", "Notification area (current user)"));
         _chkAutostart = AddWide(tray, new ThemedCheckBox
         {
-            Text = "Avvia OnlyWorkspace all'accesso a Windows, ridotto nell'area di notifica",
+            Text = L.T("Avvia OnlyWorkspace all'accesso a Windows, ridotto nell'area di notifica", "Start OnlyWorkspace when signing in to Windows, minimized to the notification area"),
             AutoSize = true,
             Checked = StartupManager.IsRunAtStartupEnabled()
-        }, "L'icona nell'area di notifica ospita il motore dell'archivio: ricerca e avvisi di spazio senza aprire questa finestra. Scrive OnlyWorkspaceTray in HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run (solo utente corrente); si applica subito, senza Salva. Chiudere la finestra la nasconde nell'area di notifica.");
+        }, L.T("L'icona nell'area di notifica ospita il motore dell'archivio: ricerca e avvisi di spazio senza aprire questa finestra. Scrive OnlyWorkspaceTray in HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run (solo utente corrente); si applica subito, senza Salva. Chiudere la finestra la nasconde nell'area di notifica.", "The notification area icon hosts the archive engine: search and space warnings without opening this window. Writes OnlyWorkspaceTray in HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run (current user only); applies at once, without Save. Closing the window hides it in the notification area."));
         _chkAutostart.CheckedChanged += (s, e) =>
         {
             if (!_isLoading && !StartupManager.SetRunAtStartup(_chkAutostart.Checked)) SyncAutostart();
@@ -606,15 +607,15 @@ public sealed partial class MainConfigForm : Form
         var page = ScrollPage(out var stack);
         _archivePage = page;
 
-        var archive = AddGroup(stack, "Archivio locale");
+        var archive = AddGroup(stack, L.T("Archivio locale", "Local archive"));
 
-        _chkArchiveEnabled = AddWide(archive, new ThemedCheckBox { Text = "Archivio locale delle email", AutoSize = true },
-            "Attiva l'archivio cifrato per utente; ognuno sceglie le cassette\nin «Le mie cassette».\nConserva corpi integrali e testi degli allegati consentiti, con ricerca\nsull'intero testo, non i file originali.\nLa raccolta richiede Outlook aperto e PC inattivo.\nLa modifica richiede Salva.");
+        _chkArchiveEnabled = AddWide(archive, new ThemedCheckBox { Text = L.T("Archivio locale delle email", "Local email archive"), AutoSize = true },
+            L.T("Attiva l'archivio cifrato per utente; ognuno sceglie le cassette\nin «Le mie cassette».\nConserva corpi integrali e testi degli allegati consentiti, con ricerca\nsull'intero testo, non i file originali.\nLa raccolta richiede Outlook aperto e PC inattivo.\nLa modifica richiede Salva.", "Turns on the archive encrypted per user; each user chooses the mailboxes\nin «My mailboxes».\nKeeps full bodies and the allowed attachment texts, with search\non the whole text, not the original files.\nCollection needs Outlook open and the PC idle.\nThe change needs Save."));
         _chkArchiveEnabled.CheckedChanged += (s, e) => { _config.Archive.Enabled = _chkArchiveEnabled.Checked; MarkDirty(); };
 
-        var mine = AddGroup(stack, "Le mie cassette");
+        var mine = AddGroup(stack, L.T("Le mie cassette", "My mailboxes"));
         _mailboxes = new MailboxAuthorizationPanel(_configService, _tips, _archiveLifetime.Token);
-        AddWide(mine, _mailboxes, "Scelte solo per il tuo utente Windows: quali cassette archiviare. Si salvano subito, senza Salva e senza diritti di amministratore.");
+        AddWide(mine, _mailboxes, L.T("Scelte solo per il tuo utente Windows: quali cassette archiviare. Si salvano subito, senza Salva e senza diritti di amministratore.", "Choices only for your Windows user: which mailboxes to archive. They are saved at once, without Save and without administrator rights."));
         page.VisibleChanged += async (s, e) => { if (page.Visible) await _mailboxes.ShowAsync(); };
 
         return page;
@@ -640,37 +641,37 @@ public sealed partial class MainConfigForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
-        var btnExportBackup = PrimaryButton("Esegui backup…");
+        var btnExportBackup = PrimaryButton(L.T("Esegui backup…", "Back up…"));
         btnExportBackup.Click += BtnExportBackup_Click;
-        Tip(btnExportBackup, "Salva in un file la configurazione e le chiavi API. Le chiavi sono cifrate per questo PC: il file si ripristina solo qui. Non contiene archivio né storico.");
-        layout.Controls.Add(ActionCard("Backup di configurazione e credenziali", "Configurazione e credenziali in un unico archivio, valido solo su questo PC.", btnExportBackup), 0, 0);
+        Tip(btnExportBackup, L.T("Salva in un file la configurazione e le chiavi API. Le chiavi sono cifrate per questo PC: il file si ripristina solo qui. Non contiene archivio né storico.", "Saves the configuration and the API keys to a file. The keys are encrypted for this PC: the file can be restored only here. It contains no archive or history."));
+        layout.Controls.Add(ActionCard(L.T("Backup di configurazione e credenziali", "Backup of configuration and credentials"), L.T("Configurazione e credenziali in un unico archivio, valido solo su questo PC.", "Configuration and credentials in a single archive, valid only on this PC."), btnExportBackup), 0, 0);
 
-        var btnImportRestore = PrimaryButton("Ripristina backup…");
+        var btnImportRestore = PrimaryButton(L.T("Ripristina backup…", "Restore backup…"));
         btnImportRestore.Kind = ButtonKind.Danger;
         btnImportRestore.Click += BtnImportRestore_Click;
-        Tip(btnImportRestore, "Sostituisce configurazione e chiavi attuali con quelle di un backup fatto su questo PC. Serve un amministratore di Windows (richiesta UAC).");
-        layout.Controls.Add(ActionCard("Ripristino da backup", "Sostituisce configurazione e credenziali attuali con quelle di un backup.", btnImportRestore), 0, 1);
+        Tip(btnImportRestore, L.T("Sostituisce configurazione e chiavi attuali con quelle di un backup fatto su questo PC. Serve un amministratore di Windows (richiesta UAC).", "Replaces the current configuration and keys with those of a backup made on this PC. A Windows administrator is needed (UAC prompt)."));
+        layout.Controls.Add(ActionCard(L.T("Ripristino da backup", "Restore from backup"), L.T("Sostituisce configurazione e credenziali attuali con quelle di un backup.", "Replaces the current configuration and credentials with those of a backup."), btnImportRestore), 0, 1);
 
-        var btnOpenFolder = _btnOpenDataFolder = SecondaryButton("Apri cartella dati");
+        var btnOpenFolder = _btnOpenDataFolder = SecondaryButton(L.T("Apri cartella dati", "Open data folder"));
         btnOpenFolder.Click += (s, e) =>
         {
             // Never a click that does nothing: a missing folder or a failed start is said in the status bar.
             if (!Directory.Exists(_configDir))
             {
-                SetStatus($"La cartella dei dati non esiste ancora: si crea al primo salvataggio ({_configDir}).", Tone.Warning);
+                SetStatus(L.T($"La cartella dei dati non esiste ancora: si crea al primo salvataggio ({_configDir}).", $"The data folder does not exist yet: it is created at the first save ({_configDir})."), Tone.Warning);
                 return;
             }
             try { Process.Start(SystemPrograms.Explorer, _configDir); }
             catch (Exception ex)
             {
-                SetStatus("Impossibile aprire la cartella dei dati: " + _configDir, Tone.Danger);
-                LogActivity("Apertura della cartella dati non riuscita: " + ex.Message);
+                SetStatus(L.T("Impossibile aprire la cartella dei dati: ", "Cannot open the data folder: ") + _configDir, Tone.Danger);
+                LogActivity(L.T("Apertura della cartella dati non riuscita: ", "Opening the data folder failed: ") + ex.Message);
             }
         };
         Tip(btnOpenFolder, $"Configurazione: {Path.Combine(_configDir, "config.json")}\nVault segreti: {Path.Combine(_configDir, "secrets.bin")}");
-        layout.Controls.Add(ActionCard("Percorsi dei dati", "Cartella con config.json e il vault cifrato secrets.bin.", btnOpenFolder), 0, 2);
+        layout.Controls.Add(ActionCard(L.T("Percorsi dei dati", "Data paths"), L.T("Cartella con config.json e il vault cifrato secrets.bin.", "Folder with config.json and the encrypted vault secrets.bin."), btnOpenFolder), 0, 2);
 
-        var logCard = new Card("Log attività") { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        var logCard = new Card(L.T("Log attività", "Activity log")) { Dock = DockStyle.Fill, Margin = Padding.Empty };
         _txtLog = Ui.SetFont(new ThemedTextBox
         {
             Multiline = true,
@@ -679,7 +680,7 @@ public sealed partial class MainConfigForm : Form
             Dock = DockStyle.Fill,
             BorderStyle = BorderStyle.None
         }, 8.5F, family: "Consolas");
-        Tip(_txtLog, "Cosa è successo da quando hai aperto questa finestra: salvataggi, prove, errori. Si può copiare; non viene salvato.");
+        Tip(_txtLog, L.T("Cosa è successo da quando hai aperto questa finestra: salvataggi, prove, errori. Si può copiare; non viene salvato.", "What happened since you opened this window: saves, tests, errors. It can be copied; it is not saved."));
         logCard.Controls.Add(_txtLog);
         layout.Controls.Add(logCard, 0, 3);
 
@@ -712,7 +713,7 @@ public sealed partial class MainConfigForm : Form
         public bool Confirm(string message, string title, string? yes = null, string? no = null) =>
             (yes == null
                 ? CopyableMessageBox.Show(_f, message, title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
-                : CopyableMessageBox.Show(_f, message, title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, yes, no ?? "Annulla")) == DialogResult.Yes;
+                : CopyableMessageBox.Show(_f, message, title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, yes, no ?? L.T("Annulla", "Cancel"))) == DialogResult.Yes;
         public Task<bool> SaveAsync() => _f.SaveActiveConfiguration();
         public void MarkDirty() => _f.MarkDirty();
         public void RestoreDirty(bool dirty) { _f._isDirty = dirty; _f.UpdateTitle(); }
@@ -742,12 +743,12 @@ public sealed partial class MainConfigForm : Form
     private void FillAboutPage(TableLayoutPanel stack)
     {
         var about = AddGroup(stack, "OnlyWorkspace");
-        AddRow(about, "Autore:", new SelectableLabel { Text = ThirdPartyComponents.Author + " · " + ThirdPartyComponents.Publisher, AutoSize = true, Margin = new Padding(3, 6, 3, 6) }, "Autore e editore.");
-        AddRow(about, "Versione:", new SelectableLabel { Text = ProductInfo.Version, AutoSize = true, Margin = new Padding(3, 6, 3, 6) }, "Versione installata.");
-        AddRow(about, "Licenza:", new SelectableLabel { Text = ThirdPartyComponents.License, AutoSize = true, Margin = new Padding(3, 6, 3, 6) }, "Le licenze dei componenti di terze parti sono in THIRD-PARTY-NOTICES.txt nella cartella di installazione.");
-        AddRow(about, "GitHub:", Link(ThirdPartyComponents.GitHubUrl, ThirdPartyComponents.GitHubUrl), "Apre il profilo GitHub dell'autore nel browser.");
+        AddRow(about, L.T("Autore:", "Author:"), new SelectableLabel { Text = ThirdPartyComponents.Author + " · " + ThirdPartyComponents.Publisher, AutoSize = true, Margin = new Padding(3, 6, 3, 6) }, L.T("Autore e editore.", "Author and publisher."));
+        AddRow(about, L.T("Versione:", "Version:"), new SelectableLabel { Text = ProductInfo.Version, AutoSize = true, Margin = new Padding(3, 6, 3, 6) }, L.T("Versione installata.", "Installed version."));
+        AddRow(about, L.T("Licenza:", "License:"), new SelectableLabel { Text = ThirdPartyComponents.License, AutoSize = true, Margin = new Padding(3, 6, 3, 6) }, L.T("Le licenze dei componenti di terze parti sono in THIRD-PARTY-NOTICES.txt nella cartella di installazione.", "The licenses of the third-party components are in THIRD-PARTY-NOTICES.txt in the installation folder."));
+        AddRow(about, "GitHub:", Link(ThirdPartyComponents.GitHubUrl, ThirdPartyComponents.GitHubUrl), L.T("Apre il profilo GitHub dell'autore nel browser.", "Opens the author's GitHub profile in the browser."));
 
-        var credits = AddGroup(stack, "Contributi");
+        var credits = AddGroup(stack, L.T("Contributi", "Contributions"));
         var metas = new List<SelectableLabel>();
         foreach (var component in ThirdPartyComponents.All)
         {
@@ -808,7 +809,7 @@ public sealed partial class MainConfigForm : Form
         link.LinkClicked += (s, e) =>
         {
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-            catch (Exception ex) { LogActivity("Apertura collegamento non riuscita: " + ex); SetStatus("Impossibile aprire il collegamento: " + ErrorText.For(ex), Tone.Danger); }
+            catch (Exception ex) { LogActivity(L.T("Apertura collegamento non riuscita: ", "Opening the link failed: ") + ex); SetStatus(L.T("Impossibile aprire il collegamento: ", "Cannot open the link: ") + ErrorText.For(ex), Tone.Danger); }
         };
         return link;
     }
@@ -843,7 +844,7 @@ public sealed partial class MainConfigForm : Form
     {
         if (_isDirty || _elevationBusy || ConfigFileDigest() == _loadedDigest) return false;
         LoadActiveConfiguration();
-        LogActivity("Configurazione ricaricata: il file era cambiato mentre la finestra era nascosta.");
+        LogActivity(L.T("Configurazione ricaricata: il file era cambiato mentre la finestra era nascosta.", "Configuration reloaded: the file changed while the window was hidden."));
         return true;
     }
 
@@ -860,23 +861,23 @@ public sealed partial class MainConfigForm : Form
         try
         {
             _config = _configService.LoadConfiguration();
-            LogActivity("Configurazione caricata con successo da: " + Path.Combine(_configDir, "config.json"));
+            LogActivity(L.T("Configurazione caricata con successo da: ", "Configuration loaded successfully from: ") + Path.Combine(_configDir, "config.json"));
         }
         catch (System.Security.Cryptography.CryptographicException ex)
         {
             // The service reads the vault together with the configuration.
-            _loadProblem = "secrets.bin (chiavi API cifrate) non è leggibile su questo PC: " + ErrorText.For(ex);
+            _loadProblem = L.T("secrets.bin (chiavi API cifrate) non è leggibile su questo PC: ", "secrets.bin (encrypted API keys) is not readable on this PC: ") + ErrorText.For(ex);
             LogActivity(_loadProblem + "\r\nDettaglio tecnico: " + ex);
             _config = FileOrDefaultConfiguration();
         }
         catch (FileNotFoundException)
         {
-            LogActivity("config.json assente: proposta una configurazione iniziale con Ollama locale.");
+            LogActivity(L.T("config.json assente: proposta una configurazione iniziale con Ollama locale.", "config.json missing: an initial configuration with local Ollama is proposed."));
             _config = DefaultConfiguration();
         }
         catch (Exception ex)
         {
-            _loadProblem = "config.json non è leggibile o non è valido: " + ErrorText.For(ex);
+            _loadProblem = L.T("config.json non è leggibile o non è valido: ", "config.json is not readable or not valid: ") + ErrorText.For(ex);
             LogActivity(_loadProblem + "\r\nDettaglio tecnico: " + ex);
             _config = FileOrDefaultConfiguration();
         }
@@ -901,8 +902,8 @@ public sealed partial class MainConfigForm : Form
         }
         catch (Exception ex)
         {
-            _loadProblem ??= "secrets.bin (chiavi API cifrate) non è leggibile su questo PC: " + ErrorText.For(ex);
-            LogActivity("Vault non leggibile: " + ex.Message);
+            _loadProblem ??= L.T("secrets.bin (chiavi API cifrate) non è leggibile su questo PC: ", "secrets.bin (encrypted API keys) is not readable on this PC: ") + ErrorText.For(ex);
+            LogActivity(L.T("Vault non leggibile: ", "Vault not readable: ") + ex.Message);
         }
 
         PopulateUiFromConfig();
@@ -912,15 +913,15 @@ public sealed partial class MainConfigForm : Form
         UpdateTitle();
 
         _requiresElevation = !ElevatedConfigWriter.CanWriteConfig(_configDir);
-        if (_requiresElevation) _btnSave.Text = "Salva (Amministratore)";
+        if (_requiresElevation) _btnSave.Text = L.T("Salva (Amministratore)", "Save (Administrator)");
         if (LoadBlocked)
         {
-            SetStatus("Configurazione non leggibile: salvataggio bloccato per non sovrascriverla. " +
-                (_fileShown ? "I valori mostrati sono quelli del file." : "Nessun valore del file è leggibile: quelli mostrati sono predefiniti."), Tone.Danger);
+            SetStatus(L.T("Configurazione non leggibile: salvataggio bloccato per non sovrascriverla. ", "Configuration not readable: saving blocked so as not to overwrite it. ") +
+                (_fileShown ? L.T("I valori mostrati sono quelli del file.", "The values shown are those of the file.") : L.T("Nessun valore del file è leggibile: quelli mostrati sono predefiniti.", "No value of the file is readable: those shown are the defaults.")), Tone.Danger);
         }
         else if (!_isLocked)
         {
-            SetStatus(_requiresElevation ? "Configurazione caricata. Il salvataggio richiede l'autorizzazione di amministratore (UAC)." : "Configurazione caricata.");
+            SetStatus(_requiresElevation ? L.T("Configurazione caricata. Il salvataggio richiede l'autorizzazione di amministratore (UAC).", "Configuration loaded. Saving needs administrator authorization (UAC).") : L.T("Configurazione caricata.", "Configuration loaded."));
         }
     }
 
@@ -934,7 +935,7 @@ public sealed partial class MainConfigForm : Form
 
     private static WorkspaceConfig DefaultConfiguration() => new()
     {
-        Profiles = new List<LlmProfileConfig> { new() { Id = "ollama-lan", DisplayName = "Ollama locale" } }
+        Profiles = new List<LlmProfileConfig> { new() { Id = "ollama-lan", DisplayName = L.T("Ollama locale", "Local Ollama") } }
     };
 
     /// <summary>preferences.json of the Windows user: the guided setup was completed or closed once.</summary>
@@ -959,7 +960,7 @@ public sealed partial class MainConfigForm : Form
         if (IsDisposed) return;
         if (SetupWizardApplier.BlockedReason(LoadBlocked, _isLocked) is { } blocked)
         {
-            CopyableMessageBox.Show(this, blocked, "Configurazione guidata", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            CopyableMessageBox.Show(this, blocked, L.T("Configurazione guidata", "Guided setup"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         var profile = SetupWizardApplier.StartingProfile(_config, Profiles);
@@ -967,7 +968,7 @@ public sealed partial class MainConfigForm : Form
             _config.Archive.Enabled, _config.Archive.IndexAttachmentText);
         var result = wizard.ShowDialog(this);
         try { _configService.SetUserFlag(GuidedSetupDone, true); }
-        catch (Exception ex) { LogActivity("Preferenza della procedura guidata non salvata: " + ex.Message); }
+        catch (Exception ex) { LogActivity(L.T("Preferenza della procedura guidata non salvata: ", "Wizard preference not saved: ") + ex.Message); }
         SyncAutostart();
         if (result != DialogResult.OK) return;
 
@@ -980,14 +981,14 @@ public sealed partial class MainConfigForm : Form
         });
         PopulateUiFromConfig();
         MarkDirty();
-        LogActivity("Procedura guidata completata: profilo '" + wizard.Profile.Id + "' su " + wizard.Profile.BaseUrl + ".");
+        LogActivity(L.T("Procedura guidata completata: profilo '", "Wizard completed: profile '") + wizard.Profile.Id + "' su " + wizard.Profile.BaseUrl + ".");
         if (!await SaveActiveConfiguration())
         {
-            SetStatus("Procedura guidata applicata ma non salvata: l'avvio automatico di Windows resta invariato. Premi Salva quando pronto.", Tone.Warning);
+            SetStatus(L.T("Procedura guidata applicata ma non salvata: l'avvio automatico di Windows resta invariato. Premi Salva quando pronto.", "Wizard applied but not saved: Windows automatic start stays unchanged. Press Save when ready."), Tone.Warning);
             return;
         }
         if (!StartupManager.SetRunAtStartup(wizard.RunAtStartup))
-            CopyableMessageBox.Show(this, "Impossibile modificare l'avvio automatico di Windows.", "Avvio automatico", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            CopyableMessageBox.Show(this, L.T("Impossibile modificare l'avvio automatico di Windows.", "Cannot change Windows automatic start."), L.T("Avvio automatico", "Automatic start"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         SyncAutostart();
     }
 
@@ -996,11 +997,11 @@ public sealed partial class MainConfigForm : Form
     {
         if (!LoadBlocked || IsDisposed) return;
         var choice = CopyableMessageBox.Show(this,
-            _loadProblem + "\n\nPer non perdere la configurazione esistente il salvataggio è bloccato. Cartella: " + _configDir +
-            "\n\n• Ripristina backup: sostituisce i file con un backup valido.\n• Nuova configurazione: copia i file attuali in " + InvalidCopyRoot() +
-            " e consente di salvarne una nuova (le chiavi API vanno reinserite).\n• Sola lettura: lascia tutto invariato.",
-            "Configurazione non leggibile", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning,
-            "Ripristina backup…", "Nuova configurazione", "Sola lettura");
+            _loadProblem + L.T("\n\nPer non perdere la configurazione esistente il salvataggio è bloccato. Cartella: ", "\n\nTo avoid losing the existing configuration, saving is blocked. Folder: ") + _configDir +
+            L.T("\n\n• Ripristina backup: sostituisce i file con un backup valido.\n• Nuova configurazione: copia i file attuali in ", "\n\n• Restore backup: replaces the files with a valid backup.\n• New configuration: copies the current files to ") + InvalidCopyRoot() +
+            L.T(" e consente di salvarne una nuova (le chiavi API vanno reinserite).\n• Sola lettura: lascia tutto invariato.", " and lets you save a new one (the API keys must be entered again).\n• Read-only: leaves everything unchanged."),
+            L.T("Configurazione non leggibile", "Configuration not readable"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning,
+            L.T("Ripristina backup…", "Restore backup…"), L.T("Nuova configurazione", "New configuration"), L.T("Sola lettura", "Read-only"));
         if (choice == DialogResult.Yes) BtnImportRestore_Click(this, EventArgs.Empty);
         else if (choice == DialogResult.No) StartNewConfiguration();
     }
@@ -1031,13 +1032,13 @@ public sealed partial class MainConfigForm : Form
             }
             _btnSave.Enabled = !_isLocked;
             MarkDirty();
-            SetStatus("Nuova configurazione: i file precedenti sono copiati in " + copy + ". Salva per applicarla.", Tone.Warning);
-            LogActivity("File non leggibili copiati in: " + copy);
+            SetStatus(L.T("Nuova configurazione: i file precedenti sono copiati in ", "New configuration: the earlier files are copied to ") + copy + L.T(". Salva per applicarla.", ". Save to apply it."), Tone.Warning);
+            LogActivity(L.T("File non leggibili copiati in: ", "Unreadable files copied to: ") + copy);
         }
         catch (Exception ex)
         {
-            LogActivity("Copia configurazione non riuscita: " + ex);
-            CopyableMessageBox.Show(this, "Impossibile copiare i file attuali: " + ErrorText.For(ex), "Nuova configurazione", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            LogActivity(L.T("Copia configurazione non riuscita: ", "Copying the configuration failed: ") + ex);
+            CopyableMessageBox.Show(this, L.T("Impossibile copiare i file attuali: ", "Cannot copy the current files: ") + ErrorText.For(ex), L.T("Nuova configurazione", "New configuration"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -1081,7 +1082,7 @@ public sealed partial class MainConfigForm : Form
         }
     }
 
-    private const string WebNotChecked = "Da verificare";
+    private static string WebNotChecked => L.T("Da verificare", "To check");
 
     private readonly DiagnosisRun _diagnosis = new();
     internal Func<LlmProfileConfig, string?, ILlmClient>? ConnectionClientFactory;
@@ -1110,7 +1111,7 @@ public sealed partial class MainConfigForm : Form
         var validation = ConfigurationValidator.Validate(_config, _vault.GetSecret);
         if (!validation.IsValid)
         {
-            CopyableMessageBox.Show(this, SaveMessages.ValidationFailed(validation.Errors), "Validazione non riuscita", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            CopyableMessageBox.Show(this, SaveMessages.ValidationFailed(validation.Errors), L.T("Validazione non riuscita", "Validation failed"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             ShowIssue(validation.Issues[0]);
             return false;
         }
@@ -1121,19 +1122,19 @@ public sealed partial class MainConfigForm : Form
         if (ConfigFileDigest() != _loadedDigest)
         {
             var choice = ConfigChangedChoice?.Invoke() ?? CopyableMessageBox.Show(this,
-                "config.json è stato modificato da un altro programma o da un'altra finestra dopo che questa lo ha letto " +
-                "(ad esempio un consenso ritirato). Salvando ora quelle modifiche andrebbero perse.\n\n" +
-                "• Ricarica: mostra il file attuale e scarta le modifiche di questa finestra.\n" +
-                "• Sovrascrivi: salva comunque i valori di questa finestra.\n• Annulla: non salva.",
-                "Configurazione cambiata", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, "Ricarica", "Sovrascrivi", "Annulla");
+                L.T("config.json è stato modificato da un altro programma o da un'altra finestra dopo che questa lo ha letto ", "config.json was changed by another program or another window after this one read it ") +
+                L.T("(ad esempio un consenso ritirato). Salvando ora quelle modifiche andrebbero perse.\n\n", "(for example a withdrawn consent). Saving now would lose those changes.\n\n") +
+                L.T("• Ricarica: mostra il file attuale e scarta le modifiche di questa finestra.\n", "• Reload: shows the current file and discards the changes of this window.\n") +
+                L.T("• Sovrascrivi: salva comunque i valori di questa finestra.\n• Annulla: non salva.", "• Overwrite: saves the values of this window anyway.\n• Cancel: does not save."),
+                L.T("Configurazione cambiata", "Configuration changed"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, L.T("Ricarica", "Reload"), L.T("Sovrascrivi", "Overwrite"), L.T("Annulla", "Cancel"));
             if (choice == DialogResult.Yes)
             {
                 LoadActiveConfiguration();
-                LogActivity("Salvataggio annullato: ricaricata la configurazione modificata altrove.");
+                LogActivity(L.T("Salvataggio annullato: ricaricata la configurazione modificata altrove.", "Save cancelled: reloaded the configuration changed elsewhere."));
                 return false;
             }
             if (choice != DialogResult.No) return false;
-            LogActivity("[AVVISO] config.json era cambiato altrove: sovrascritto su scelta dell'utente.");
+            LogActivity(L.T("[AVVISO] config.json era cambiato altrove: sovrascritto su scelta dell'utente.", "[WARNING] config.json had changed elsewhere: overwritten by the user's choice."));
         }
         try
         {
@@ -1146,7 +1147,7 @@ public sealed partial class MainConfigForm : Form
                 catch (UnauthorizedAccessException)
                 {
                     _requiresElevation = true;
-                    _btnSave.Text = "Salva (Amministratore)";
+                    _btnSave.Text = L.T("Salva (Amministratore)", "Save (Administrator)");
                 }
             }
 
@@ -1162,14 +1163,14 @@ public sealed partial class MainConfigForm : Form
 
             var saved = SaveMessages.Saved(validation.Warnings, DateTime.Now);
             SetStatus(saved.Text, saved.Tone);
-            LogActivity("Configurazione salvata con successo in: " + configPath);
+            LogActivity(L.T("Configurazione salvata con successo in: ", "Configuration saved successfully to: ") + configPath);
             return true;
         }
         catch (Exception ex)
         {
-            CopyableMessageBox.Show(this, "Salvataggio non riuscito: " + ErrorText.For(ex), "Salvataggio", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            SetStatus("Salvataggio non riuscito.", Tone.Danger);
-            LogActivity("Errore salvataggio: " + ex.Message);
+            CopyableMessageBox.Show(this, L.T("Salvataggio non riuscito: ", "Saving failed: ") + ErrorText.For(ex), L.T("Salvataggio", "Saving"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+            SetStatus(L.T("Salvataggio non riuscito.", "Saving failed."), Tone.Danger);
+            LogActivity(L.T("Errore salvataggio: ", "Save error: ") + ex.Message);
             return false;
         }
     }
@@ -1192,7 +1193,7 @@ public sealed partial class MainConfigForm : Form
             else
                 ConfigurationBackupService.SaveConfiguration(stagingDir, _config, _vault);
 
-            SetStatus("In attesa dell'autorizzazione di amministratore...");
+            SetStatus(L.T("In attesa dell'autorizzazione di amministratore...", "Waiting for administrator authorization..."));
             var result = await RunElevatedAsync(
                 "apply-staged " + ElevatedConfigWriter.Quote(stagingDir) + " " + ElevatedConfigWriter.Quote(_configDir) + " " +
                 ConfigurationBackupService.StagedDigest(Path.Combine(stagingDir, "config.json")) + " " +
@@ -1207,7 +1208,7 @@ public sealed partial class MainConfigForm : Form
                     try { ConfigurationBackupService.PublishStandardVault(pendingVault, vaultPath); }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
-                        LogActivity("Le chiavi aggiornate restano attive nella copia cifrata associata alla configurazione: " + pendingVault +
+                        LogActivity(L.T("Le chiavi aggiornate restano attive nella copia cifrata associata alla configurazione: ", "The updated keys stay active in the encrypted copy tied to the configuration: ") + pendingVault +
                             ". Dettaglio: " + ErrorText.For(ex));
                     }
                 }
@@ -1217,14 +1218,14 @@ public sealed partial class MainConfigForm : Form
             if (result.Cancelled)
             {
                 cancelled = true;
-                SetStatus("Salvataggio annullato: autorizzazione amministratore non concessa.", Tone.Warning);
-                LogActivity("Salvataggio annullato dall'utente (UAC).");
+                SetStatus(L.T("Salvataggio annullato: autorizzazione amministratore non concessa.", "Save cancelled: administrator authorization not granted."), Tone.Warning);
+                LogActivity(L.T("Salvataggio annullato dall'utente (UAC).", "Save cancelled by the user (UAC)."));
             }
             else
             {
-                CopyableMessageBox.Show(this, "Errore durante il salvataggio:\n" + result.Message, "Errore", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                SetStatus("Salvataggio non riuscito.", Tone.Danger);
-                LogActivity("Errore salvataggio elevato: " + result.Message);
+                CopyableMessageBox.Show(this, L.T("Errore durante il salvataggio:\n", "Error while saving:\n") + result.Message, L.T("Errore", "Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                SetStatus(L.T("Salvataggio non riuscito.", "Saving failed."), Tone.Danger);
+                LogActivity(L.T("Errore salvataggio elevato: ", "Elevated save error: ") + result.Message);
             }
             return false;
         }
@@ -1255,7 +1256,7 @@ public sealed partial class MainConfigForm : Form
 
     private async Task<ElevatedConfigWriter.ElevationResult> RunElevatedAsync(string arguments, string? resultDir)
     {
-        if (_elevationBusy) return new ElevatedConfigWriter.ElevationResult { Message = "Un'operazione amministrativa è già in corso." };
+        if (_elevationBusy) return new ElevatedConfigWriter.ElevationResult { Message = L.T("Un'operazione amministrativa è già in corso.", "An administrative operation is already in progress.") };
         _elevationBusy = true;
         var enabled = new Dictionary<Control, bool>();
         void Disable(Control parent)
@@ -1269,12 +1270,12 @@ public sealed partial class MainConfigForm : Form
         }
         Disable(this);
         UseWaitCursor = true;
-        SetStatus("In attesa dell'autorizzazione di amministratore…", Tone.Warning, StatusLight.Waiting);
+        SetStatus(L.T("In attesa dell'autorizzazione di amministratore…", "Waiting for administrator authorization…"), Tone.Warning, StatusLight.Waiting);
         try
         {
             var result = await _elevatedWriter(arguments, resultDir);
             if (!IsDisposed && !string.IsNullOrEmpty(result.TechnicalDetail))
-                LogActivity("Dettaglio tecnico dell'operazione amministrativa: " + result.TechnicalDetail);
+                LogActivity(L.T("Dettaglio tecnico dell'operazione amministrativa: ", "Technical detail of the administrative operation: ") + result.TechnicalDetail);
             return result;
         }
         finally
@@ -1304,7 +1305,7 @@ public sealed partial class MainConfigForm : Form
         _btnSave.Enabled = !locked && !LoadBlocked;
         _btnUnlock.Visible = locked;
         _btnResetPassword.Visible = _adminPassword.Enabled;
-        if (locked) SetStatus("Configurazione in sola lettura: inserire la password amministrativa.", Tone.Warning);
+        if (locked) SetStatus(L.T("Configurazione in sola lettura: inserire la password amministrativa.", "Configuration read-only: enter the administrative password."), Tone.Warning);
     }
 
     private void LockInputs(Control root)
@@ -1389,10 +1390,10 @@ public sealed partial class MainConfigForm : Form
         {
             var res = CopyableMessageBox.Show(
                 this,
-                "Ci sono modifiche non salvate alla configurazione.\n\nVuoi salvarle prima di chiudere la finestra? «Non salvare» le annulla.",
-                "Modifiche non salvate",
+                L.T("Ci sono modifiche non salvate alla configurazione.\n\nVuoi salvarle prima di chiudere la finestra? «Non salvare» le annulla.", "There are unsaved changes to the configuration.\n\nDo you want to save them before closing the window? «Don't save» discards them."),
+                L.T("Modifiche non salvate", "Unsaved changes"),
                 MessageBoxButtons.YesNoCancel,
-                MessageBoxIcon.Question, "Salva", "Non salvare", "Annulla");
+                MessageBoxIcon.Question, L.T("Salva", "Save"), L.T("Non salvare", "Don't save"), L.T("Annulla", "Cancel"));
 
             if (res == DialogResult.Yes)
             {
@@ -1430,7 +1431,7 @@ public sealed partial class MainConfigForm : Form
         catch (Exception ex)
         {
             // Nothing may escape a fire-and-forget task: the window stays open with its edits and the reason is logged.
-            if (!IsDisposed) { SetStatus("Salvataggio non riuscito.", Tone.Danger); LogActivity("Errore salvataggio alla chiusura: " + ex.Message); }
+            if (!IsDisposed) { SetStatus(L.T("Salvataggio non riuscito.", "Saving failed."), Tone.Danger); LogActivity(L.T("Errore salvataggio alla chiusura: ", "Error saving on close: ") + ex.Message); }
         }
         finally { _closeSavePending = false; }
         if (saved && !IsDisposed)
@@ -1474,18 +1475,18 @@ public sealed partial class MainConfigForm : Form
 
     /// <summary>PDF and backup read the saved files: with edits pending, say they are left out.</summary>
     private bool ConfirmSavedFilesOnly(string what) => !_isDirty || CopyableMessageBox.Show(this,
-        what + " usa i file salvati: le modifiche non ancora salvate non sono incluse.\n\nProseguire comunque?",
-        "Modifiche non salvate", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
+        what + L.T(" usa i file salvati: le modifiche non ancora salvate non sono incluse.\n\nProseguire comunque?", " uses the saved files: changes not saved yet are not included.\n\nContinue anyway?"),
+        L.T("Modifiche non salvate", "Unsaved changes"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
 
     private void BtnExportBackup_Click(object? sender, EventArgs e)
     {
-        if (!ConfirmSavedFilesOnly("Il backup")) return;
+        if (!ConfirmSavedFilesOnly(L.T("Il backup", "The backup"))) return;
         try
         {
             using var sfd = new SaveFileDialog
             {
-                Title = "Esporta il backup della configurazione OnlyWorkspace",
-                Filter = "Archivio Backup OnlyWorkspace (*.owbak)|*.owbak|Archivio ZIP (*.zip)|*.zip|Tutti i file (*.*)|*.*",
+                Title = L.T("Esporta il backup della configurazione OnlyWorkspace", "Export the OnlyWorkspace configuration backup"),
+                Filter = L.T("Archivio Backup OnlyWorkspace (*.owbak)|*.owbak|Archivio ZIP (*.zip)|*.zip|Tutti i file (*.*)|*.*", "OnlyWorkspace backup archive (*.owbak)|*.owbak|ZIP archive (*.zip)|*.zip|All files (*.*)|*.*"),
                 FileName = $"OnlyWorkspace_Backup_{DateTime.Now:yyyyMMdd_HHmm}.owbak",
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
                 RestoreDirectory = true,
@@ -1496,14 +1497,14 @@ public sealed partial class MainConfigForm : Form
             if (sfd.ShowDialog(this) == DialogResult.OK)
             {
                 ConfigurationBackupService.CreateBackup(_configDir, sfd.FileName);
-                LogActivity("Backup esportato con successo in: " + sfd.FileName);
-                CopyableMessageBox.Show(this, "Backup completato con successo!\n\nFile: " + sfd.FileName, "Backup completato", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                LogActivity(L.T("Backup esportato con successo in: ", "Backup exported successfully to: ") + sfd.FileName);
+                CopyableMessageBox.Show(this, L.T("Backup completato con successo!\n\nFile: ", "Backup completed successfully!\n\nFile: ") + sfd.FileName, L.T("Backup completato", "Backup completed"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
         catch (Exception ex)
         {
-            CopyableMessageBox.Show(this, "Backup non riuscito: " + ErrorText.For(ex), "Backup", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            LogActivity("Errore creazione backup: " + ex.Message);
+            CopyableMessageBox.Show(this, L.T("Backup non riuscito: ", "Backup failed: ") + ErrorText.For(ex), "Backup", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            LogActivity(L.T("Errore creazione backup: ", "Error creating the backup: ") + ex.Message);
         }
     }
 
@@ -1513,16 +1514,16 @@ public sealed partial class MainConfigForm : Form
         {
             using var ofd = new OpenFileDialog
             {
-                Title = "Seleziona Archivio Backup OnlyWorkspace",
-                Filter = "Archivio Backup (*.owbak;*.zip)|*.owbak;*.zip|Tutti i file (*.*)|*.*",
+                Title = L.T("Seleziona Archivio Backup OnlyWorkspace", "Select OnlyWorkspace backup archive"),
+                Filter = L.T("Archivio Backup (*.owbak;*.zip)|*.owbak;*.zip|Tutti i file (*.*)|*.*", "Backup archive (*.owbak;*.zip)|*.owbak;*.zip|All files (*.*)|*.*"),
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
                 RestoreDirectory = true,
                 AutoUpgradeEnabled = true,
                 CheckFileExists = true
             };
 
-            if (_isDirty && CopyableMessageBox.Show(this, "Le modifiche non salvate andranno perse con il ripristino. Continuare?",
-                    "Modifiche non salvate", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            if (_isDirty && CopyableMessageBox.Show(this, L.T("Le modifiche non salvate andranno perse con il ripristino. Continuare?", "Unsaved changes will be lost with the restore. Continue?"),
+                    L.T("Modifiche non salvate", "Unsaved changes"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
 
             if (ofd.ShowDialog(this) == DialogResult.OK)
@@ -1532,8 +1533,8 @@ public sealed partial class MainConfigForm : Form
 
                 var confirm = CopyableMessageBox.Show(
                     this,
-                    "Il ripristino sovrascriverà la configurazione e i segreti attuali.\nVuoi procedere?",
-                    "Conferma ripristino",
+                    L.T("Il ripristino sovrascriverà la configurazione e i segreti attuali.\nVuoi procedere?", "The restore will overwrite the current configuration and secrets.\nDo you want to proceed?"),
+                    L.T("Conferma ripristino", "Confirm restore"),
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Warning);
 
@@ -1543,22 +1544,22 @@ public sealed partial class MainConfigForm : Form
                     if (restore.Outcome != RestoreOutcome.Completed)
                     {
                         if (restore.Outcome == RestoreOutcome.Cancelled)
-                            SetStatus("Ripristino annullato: autorizzazione amministratore non concessa.", Tone.Warning);
+                            SetStatus(L.T("Ripristino annullato: autorizzazione amministratore non concessa.", "Restore cancelled: administrator authorization not granted."), Tone.Warning);
                         else
-                            CopyableMessageBox.Show(this, "Ripristino non riuscito: " + restore.Message, "Ripristino", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                        LogActivity("Ripristino non eseguito: " + restore.Message);
+                            CopyableMessageBox.Show(this, L.T("Ripristino non riuscito: ", "Restore failed: ") + restore.Message, L.T("Ripristino", "Restore"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        LogActivity(L.T("Ripristino non eseguito: ", "Restore not run: ") + restore.Message);
                         return;
                     }
-                    LogActivity("Ripristino completato con successo da: " + ofd.FileName);
+                    LogActivity(L.T("Ripristino completato con successo da: ", "Restore completed successfully from: ") + ofd.FileName);
                     LoadActiveConfiguration();
-                    CopyableMessageBox.Show(this, "Ripristino completato con successo!\nLa configurazione attiva è stata aggiornata.", "Ripristino completato", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    CopyableMessageBox.Show(this, L.T("Ripristino completato con successo!\nLa configurazione attiva è stata aggiornata.", "Restore completed successfully!\nThe active configuration was updated."), L.T("Ripristino completato", "Restore completed"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
         }
         catch (Exception ex)
         {
-            CopyableMessageBox.Show(this, "Ripristino non riuscito: " + ErrorText.For(ex), "Ripristino", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            LogActivity("Errore ripristino backup: " + ex.Message);
+            CopyableMessageBox.Show(this, L.T("Ripristino non riuscito: ", "Restore failed: ") + ErrorText.For(ex), L.T("Ripristino", "Restore"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+            LogActivity(L.T("Errore ripristino backup: ", "Error restoring the backup: ") + ex.Message);
         }
     }
 
@@ -1762,7 +1763,7 @@ public sealed partial class MainConfigForm : Form
         bool stretches = (cell.Anchor & AnchorStyles.Right) != 0;
         if (!stretches && cell is not FlowLayoutPanel) cell = Inline(cell);
         if (cell is FlowLayoutPanel helpCell && label.Length > 0 && tip.Length > 100)
-            helpCell.Controls.Add(ContextHelp.Button(this, label.TrimEnd(':').Length > 0 ? label.TrimEnd(':') : "Dettagli", () => tip, _tips));
+            helpCell.Controls.Add(ContextHelp.Button(this, label.TrimEnd(':').Length > 0 ? label.TrimEnd(':') : L.T("Dettagli", "Details"), () => tip, _tips));
         grid.Controls.Add(cell, column + 1, row);
         if (span > 1) grid.SetColumnSpan(cell, span);
     }
@@ -1786,7 +1787,7 @@ public sealed partial class MainConfigForm : Form
         Control shown = field;
         // A long label stays behind a «?», with a short line visible beside it.
         if (field is SelectableLabel && field.Text.Length > 100)
-            shown = LeadWithHelp(lead ?? LeadOf(field.Text), "Informazioni", () => field.Text);
+            shown = LeadWithHelp(lead ?? LeadOf(field.Text), L.T("Informazioni", "About"), () => field.Text);
         grid.Controls.Add(shown, 0, row);
         grid.SetColumnSpan(shown, grid.ColumnCount);
         Tip(field, tip);

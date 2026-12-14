@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Core.Validation;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Models;
 
@@ -19,9 +20,9 @@ public static class ServiceRegions
 {
     public static string Label(ServiceRegion region) => region switch
     {
-        ServiceRegion.Eu => "UE",
-        ServiceRegion.NonEu => "Non UE",
-        _ => "Non specificata"
+        ServiceRegion.Eu => L.T("UE", "EU"),
+        ServiceRegion.NonEu => L.T("Non UE", "Non-EU"),
+        _ => L.T("Non specificata", "Not specified")
     };
 }
 

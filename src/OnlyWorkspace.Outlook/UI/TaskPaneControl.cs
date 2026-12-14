@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using OnlyWorkspace.Infrastructure.Logging;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -191,7 +192,7 @@ public class TaskPaneControl : UserControl
             if (IsDisposed || generation != _generation) return;
             OnlyWorkspaceLog.Logger.Error(ex, "Failed to initialize WebView2 in TaskPaneControl");
             ReleaseWebView();
-            ShowFatalMessage("Impossibile caricare Microsoft Edge WebView2.\nVerificare che il runtime sia installato. Se il problema continua, consultare il log.");
+            ShowFatalMessage(L.T("Impossibile caricare Microsoft Edge WebView2.\nVerificare che il runtime sia installato. Se il problema continua, consultare il log.", "Cannot load Microsoft Edge WebView2.\nCheck that the runtime is installed. If the problem persists, check the log."));
         }
     }
 
@@ -211,7 +212,7 @@ public class TaskPaneControl : UserControl
                 BorderStyle = BorderStyle.None,
                 ScrollBars = ScrollBars.Vertical
             };
-            var retry = new Button { Text = "Riprova a caricare il pannello", Dock = DockStyle.Bottom, AutoSize = true };
+            var retry = new Button { Text = L.T("Riprova a caricare il pannello", "Try loading the pane again"), Dock = DockStyle.Bottom, AutoSize = true };
             retry.Click += async (_, _) =>
             {
                 if (_initStarted || _browserRecoveryPending) return;

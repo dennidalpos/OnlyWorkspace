@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using OnlyWorkspace.Core.Security;
 using OnlyWorkspace.Infrastructure.Logging;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.Services;
 
@@ -45,7 +46,7 @@ public sealed class AttachmentCopies
                 AttachmentCopies? more;
                 using (UiThreadWatch.Activity("attachment copy")) more = copyMore(first.Directory, next);
                 if (more == null || more.All.Count != first.All.Count || !more.All.Select(a => a.Name).SequenceEqual(first.All.Select(a => a.Name)))
-                    throw new InvalidOperationException("L'email è cambiata durante la lettura degli allegati; riprovare.");
+                    throw new InvalidOperationException(L.T("L'email è cambiata durante la lettura degli allegati; riprovare.", "The email changed while its attachments were being read; try again."));
                 // What this call found while copying belongs to the facts the caller holds.
                 for (int i = 0; i < more.All.Count; i++)
                 {

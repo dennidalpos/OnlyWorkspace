@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using OnlyWorkspace.Core.Archive;
 using OnlyWorkspace.Infrastructure.Archive;
 using OnlyWorkspace.Infrastructure.Logging;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -18,12 +19,12 @@ public sealed class ArchiveSearchForm : Form
     private const int PageSize = 50;
     private readonly ThemedComboBox _profiles = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 240 };
     // No label precedes it: the cue banner is not a name for screen readers.
-    private readonly ThemedTextBox _query = new() { Width = 320, Anchor = AnchorStyles.Left | AnchorStyles.Right, AccessibleName = "Cerca nell'archivio" };
-    private readonly ThemedTextBox _amountMin = new() { Width = 105, Name = "FactAmountMin", AccessibleName = "Importo minimo" };
-    private readonly ThemedTextBox _amountMax = new() { Width = 105, Name = "FactAmountMax", AccessibleName = "Importo massimo" };
-    private readonly ThemedTextBox _currency = new() { Width = 60, Name = "FactCurrency", AccessibleName = "Valuta" };
-    private readonly DateFilterBox _dueFrom = new("FactDueFrom", "Scadenza dal");
-    private readonly DateFilterBox _dueTo = new("FactDueTo", "Scadenza al");
+    private readonly ThemedTextBox _query = new() { Width = 320, Anchor = AnchorStyles.Left | AnchorStyles.Right, AccessibleName = L.T("Cerca nell'archivio", "Search the archive") };
+    private readonly ThemedTextBox _amountMin = new() { Width = 105, Name = "FactAmountMin", AccessibleName = L.T("Importo minimo", "Minimum amount") };
+    private readonly ThemedTextBox _amountMax = new() { Width = 105, Name = "FactAmountMax", AccessibleName = L.T("Importo massimo", "Maximum amount") };
+    private readonly ThemedTextBox _currency = new() { Width = 60, Name = "FactCurrency", AccessibleName = L.T("Valuta", "Currency") };
+    private readonly DateFilterBox _dueFrom = new("FactDueFrom", L.T("Scadenza dal", "Deadline from"));
+    private readonly DateFilterBox _dueTo = new("FactDueTo", L.T("Scadenza al", "Deadline to"));
     private const int StatusRefreshMs = 5000;
     private readonly DataGridView _results = Grid();
     // Same figures as the Stato screen of the Outlook pane (ArchiveMetrics).
@@ -33,18 +34,18 @@ public sealed class ArchiveSearchForm : Form
     private readonly System.Windows.Forms.Timer _statusTimer = new() { Interval = StatusRefreshMs };
     private readonly ToolTip _tips = new() { AutoPopDelay = 20000, InitialDelay = 400, ReshowDelay = 100 };
     private readonly ThemedTextBox _preview = new() { Multiline = true, ReadOnly = true, Dock = DockStyle.Fill, ScrollBars = ScrollBars.Vertical, WordWrap = true };
-    private readonly FlatButton _next = Command("Successivi ›");
+    private readonly FlatButton _next = Command(L.T("Successivi ›", "Next ›"));
     private readonly FlatButton _previous = Command("‹ Precedenti");
-    private readonly FlatButton _pause = Command("Pausa");
-    private readonly FlatButton _original = Command("Recupera testo originale");
-    private readonly FlatButton _flow = Command("Ricostruisci la pratica");
-    private readonly FlatButton _cancel = Command("Annulla recupero");
-    private readonly FlatButton _sync = Command("Aggiorna da Outlook");
-    private readonly Label _searchStatus = new SelectableLabel { AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, 4, 0, 6), Text = "Scegli un profilo e cerca nell'archivio." };
-    private readonly Label _maintenanceStatus = new SelectableLabel { AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, 2, 0, 0), Text = "Nessuna manutenzione in corso." };
+    private readonly FlatButton _pause = Command(L.T("Pausa", "Pause"));
+    private readonly FlatButton _original = Command(L.T("Recupera testo originale", "Retrieve original text"));
+    private readonly FlatButton _flow = Command(L.T("Ricostruisci la pratica", "Rebuild the case"));
+    private readonly FlatButton _cancel = Command(L.T("Annulla recupero", "Cancel retrieval"));
+    private readonly FlatButton _sync = Command(L.T("Aggiorna da Outlook", "Update from Outlook"));
+    private readonly Label _searchStatus = new SelectableLabel { AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, 4, 0, 6), Text = L.T("Scegli un profilo e cerca nell'archivio.", "Choose a profile and search the archive.") };
+    private readonly Label _maintenanceStatus = new SelectableLabel { AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, 2, 0, 0), Text = L.T("Nessuna manutenzione in corso.", "No maintenance in progress.") };
     // Pages without the system tab strip: the themed bar above switches them.
     private readonly TabControl _tabs = new PageHost { Dock = DockStyle.Fill, Appearance = TabAppearance.Buttons, SizeMode = TabSizeMode.Fixed, ItemSize = new Size(0, 1), TabStop = false, Margin = Padding.Empty };
-    private readonly SegmentedBar _sections = new("Ricerca", "Stato e sincronizzazione", "Manutenzione");
+    private readonly SegmentedBar _sections = new(L.T("Ricerca", "Search"), L.T("Stato e sincronizzazione", "Status and sync"), L.T("Manutenzione", "Maintenance"));
     private readonly SplitContainer _searchSplit = new() { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterWidth = 8 };
     private readonly CancellationTokenSource _lifetime = new();
     private readonly List<Control> _commands = new();
@@ -69,41 +70,41 @@ public sealed class ArchiveSearchForm : Form
     internal ArchiveSearchForm(bool refreshOnShow, string? archiveDirectory)
     {
         _archiveDirectory = archiveDirectory;
-        Text = "OnlyWorkspace – Ricerca e sincronizzazione archivio";
+        Text = L.T("OnlyWorkspace – Ricerca e sincronizzazione archivio", "OnlyWorkspace – Archive search and sync");
         Icon = Services.AppIconHelper.GetAppIcon();
         Font = new Font("Segoe UI", 9F);
         Size = new Size(1000, 720);
         MinimumSize = Metrics.SearchWindowMin;
-        _sync.AccessibleDescription = "Avvia un nuovo controllo delle cassette quando Outlook è aperto";
+        _sync.AccessibleDescription = L.T("Avvia un nuovo controllo delle cassette quando Outlook è aperto", "Start a new check of the mailboxes when Outlook is open");
         _cancel.Enabled = false;
-        var search = Command("Cerca");
+        var search = Command(L.T("Cerca", "Search"));
         search.Kind = ButtonKind.Primary;
         search.MinimumSize = new Size(Metrics.ButtonMinWidth, Metrics.ButtonHeight);
-        var refresh = Command("Aggiorna stato");
-        var optimize = Command("Ottimizza indice");
+        var refresh = Command(L.T("Aggiorna stato", "Refresh status"));
+        var optimize = Command(L.T("Ottimizza indice", "Optimize index"));
         // Not destructive (nothing is deleted, the archive only pauses): red is kept for actions that lose data.
-        var compact = Command("Compatta database");
+        var compact = Command(L.T("Compatta database", "Compact database"));
         _commands.AddRange(new Control[] { _profiles, _query, search, _previous, _next, refresh, _sync, optimize, compact, _pause, _original, _flow, _cancel });
         foreach (var (control, tip) in new (Control, string)[]
         {
-            (_profiles, "Ogni profilo di Outlook ha un proprio archivio: scegli quello in cui cercare e di cui vedere lo stato."),
-            (_query, "Parole del testo, dell'oggetto o del mittente. Cerca nell'archivio di questo PC, anche con Outlook chiuso; Invio avvia la ricerca."),
-            (search, "Cerca le parole nell'archivio del profilo scelto. Non invia nulla a servizi esterni."),
-            (_previous, "Risultati precedenti della stessa ricerca."),
-            (_next, "Altri risultati della stessa ricerca."),
-            (_results, "Email trovate nell'archivio. Selezionane una per vederne l'anteprima; «Copertura» dice se il testo è stato indicizzato."),
-            (_preview, "Anteprima dell'email selezionata o, dopo «Recupera testo originale», il testo integrale acquisito."),
-            (_original, "Mostra il testo acquisito anche a Outlook chiuso; se manca lo richiede a Outlook."),
-            (_flow, "Mostra in ordine di data le email collegate a quella selezionata (stessa conversazione o risposte)."),
-            (_cancel, "Annulla il recupero del testo originale in corso."),
-            (refresh, "Rilegge subito i numeri dell'archivio (si aggiornano comunque ogni 5 secondi)."),
-            (_sync, "Chiede a Outlook, se aperto, un nuovo controllo delle cassette: email nuove, spostate o eliminate."),
-            (_pause, "Sospende o riprende la lettura delle cassette in background. La ricerca resta disponibile."),
-            (_metrics, "Numeri dell'archivio: email lette, testi indicizzati, spazio su disco. Gli stessi del pannello Stato del riquadro."),
-            (_stores, "Una riga per cassetta di Outlook: quante email sono archiviate, quanto testo è indicizzato e l'ultimo controllo completo."),
-            (optimize, "Riorganizza l'indice di ricerca per renderlo più rapido. Non cambia nulla in Outlook; durante l'operazione l'archivio è in pausa."),
-            (compact, "Recupera lo spazio libero nel database (per esempio dopo aver tolto una cassetta). Richiede su disco circa il doppio del database e può durare minuti; l'archivio resta in pausa."),
-            (_sections, "Ricerca nell'archivio, stato della raccolta delle email e operazioni di manutenzione.")
+            (_profiles, L.T("Ogni profilo di Outlook ha un proprio archivio: scegli quello in cui cercare e di cui vedere lo stato.", "Each Outlook profile has its own archive: choose the one to search and whose status to see.")),
+            (_query, L.T("Parole del testo, dell'oggetto o del mittente. Cerca nell'archivio di questo PC, anche con Outlook chiuso; Invio avvia la ricerca.", "Words of the text, the subject or the sender. Searches the archive on this PC, even with Outlook closed; Enter starts the search.")),
+            (search, L.T("Cerca le parole nell'archivio del profilo scelto. Non invia nulla a servizi esterni.", "Searches the words in the archive of the chosen profile. Sends nothing to external services.")),
+            (_previous, L.T("Risultati precedenti della stessa ricerca.", "Previous results of the same search.")),
+            (_next, L.T("Altri risultati della stessa ricerca.", "More results of the same search.")),
+            (_results, L.T("Email trovate nell'archivio. Selezionane una per vederne l'anteprima; «Copertura» dice se il testo è stato indicizzato.", "Emails found in the archive. Select one to see its preview; «Coverage» says whether the text was indexed.")),
+            (_preview, L.T("Anteprima dell'email selezionata o, dopo «Recupera testo originale», il testo integrale acquisito.", "Preview of the selected email or, after «Retrieve original text», the full acquired text.")),
+            (_original, L.T("Mostra il testo acquisito anche a Outlook chiuso; se manca lo richiede a Outlook.", "Shows the acquired text even with Outlook closed; if it is missing, asks Outlook for it.")),
+            (_flow, L.T("Mostra in ordine di data le email collegate a quella selezionata (stessa conversazione o risposte).", "Shows in date order the emails linked to the selected one (same conversation or replies).")),
+            (_cancel, L.T("Annulla il recupero del testo originale in corso.", "Cancels the retrieval of the original text in progress.")),
+            (refresh, L.T("Rilegge subito i numeri dell'archivio (si aggiornano comunque ogni 5 secondi).", "Reads the archive figures again now (they refresh every 5 seconds anyway).")),
+            (_sync, L.T("Chiede a Outlook, se aperto, un nuovo controllo delle cassette: email nuove, spostate o eliminate.", "Asks Outlook, if open, for a new check of the mailboxes: new, moved or deleted emails.")),
+            (_pause, L.T("Sospende o riprende la lettura delle cassette in background. La ricerca resta disponibile.", "Pauses or resumes reading the mailboxes in the background. Search stays available.")),
+            (_metrics, L.T("Numeri dell'archivio: email lette, testi indicizzati, spazio su disco. Gli stessi del pannello Stato del riquadro.", "Archive figures: emails read, texts indexed, disk space. The same as the Status panel of the pane.")),
+            (_stores, L.T("Una riga per cassetta di Outlook: quante email sono archiviate, quanto testo è indicizzato e l'ultimo controllo completo.", "One row per Outlook mailbox: how many emails are archived, how much text is indexed and the last full check.")),
+            (optimize, L.T("Riorganizza l'indice di ricerca per renderlo più rapido. Non cambia nulla in Outlook; durante l'operazione l'archivio è in pausa.", "Reorganizes the search index to make it faster. Changes nothing in Outlook; during the operation the archive is paused.")),
+            (compact, L.T("Recupera lo spazio libero nel database (per esempio dopo aver tolto una cassetta). Richiede su disco circa il doppio del database e può durare minuti; l'archivio resta in pausa.", "Recovers free space in the database (for example after removing a mailbox). Needs about twice the database on disk and can take minutes; the archive stays paused.")),
+            (_sections, L.T("Ricerca nell'archivio, stato della raccolta delle email e operazioni di manutenzione.", "Archive search, email collection status and maintenance operations."))
         })
             _tips.SetToolTip(control, tip);
 
@@ -113,14 +114,14 @@ public sealed class ArchiveSearchForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var profileBar = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 0, 0, 8) };
-        profileBar.Controls.Add(new SelectableLabel { Text = "Archivio del profilo Outlook", AutoSize = true, Margin = new Padding(0, 6, 10, 0) });
+        profileBar.Controls.Add(new SelectableLabel { Text = L.T("Archivio del profilo Outlook", "Outlook profile archive"), AutoSize = true, Margin = new Padding(0, 6, 10, 0) });
         profileBar.Controls.Add(_profiles);
         layout.Controls.Add(profileBar, 0, 0);
         layout.Controls.Add(_sections, 0, 1);
         _sections.SelectedIndexChanged += (_, _) => _tabs.SelectedIndex = _sections.SelectedIndex;
         _tabs.SelectedIndexChanged += (_, _) => { _sections.Select(_tabs.SelectedIndex); Ui.ShowView(_tabs.SelectedTab); };
 
-        var searchPage = new TabPage("Ricerca") { Name = "ArchiveSearchTab", Padding = new Padding(0, 6, 0, 0), AutoScroll = true };
+        var searchPage = new TabPage(L.T("Ricerca", "Search")) { Name = "ArchiveSearchTab", Padding = new Padding(0, 6, 0, 0), AutoScroll = true };
         var searchLayout = Rows(SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent);
         searchLayout.Dock = DockStyle.Top;
         searchLayout.MinimumSize = new Size(0, Metrics.SearchLayoutMinHeight);
@@ -136,34 +137,34 @@ public sealed class ArchiveSearchForm : Form
         searchBar.Controls.Add(search, 1, 0);
         // Not docked: a docked auto-sized flow is measured at the width of its cell and keeps the tall wrap of the first layout.
         var factBar = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.Left | AnchorStyles.Top, WrapContents = true, Margin = Padding.Empty, Name = "FactFilters" };
-        foreach (var pair in new (string Text, Control Input)[] { ("Importo da", _amountMin), ("a", _amountMax), ("Valuta", _currency), ("Scadenza dal", _dueFrom), ("al", _dueTo) })
+        foreach (var pair in new (string Text, Control Input)[] { (L.T("Importo da", "Amount from"), _amountMin), (L.T("a", "to"), _amountMax), (L.T("Valuta", "Currency"), _currency), (L.T("Scadenza dal", "Deadline from"), _dueFrom), (L.T("al", "to"), _dueTo) })
         {
             var field = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 10, 6) };
             field.Controls.Add(new SelectableLabel { Text = pair.Text, AutoSize = true, Margin = new Padding(0, 5, 5, 0) });
             field.Controls.Add(pair.Input); factBar.Controls.Add(field);
         }
-        var resetFacts = Command("Azzera filtri");
+        var resetFacts = Command(L.T("Azzera filtri", "Clear filters"));
         resetFacts.Click += async (_, _) => { _amountMin.Clear(); _amountMax.Clear(); _currency.Clear(); _dueFrom.Checked = false; _dueTo.Checked = false; await GuardAsync(() => SearchAsync(true)); };
         factBar.Controls.Add(resetFacts);
-        _tips.SetToolTip(_amountMin, "Importo esatto o minimo presente nel testo. Per esempio 1000,00. I valori ambigui non sono inclusi.");
-        _tips.SetToolTip(_amountMax, "Importo massimo incluso, nella stessa valuta. Vuoto non imposta un massimo.");
-        _tips.SetToolTip(_currency, "Codice come EUR, USD o GBP; vuoto cerca anche importi senza valuta determinabile. Nessuna conversione.");
-        foreach (var (box, tip) in new[] { (_dueFrom, "Prima scadenza cercata nel testo, nel formato gg/mm/aaaa. Vuoto non applica il filtro. Non è la data di ricezione dell'email."),
-                                           (_dueTo, "Ultima scadenza inclusa, nel formato gg/mm/aaaa. Vuoto non applica il filtro.") })
+        _tips.SetToolTip(_amountMin, L.T("Importo esatto o minimo presente nel testo. Per esempio 1000,00. I valori ambigui non sono inclusi.", "Exact or minimum amount in the text. For example 1000.00. Ambiguous values are not included."));
+        _tips.SetToolTip(_amountMax, L.T("Importo massimo incluso, nella stessa valuta. Vuoto non imposta un massimo.", "Maximum amount included, in the same currency. Empty sets no maximum."));
+        _tips.SetToolTip(_currency, L.T("Codice come EUR, USD o GBP; vuoto cerca anche importi senza valuta determinabile. Nessuna conversione.", "Code such as EUR, USD or GBP; empty also finds amounts without a determinable currency. No conversion."));
+        foreach (var (box, tip) in new[] { (_dueFrom, L.T("Prima scadenza cercata nel testo, nel formato gg/mm/aaaa. Vuoto non applica il filtro. Non è la data di ricezione dell'email.", "First deadline searched in the text, in the format dd/mm/yyyy. Empty applies no filter. It is not the date the email was received.")),
+                                           (_dueTo, L.T("Ultima scadenza inclusa, nel formato gg/mm/aaaa. Vuoto non applica il filtro.", "Last deadline included, in the format dd/mm/yyyy. Empty applies no filter.")) })
         { _tips.SetToolTip(box, tip); _tips.SetToolTip(box.Input, tip); }
-        _tips.SetToolTip(resetFacts, "Toglie i filtri su importi e scadenze e ripete la ricerca locale. Non cambia dati o configurazione.");
+        _tips.SetToolTip(resetFacts, L.T("Toglie i filtri su importi e scadenze e ripete la ricerca locale. Non cambia dati o configurazione.", "Removes the filters on amounts and deadlines and repeats the local search. Changes no data or configuration."));
         _commands.Add(factBar);
         // Amount and due-date filters only matter for invoices: folded away until asked for, with a hint when one is set.
-        var factToggle = Command("Filtri su importi e scadenze ▸");
+        var factToggle = Command(L.T("Filtri su importi e scadenze ▸", "Filters on amounts and deadlines ▸"));
         factToggle.Name = "FactFiltersToggle";
-        factToggle.AccessibleName = "Filtri su importi e scadenze";
-        _tips.SetToolTip(factToggle, "Mostra o nasconde i filtri su importi, valuta e scadenze trovati nel testo delle email.");
+        factToggle.AccessibleName = L.T("Filtri su importi e scadenze", "Filters on amounts and deadlines");
+        _tips.SetToolTip(factToggle, L.T("Mostra o nasconde i filtri su importi, valuta e scadenze trovati nel testo delle email.", "Shows or hides the filters on amounts, currency and deadlines found in the email text."));
         factBar.Visible = false;
         void UpdateFactToggle()
         {
             bool active = _amountMin.Text.Length > 0 || _amountMax.Text.Length > 0 || _currency.Text.Length > 0 || _dueFrom.Checked || _dueTo.Checked;
-            factToggle.Text = "Filtri su importi e scadenze" + (active ? " (attivi)" : string.Empty) + (factBar.Visible ? " ▾" : " ▸");
-            factToggle.AccessibleDescription = factBar.Visible ? "Espanso" : "Compresso";
+            factToggle.Text = L.T("Filtri su importi e scadenze", "Filters on amounts and deadlines") + (active ? L.T(" (attivi)", " (active)") : string.Empty) + (factBar.Visible ? " ▾" : " ▸");
+            factToggle.AccessibleDescription = factBar.Visible ? L.T("Espanso", "Expanded") : L.T("Compresso", "Collapsed");
         }
         factToggle.Click += (_, _) =>
         {
@@ -185,7 +186,7 @@ public sealed class ArchiveSearchForm : Form
         searchControls.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         searchControls.Controls.Add(searchBar, 0, 0); searchControls.Controls.Add(factToggle, 0, 1); searchControls.Controls.Add(factBar, 0, 2);
         searchLayout.Controls.Add(searchControls, 0, 0);
-        var searchNote = Note("Cerca nell'indice anche a Outlook chiuso. Seleziona un risultato per l'anteprima; il testo acquisito è disponibile anche a Outlook chiuso.");
+        var searchNote = Note(L.T("Cerca nell'indice anche a Outlook chiuso. Seleziona un risultato per l'anteprima; il testo acquisito è disponibile anche a Outlook chiuso.", "Searches the index even with Outlook closed. Select a result for the preview; the acquired text is available even with Outlook closed."));
         searchLayout.Controls.Add(searchNote, 0, 1);
         searchLayout.Layout += (_, _) =>
         {
@@ -194,12 +195,12 @@ public sealed class ArchiveSearchForm : Form
                 if (wrapping.MaximumSize.Width != width) { wrapping.MaximumSize = new Size(width, 0); if (wrapping == factBar) FitFactRow(factBar, searchLayout); }
         };
         searchLayout.Controls.Add(_searchStatus, 0, 2);
-        var resultsCard = new Card("Risultati nell'indice") { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        var resultsCard = new Card(L.T("Risultati nell'indice", "Results in the index")) { Dock = DockStyle.Fill, Margin = Padding.Empty };
         var paging = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, Padding = new Padding(0, 6, 0, 0) };
         paging.Controls.AddRange(new Control[] { _next, _previous });
         resultsCard.Controls.Add(_results);
         resultsCard.Controls.Add(paging);
-        var previewCard = new Card("Anteprima o testo originale") { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        var previewCard = new Card(L.T("Anteprima o testo originale", "Preview or original text")) { Dock = DockStyle.Fill, Margin = Padding.Empty };
         var resultActions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true, Padding = new Padding(0, 6, 0, 0) };
         resultActions.Controls.AddRange(new Control[] { _original, _flow, _cancel });
         previewCard.Controls.Add(_preview);
@@ -219,29 +220,29 @@ public sealed class ArchiveSearchForm : Form
         searchLayout.Controls.Add(_searchSplit, 0, 3);
         searchPage.Controls.Add(searchLayout);
 
-        var statePage = new TabPage("Stato e sincronizzazione") { Name = "ArchiveStateTab", Padding = new Padding(0, 6, 0, 0) };
+        var statePage = new TabPage(L.T("Stato e sincronizzazione", "Status and sync")) { Name = "ArchiveStateTab", Padding = new Padding(0, 6, 0, 0) };
         var stateLayout = Rows(SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent, SizeType.Percent);
         // The figures first: all their rows fit, the mailbox list scrolls if long.
         stateLayout.RowStyles[3] = new RowStyle(SizeType.Percent, 60);
         stateLayout.RowStyles[4] = new RowStyle(SizeType.Percent, 40);
-        stateLayout.Controls.Add(Note("I valori si aggiornano ogni 5 secondi. Aggiorna da Outlook richiede una nuova scansione (Outlook aperto); Pausa sospende la scansione."), 0, 0);
+        stateLayout.Controls.Add(Note(L.T("I valori si aggiornano ogni 5 secondi. Aggiorna da Outlook richiede una nuova scansione (Outlook aperto); Pausa sospende la scansione.", "The values refresh every 5 seconds. Update from Outlook asks for a new scan (Outlook open); Pause suspends the scan.")), 0, 0);
         var stateActions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Margin = new Padding(0, 0, 0, 8) };
         stateActions.Controls.AddRange(new Control[] { refresh, _sync, _pause });
         stateLayout.Controls.Add(stateActions, 0, 1);
         stateLayout.Controls.Add(_status, 0, 2);
-        var statusCard = new Card("Stato dell'archivio") { Dock = DockStyle.Fill };
+        var statusCard = new Card(L.T("Stato dell'archivio", "Archive status")) { Dock = DockStyle.Fill };
         statusCard.Controls.Add(_metrics);
         stateLayout.Controls.Add(statusCard, 0, 3);
-        var coverageCard = new Card("Cassette") { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        var coverageCard = new Card(L.T("Cassette", "Mailboxes")) { Dock = DockStyle.Fill, Margin = Padding.Empty };
         coverageCard.Controls.Add(_stores);
         stateLayout.Controls.Add(coverageCard, 0, 4);
         statePage.Controls.Add(stateLayout);
 
-        var maintenancePage = new TabPage("Manutenzione") { Name = "ArchiveMaintenanceTab", Padding = new Padding(0, 6, 0, 0) };
+        var maintenancePage = new TabPage(L.T("Manutenzione", "Maintenance")) { Name = "ArchiveMaintenanceTab", Padding = new Padding(0, 6, 0, 0) };
         var maintenanceLayout = _maintenanceLayout = Rows(SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize, SizeType.Percent);
         maintenanceLayout.AutoScroll = true;
-        maintenanceLayout.Controls.Add(ActionCard("Ottimizza indice", "Aggiorna le strutture di ricerca dell'archivio. Le email in Outlook non vengono modificate.", optimize), 0, 0);
-        maintenanceLayout.Controls.Add(ActionCard("Compatta database", "Riduce lo spazio occupato dal database. Può richiedere tempo e spazio temporaneo; nel frattempo l'archivio risulta in pausa.", compact), 0, 1);
+        maintenanceLayout.Controls.Add(ActionCard(L.T("Ottimizza indice", "Optimize index"), L.T("Aggiorna le strutture di ricerca dell'archivio. Le email in Outlook non vengono modificate.", "Updates the archive's search structures. The emails in Outlook are not changed."), optimize), 0, 0);
+        maintenanceLayout.Controls.Add(ActionCard(L.T("Compatta database", "Compact database"), L.T("Riduce lo spazio occupato dal database. Può richiedere tempo e spazio temporaneo; nel frattempo l'archivio risulta in pausa.", "Reduces the space used by the database. It can take time and temporary space; meanwhile the archive shows as paused."), compact), 0, 1);
         maintenanceLayout.Controls.Add(_maintenanceStatus, 0, 2);
         maintenancePage.Controls.Add(maintenanceLayout);
 
@@ -250,22 +251,22 @@ public sealed class ArchiveSearchForm : Form
         foreach (var page in new Control[] { searchPage, maintenanceLayout }) page.HandleCreated += (_, _) => Theme.ApplyScrollBars(page);
         layout.Controls.Add(_tabs, 0, 2);
         Controls.Add(layout);
-        foreach (var name in new[] { "Data", "Oggetto", "Mittente", "Copertura" }) _results.Columns.Add(name, name);
+        foreach (var name in new[] { L.T("Data", "Date"), L.T("Oggetto", "Subject"), L.T("Mittente", "Sender"), L.T("Copertura", "Coverage") }) _results.Columns.Add(name, name);
         _results.Columns[0].AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells;
         _results.Columns[0].FillWeight = 25;
         _results.Columns[1].FillWeight = 90;
         _results.Columns[2].FillWeight = 50;
         _results.Columns[3].FillWeight = 55;
-        Columns(_metrics, ("Voce", 70, false), ("Completati", 40, true), ("Totale", 35, true), ("%", 25, true), ("Restano", 35, true), ("Non leggibili", 50, true));
+        Columns(_metrics, (L.T("Voce", "Item"), 70, false), (L.T("Completati", "Done"), 40, true), (L.T("Totale", "Total"), 35, true), ("%", 25, true), (L.T("Restano", "Left"), 35, true), (L.T("Non leggibili", "Not readable"), 50, true));
         // Same headers and tooltips as the pane's progress table (TaskPane.html).
-        _metrics.Columns[1].HeaderCell.ToolTipText = "Elementi già completati";
-        _metrics.Columns[3].HeaderCell.ToolTipText = "Percentuale sugli elementi leggibili; non include la colonna Non leggibili";
-        _metrics.Columns[5].HeaderCell.ToolTipText = "Non leggibili, esclusi o falliti";
-        Columns(_stores, ("Cassetta", 100, false), ("Stato", 65, false), ("Email", 30, true), ("Testi %", 28, true), ("Restano", 30, true), ("Allegati", 32, true),
-            ("Cartelle", 30, true), ("Ultimo controllo", 55, true), ("Errore", 55, false));
-        EmptyHint(_results, "Nessuna email da mostrare. Scrivi una ricerca e premi Cerca.");
-        EmptyHint(_metrics, "Nessun dato: scegli un profilo con un archivio.");
-        EmptyHint(_stores, "Nessuna cassetta archiviata per questo profilo.");
+        _metrics.Columns[1].HeaderCell.ToolTipText = L.T("Elementi già completati", "Items already done");
+        _metrics.Columns[3].HeaderCell.ToolTipText = L.T("Percentuale sugli elementi leggibili; non include la colonna Non leggibili", "Percentage of readable items; does not include the Not readable column");
+        _metrics.Columns[5].HeaderCell.ToolTipText = L.T("Non leggibili, esclusi o falliti", "Not readable, excluded or failed");
+        Columns(_stores, (L.T("Cassetta", "Mailbox"), 100, false), (L.T("Stato", "Status"), 65, false), ("Email", 30, true), (L.T("Testi %", "Texts %"), 28, true), (L.T("Restano", "Left"), 30, true), (L.T("Allegati", "Attachments"), 32, true),
+            (L.T("Cartelle", "Folders"), 30, true), (L.T("Ultimo controllo", "Last check"), 55, true), (L.T("Errore", "Error"), 55, false));
+        EmptyHint(_results, L.T("Nessuna email da mostrare. Scrivi una ricerca e premi Cerca.", "No email to show. Type a search and press Search."));
+        EmptyHint(_metrics, L.T("Nessun dato: scegli un profilo con un archivio.", "No data: choose a profile with an archive."));
+        EmptyHint(_stores, L.T("Nessuna cassetta archiviata per questo profilo.", "No mailbox archived for this profile."));
         // The reason of a failed mailbox is the point of the column: it wraps (rows grow) and the full text is in the tooltip.
         _stores.Columns[8].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
         // Mailbox name and state wrap too (#260): at the minimum size they grow the row instead of ending in an ellipsis.
@@ -278,7 +279,7 @@ public sealed class ArchiveSearchForm : Form
         FontChanged += (_, _) => MatchMinimumSize();
         DisabledControlTips.Attach(this, _tips);
         search.Click += async (_, _) => await GuardAsync(() => SearchAsync(reset: true));
-        _query.HandleCreated += (_, _) => SendMessage(_query.Handle, EmSetCueBanner, (IntPtr)1, "Cerca nell'archivio: parole, mittente, oggetto…");
+        _query.HandleCreated += (_, _) => SendMessage(_query.Handle, EmSetCueBanner, (IntPtr)1, L.T("Cerca nell'archivio: parole, mittente, oggetto…", "Search the archive: words, sender, subject…"));
         _query.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await GuardAsync(() => SearchAsync(reset: true)); } };
         _profiles.SelectedIndexChanged += async (_, _) => { if (!_loadingProfiles) await GuardAsync(() => SearchAsync(reset: true)); };
         _previous.Click += async (_, _) => { _offset = Math.Max(0, _offset - PageSize); await GuardAsync(() => SearchAsync()); };
@@ -290,33 +291,33 @@ public sealed class ArchiveSearchForm : Form
             {
                 await client.SyncNowAsync();
                 await RefreshAsync();
-                _status.Text = "Aggiornamento richiesto a Outlook. La copertura cambia quando il nuovo inventario termina." + Environment.NewLine + _status.Text;
+                _status.Text = L.T("Aggiornamento richiesto a Outlook. La copertura cambia quando il nuovo inventario termina.", "Update requested from Outlook. Coverage changes when the new inventory finishes.") + Environment.NewLine + _status.Text;
             }
         });
         optimize.Click += async (_, _) => await GuardAsync(async () =>
         {
             if (Client is { } client)
             {
-                _status.Text = "Ottimizzazione indice in corso…";
+                _status.Text = L.T("Ottimizzazione indice in corso…", "Optimizing the index…");
                 _maintenanceStatus.Text = _status.Text;
                 await client.OptimizeIndexAsync(_lifetime.Token);
                 await RefreshAsync();
-                _maintenanceStatus.Text = "Ottimizzazione completata.";
+                _maintenanceStatus.Text = L.T("Ottimizzazione completata.", "Optimization completed.");
             }
         });
         compact.Click += async (_, _) => await GuardAsync(async () =>
         {
             // Minutes of work with the archive paused and twice its size on disk: asked first.
-            if (CopyableMessageBox.Show(this, "Compattare il database dell'archivio?\n\nPuò richiedere alcuni minuti, durante i quali l'archivio è in pausa, " +
-                    "e serve spazio libero pari a circa il doppio della sua dimensione.", "Compatta database",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, "Compatta", "Annulla") != DialogResult.Yes) return;
+            if (CopyableMessageBox.Show(this, L.T("Compattare il database dell'archivio?\n\nPuò richiedere alcuni minuti, durante i quali l'archivio è in pausa, ", "Compact the archive database?\n\nIt can take a few minutes, during which the archive is paused, ") +
+                    L.T("e serve spazio libero pari a circa il doppio della sua dimensione.", "and it needs free space of about twice its size."), L.T("Compatta database", "Compact database"),
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, L.T("Compatta", "Compact"), L.T("Annulla", "Cancel")) != DialogResult.Yes) return;
             if (Client is { } client)
             {
-                _status.Text = "Compattazione database in corso…";
+                _status.Text = L.T("Compattazione database in corso…", "Compacting the database…");
                 _maintenanceStatus.Text = _status.Text;
                 await client.CompactAsync(_lifetime.Token);
                 await RefreshAsync();
-                _maintenanceStatus.Text = "Compattazione completata.";
+                _maintenanceStatus.Text = L.T("Compattazione completata.", "Compaction completed.");
             }
         });
         _pause.Click += async (_, _) => await GuardAsync(async () =>
@@ -349,11 +350,11 @@ public sealed class ArchiveSearchForm : Form
         foreach (Control control in _commands) if (!ReferenceEquals(control, _cancel)) control.Enabled = false;
         try { await action(); }
         // Only Annulla of the retrieval says «annullato» (RetrieveOriginalAsync); anything else ran out of time.
-        catch (OperationCanceledException) { if (!_lifetime.IsCancellationRequested) { _status.Text = "Operazione non completata in tempo: riprova."; _searchStatus.Text = _status.Text; } }
+        catch (OperationCanceledException) { if (!_lifetime.IsCancellationRequested) { _status.Text = L.T("Operazione non completata in tempo: riprova.", "Operation not completed in time: try again."); _searchStatus.Text = _status.Text; } }
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Warning(ex, "Archive search operation failed");
-            if (!_lifetime.IsCancellationRequested) _status.Text = "Operazione non riuscita: " + ErrorText.For(ex);
+            if (!_lifetime.IsCancellationRequested) _status.Text = L.T("Operazione non riuscita: ", "Operation failed: ") + ErrorText.For(ex);
             if (!_lifetime.IsCancellationRequested && _tabs.SelectedIndex == 0) _searchStatus.Text = _status.Text;
             if (!_lifetime.IsCancellationRequested && _tabs.SelectedIndex == 2) _maintenanceStatus.Text = _status.Text;
         }
@@ -384,7 +385,7 @@ public sealed class ArchiveSearchForm : Form
         if (_profiles.Items.Count == 0)
         {
             _outlookConnected = false;
-            _status.Text = statuses.Count == 0 ? "Nessun archivio collegato. Apri Outlook: l'archivio si crea da sé quando è consentito." : string.Join(Environment.NewLine, statuses.Select(s => s.Error));
+            _status.Text = statuses.Count == 0 ? L.T("Nessun archivio collegato. Apri Outlook: l'archivio si crea da sé quando è consentito.", "No archive connected. Open Outlook: the archive is created by itself when allowed.") : string.Join(Environment.NewLine, statuses.Select(s => s.Error));
             _searchStatus.Text = _status.Text;
             _hits = Array.Empty<ArchiveHit>();
             _results.Rows.Clear();
@@ -404,7 +405,7 @@ public sealed class ArchiveSearchForm : Form
         int version = ++_searchVersion;
         // The profile's saved mailbox choice: an excluded mailbox is not shown before the purge removes it (#53).
         var query = CreateQuery(ArchiveScope.ParseStores(await client.GetMetaAsync(ArchiveScope.StoresKey, _lifetime.Token)));
-        _searchStatus.Text = "Ricerca in corso…";
+        _searchStatus.Text = L.T("Ricerca in corso…", "Searching…");
         var hits = await client.SearchAsync(query);
         if (_lifetime.IsCancellationRequested || version != _searchVersion) return;
         _hits = hits;
@@ -414,15 +415,15 @@ public sealed class ArchiveSearchForm : Form
         if (_lifetime.IsCancellationRequested || version != _searchVersion) return;
         var facts = await client.GetFactProgressAsync(_lifetime.Token);
         if (_lifetime.IsCancellationRequested || version != _searchVersion) return;
-        _searchStatus.Text = ResultCount(hits.Count, _offset) + " · " + (_outlookConnected ? "Outlook collegato" : "Outlook non collegato: cerca nell'archivio locale") + FactCoverage(facts);
+        _searchStatus.Text = ResultCount(hits.Count, _offset) + " · " + (_outlookConnected ? L.T("Outlook collegato", "Outlook connected") : L.T("Outlook non collegato: cerca nell'archivio locale", "Outlook not connected: searching the local archive")) + FactCoverage(facts);
         ShowPreview();
     }
 
     /// <summary>Zero results suggest the next step instead of a bare «0 risultati».</summary>
     internal static string ResultCount(int count, int offset) =>
-        count > 0 ? count + " risultati nella pagina"
-        : offset > 0 ? "Nessun altro risultato"
-        : "Nessun risultato: prova con meno parole o togli un filtro";
+        count > 0 ? count + L.T(" risultati nella pagina", " results on the page")
+        : offset > 0 ? L.T("Nessun altro risultato", "No more results")
+        : L.T("Nessun risultato: prova con meno parole o togli un filtro", "No results: try fewer words or remove a filter");
 
     /// <param name="stores">Mailboxes the query may read; none when not given.</param>
     internal ArchiveQuery CreateQuery(StoreScope? stores = null)
@@ -431,18 +432,18 @@ public sealed class ArchiveSearchForm : Form
         {
             if (string.IsNullOrWhiteSpace(value)) return null;
             string? normalized = ArchiveFactExtractor.NormalizeAmount(value.Trim());
-            if (normalized == null) throw new ArgumentException("Importo non valido o ambiguo. Usa per esempio 1000,00.");
+            if (normalized == null) throw new ArgumentException(L.T("Importo non valido o ambiguo. Usa per esempio 1000,00.", "Invalid or ambiguous amount. Use for example 1000.00."));
             return decimal.Parse(normalized, CultureInfo.InvariantCulture);
         }
         var query = new ArchiveQuery { Text = _query.Text, Max = PageSize, Offset = _offset, IncludeFacts = true, Stores = stores ?? StoreScope.None() };
         decimal? min = Amount(_amountMin.Text), max = Amount(_amountMax.Text);
-        if (min > max) throw new ArgumentException("L'importo minimo supera il massimo.");
+        if (min > max) throw new ArgumentException(L.T("L'importo minimo supera il massimo.", "The minimum amount exceeds the maximum."));
         string currency = _currency.Text.Trim().ToUpperInvariant();
-        if (currency.Length > 0 && (currency.Length != 3 || currency.Any(c => c < 'A' || c > 'Z'))) throw new ArgumentException("Indica la valuta con tre lettere, per esempio EUR.");
+        if (currency.Length > 0 && (currency.Length != 3 || currency.Any(c => c < 'A' || c > 'Z'))) throw new ArgumentException(L.T("Indica la valuta con tre lettere, per esempio EUR.", "State the currency with three letters, for example EUR."));
         if (min.HasValue || max.HasValue || currency.Length > 0)
             query.FactFilters.Add(new ArchiveFactFilter { Kind = ArchiveFactKind.Amount, AmountMin = min, AmountMax = max, Currency = currency.Length == 0 ? null : currency });
-        if (!_dueFrom.IsValid || !_dueTo.IsValid) throw new ArgumentException("Scadenza non valida: scrivi la data come gg/mm/aaaa, per esempio 30/11/2026.");
-        if (_dueFrom.Checked && _dueTo.Checked && _dueFrom.Value.Date > _dueTo.Value.Date) throw new ArgumentException("La prima scadenza supera l'ultima.");
+        if (!_dueFrom.IsValid || !_dueTo.IsValid) throw new ArgumentException(L.T("Scadenza non valida: scrivi la data come gg/mm/aaaa, per esempio 30/11/2026.", "Invalid deadline: write the date as dd/mm/yyyy, for example 30/11/2026."));
+        if (_dueFrom.Checked && _dueTo.Checked && _dueFrom.Value.Date > _dueTo.Value.Date) throw new ArgumentException(L.T("La prima scadenza supera l'ultima.", "The first deadline is after the last one."));
         if (_dueFrom.Checked || _dueTo.Checked)
             query.FactFilters.Add(new ArchiveFactFilter
             {
@@ -454,9 +455,9 @@ public sealed class ArchiveSearchForm : Form
         return query;
     }
 
-    private static string FactCoverage(ArchiveFactProgress progress) => " · Fatti: " + progress.Done + " email elaborate" +
-        (progress.Pending > 0 ? " · recupero incompleto: " + progress.Pending + " in attesa; ripeti la ricerca al termine" : "") +
-        (progress.Failed > 0 ? " · " + progress.Failed + " email non elaborate" : "");
+    private static string FactCoverage(ArchiveFactProgress progress) => " · Fatti: " + progress.Done + L.T(" email elaborate", " emails processed") +
+        (progress.Pending > 0 ? " · recupero incompleto: " + progress.Pending + L.T(" in attesa; ripeti la ricerca al termine", " waiting; repeat the search when it ends") : "") +
+        (progress.Failed > 0 ? " · " + progress.Failed + L.T(" email non elaborate", " emails not processed") : "");
 
     /// <summary>Status page: fixed columns of figures, no sentences.</summary>
     private async Task ShowStatusAsync(ArchiveClient client)
@@ -468,13 +469,13 @@ public sealed class ArchiveSearchForm : Form
         _outlookConnected = state.OutlookConnected;
         var facts = await client.GetFactProgressAsync(_lifetime.Token);
         if (_lifetime.IsCancellationRequested) return;
-        _pause.Text = _paused ? "Riprendi" : "Pausa";
+        _pause.Text = _paused ? L.T("Riprendi", "Resume") : L.T("Pausa", "Pause");
         var stats = state.Stats;
         // Same reason as the pane and the tray: a failed folder is an error even while the phase is idle.
         string? reason = StatusLights.ArchiveReason(state.Phase, state.Error, stats.FoldersFailed);
-        _status.Text = "Fase: " + ArchiveMetrics.PhaseLabel(state.Paused ? "paused" : state.Phase) +
-            " · Outlook: " + (state.OutlookConnected ? "collegato" : "non collegato") +
-            " · Ultimo controllo: " + (state.LastCheckUtc.HasValue ? state.LastCheckUtc.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm") : "mai") +
+        _status.Text = L.T("Fase: ", "Phase: ") + ArchiveMetrics.PhaseLabel(state.Paused ? "paused" : state.Phase) +
+            " · Outlook: " + (state.OutlookConnected ? L.T("collegato", "connected") : L.T("non collegato", "not connected")) +
+            L.T(" · Ultimo controllo: ", " · Last check: ") + (state.LastCheckUtc.HasValue ? state.LastCheckUtc.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm") : L.T("mai", "never")) +
             (reason == null ? string.Empty : " · Errore: " + reason) + FactCoverage(facts);
         Theme.SetTone(_status, reason == null ? Tone.Normal : Tone.Danger);
 
@@ -489,7 +490,7 @@ public sealed class ArchiveSearchForm : Form
             var s = ArchiveMetrics.Store(StoreLabel(c), !c.Closed, true, c);
             int index = _stores.Rows.Add(s.Name, s.State, s.Emails.ToString("N0"), Pct(s.BodiesPercent), s.BodiesRemaining.ToString("N0"),
                 s.AttachmentsDone.ToString("N0") + "/" + s.AttachmentsTotal.ToString("N0"), s.FoldersDone.ToString("N0") + "/" + s.Folders.ToString("N0"),
-                s.LastInventoryUtc.HasValue ? s.LastInventoryUtc.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm") : "mai", s.Error);
+                s.LastInventoryUtc.HasValue ? s.LastInventoryUtc.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm") : L.T("mai", "never"), s.Error);
             // At the minimum size the name and the state can be cut with an ellipsis: the full text is in the tooltip.
             _stores.Rows[index].Cells[0].ToolTipText = s.Name;
             _stores.Rows[index].Cells[1].ToolTipText = s.State;
@@ -510,8 +511,8 @@ public sealed class ArchiveSearchForm : Form
 
     private static string Coverage(ArchiveHit hit)
     {
-        string text = hit.BodyState switch { ArchiveBodyState.Indexed => "Testo indicizzato", ArchiveBodyState.Unavailable => "Testo escluso", ArchiveBodyState.Retryable => "Testo da riprovare", _ => "Solo intestazioni" };
-        return text + (hit.TextLimited ? "; testo parziale" : string.Empty) + (hit.RecipientsLimited ? "; destinatari parziali" : string.Empty) + (hit.AttachmentsLimited ? "; allegati parziali" : string.Empty);
+        string text = hit.BodyState switch { ArchiveBodyState.Indexed => L.T("Testo indicizzato", "Text indexed"), ArchiveBodyState.Unavailable => L.T("Testo escluso", "Text excluded"), ArchiveBodyState.Retryable => L.T("Testo da riprovare", "Text to retry"), _ => L.T("Solo intestazioni", "Headers only") };
+        return text + (hit.TextLimited ? L.T("; testo parziale", "; partial text") : string.Empty) + (hit.RecipientsLimited ? "; destinatari parziali" : string.Empty) + (hit.AttachmentsLimited ? L.T("; allegati parziali", "; partial attachments") : string.Empty);
     }
 
     private ArchiveHit? Selected => _results.CurrentRow is { Index: >= 0 } row && row.Index < _hits.Count ? _hits[row.Index] : null;
@@ -521,27 +522,27 @@ public sealed class ArchiveSearchForm : Form
         ClearCopyMenu();
         if (Selected is not { } hit) { _preview.Clear(); return; }
         _preview.Text = hit.Subject + Environment.NewLine + hit.SenderAddress + Environment.NewLine + Coverage(hit) + Environment.NewLine +
-            string.Join(Environment.NewLine, hit.Attachments.Select(a => a.Name + " · " + ArchiveAttachment.StateLabel(a.State) + (a.TextLimited ? " · testo indicizzato parziale" : ""))) +
-            Environment.NewLine + hit.Preview + Environment.NewLine + Environment.NewLine + "Anteprima dell'indice. Il testo completo acquisito è disponibile con «Recupera testo originale»." +
-            Environment.NewLine + Environment.NewLine + "Fatti locali · valori riconosciuti nel testo, senza attestazione di autenticità" + Environment.NewLine +
+            string.Join(Environment.NewLine, hit.Attachments.Select(a => a.Name + " · " + ArchiveAttachment.StateLabel(a.State) + (a.TextLimited ? L.T(" · testo indicizzato parziale", " · partial indexed text") : ""))) +
+            Environment.NewLine + hit.Preview + Environment.NewLine + Environment.NewLine + L.T("Anteprima dell'indice. Il testo completo acquisito è disponibile con «Recupera testo originale».", "Index preview. The full acquired text is available with «Retrieve original text».") +
+            Environment.NewLine + Environment.NewLine + L.T("Fatti locali · valori riconosciuti nel testo, senza attestazione di autenticità", "Local facts · values recognized in the text, with no attestation of authenticity") + Environment.NewLine +
             string.Join(Environment.NewLine + Environment.NewLine, hit.Facts.Select(f => FactLabel(f.Kind) + (f.Label.Length > 0 ? " (" + f.Label + ")" : "") + " · " + f.SourceName + ": " +
-                (f.Resolved ? f.Value + (f.Currency == null ? "" : " " + f.Currency) : "non risolto: " + f.Raw) + Environment.NewLine + "«" + f.Context + "»"));
+                (f.Resolved ? f.Value + (f.Currency == null ? "" : " " + f.Currency) : L.T("non risolto: ", "not resolved: ") + f.Raw) + Environment.NewLine + "«" + f.Context + "»"));
     }
 
     private static string FactLabel(ArchiveFactKind kind) => kind switch
     {
-        ArchiveFactKind.Date => "Data",
-        ArchiveFactKind.Deadline => "Scadenza",
-        ArchiveFactKind.Amount => "Importo",
-        ArchiveFactKind.Order => "Ordine",
-        ArchiveFactKind.Invoice => "Fattura",
-        ArchiveFactKind.Protocol => "Protocollo",
+        ArchiveFactKind.Date => L.T("Data", "Date"),
+        ArchiveFactKind.Deadline => L.T("Scadenza", "Deadline"),
+        ArchiveFactKind.Amount => L.T("Importo", "Amount"),
+        ArchiveFactKind.Order => L.T("Ordine", "Order"),
+        ArchiveFactKind.Invoice => L.T("Fattura", "Invoice"),
+        ArchiveFactKind.Protocol => L.T("Protocollo", "Registry number"),
         ArchiveFactKind.Iban => "IBAN",
         ArchiveFactKind.Vat => "P.IVA",
-        ArchiveFactKind.TaxCode => "Codice fiscale",
-        ArchiveFactKind.PecReceipt => "Ricevuta PEC",
-        ArchiveFactKind.Calendar => "Invito",
-        _ => "Parte"
+        ArchiveFactKind.TaxCode => L.T("Codice fiscale", "Tax code"),
+        ArchiveFactKind.PecReceipt => L.T("Ricevuta PEC", "PEC receipt"),
+        ArchiveFactKind.Calendar => L.T("Invito", "Invitation"),
+        _ => L.T("Parte", "Party")
     };
 
     private void ClearCopyMenu()
@@ -556,20 +557,20 @@ public sealed class ArchiveSearchForm : Form
         if (!stores.Allows(hit.StoreId)) return;
         var flow = await client.GetFlowAsync(new ArchiveFlowSeed { Id = hit.Id, EntryId = hit.EntryId, StoreId = hit.StoreId, Stores = stores });
         var names = (await client.GetStoreCoverageAsync(_lifetime.Token)).ToDictionary(s => s.StoreId, StoreLabel, StringComparer.OrdinalIgnoreCase);
-        string Mailbox(string storeId) => names.TryGetValue(storeId, out var name) ? name : "cassetta non più inventariata";
+        string Mailbox(string storeId) => names.TryGetValue(storeId, out var name) ? name : L.T("cassetta non più inventariata", "mailbox no longer inventoried");
         var lines = new List<string>
         {
-            $"Cronologia: {flow.Timeline.Count} email" + (flow.LimitReached ? " · limite di 20.000 raggiunto: restringi l'ambito" : string.Empty),
-            "Con Outlook chiuso sono disponibili anche i testi integrali già acquisiti.",
-            "Una voce per Message-ID, con tutte le posizioni delle copie. Nelle cassette IMAP/OST le assenze si verificano al controllo completo, con Outlook aperto.", string.Empty
+            L.T($"Cronologia: {flow.Timeline.Count} email", $"Timeline: {flow.Timeline.Count} emails") + (flow.LimitReached ? L.T(" · limite di 20.000 raggiunto: restringi l'ambito", " · limit of 20,000 reached: narrow the scope") : string.Empty),
+            L.T("Con Outlook chiuso sono disponibili anche i testi integrali già acquisiti.", "With Outlook closed the full texts already acquired are available too."),
+            L.T("Una voce per Message-ID, con tutte le posizioni delle copie. Nelle cassette IMAP/OST le assenze si verificano al controllo completo, con Outlook aperto.", "One item per Message-ID, with every position of the copies. In IMAP/OST mailboxes absences are verified at the full check, with Outlook open."), string.Empty
         };
-        if (flow.MetadataIncomplete) lines.Add("Intestazioni della catena incomplete.");
-        if (flow.FactsIncomplete) lines.Add("Estrazione dei fatti incompleta.");
+        if (flow.MetadataIncomplete) lines.Add(L.T("Intestazioni della catena incomplete.", "Chain headers incomplete."));
+        if (flow.FactsIncomplete) lines.Add(L.T("Estrazione dei fatti incompleta.", "Fact extraction incomplete."));
         foreach (var mail in flow.Timeline)
         {
             lines.Add($"{(mail.SentUtc ?? mail.ReceivedUtc).ToLocalTime():dd/MM/yyyy HH:mm} · {mail.Subject} · {mail.Sender} · {Mailbox(mail.StoreId)}" +
                 (mail.ParentEntryId.Length > 0 ? " · risposta" : string.Empty) +
-                (mail.BodyState == ArchiveBodyState.Indexed ? string.Empty : " · corpo non indicizzato"));
+                (mail.BodyState == ArchiveBodyState.Indexed ? string.Empty : L.T(" · corpo non indicizzato", " · body not indexed")));
             if (mail.Copies.Count > 1) lines.Add("  Copie: " + string.Join(", ", mail.Copies.Select(copy => copy.FolderPath.Length > 0 ? copy.FolderPath : Mailbox(copy.StoreId))));
             foreach (var reason in mail.LinkReasons) lines.Add("  " + reason);
             foreach (var fact in mail.LinkFacts) lines.Add("  " + fact.SourceName + ": " + fact.Context);
@@ -578,7 +579,7 @@ public sealed class ArchiveSearchForm : Form
         if (flow.PossibleLinks.Count > 0)
         {
             lines.Add(string.Empty);
-            lines.Add("Possibili collegamenti (oggetto o mittente entro 30 giorni, non uniti automaticamente):");
+            lines.Add(L.T("Possibili collegamenti (oggetto o mittente entro 30 giorni, non uniti automaticamente):", "Possible links (subject or sender within 30 days, not merged automatically):"));
             lines.AddRange(flow.PossibleLinks.Select(mail => $"{(mail.SentUtc ?? mail.ReceivedUtc).ToLocalTime():dd/MM/yyyy HH:mm} · {mail.Subject} · {Mailbox(mail.StoreId)}"));
         }
         ClearCopyMenu();
@@ -587,19 +588,19 @@ public sealed class ArchiveSearchForm : Form
             foreach (var copy in mail.Copies)
             {
                 var chosen = copy;
-                var item = copies.Items.Add("Leggi copia · " + (chosen.FolderPath.Length > 0 ? chosen.FolderPath : Mailbox(chosen.StoreId)) + " · " + mail.Subject);
+                var item = copies.Items.Add(L.T("Leggi copia · ", "Read copy · ") + (chosen.FolderPath.Length > 0 ? chosen.FolderPath : Mailbox(chosen.StoreId)) + " · " + mail.Subject);
                 item.Click += async (_, _) => await GuardAsync(async () =>
                 {
                     var original = await client.GetOriginalAsync(chosen.EntryId, chosen.StoreId, _lifetime.Token);
-                    if (!_lifetime.IsCancellationRequested) _preview.Text = original == null ? "Testo non acquisito per questa copia." : ArchiveAttachmentReader.ReadableText(original);
+                    if (!_lifetime.IsCancellationRequested) _preview.Text = original == null ? L.T("Testo non acquisito per questa copia.", "Text not acquired for this copy.") : ArchiveAttachmentReader.ReadableText(original);
                 });
             }
         _preview.ContextMenuStrip = copies;
-        if (copies.Items.Count > 0) lines.Add("Tasto destro nell'anteprima: leggi il testo acquisito di una copia.");
+        if (copies.Items.Count > 0) lines.Add(L.T("Tasto destro nell'anteprima: leggi il testo acquisito di una copia.", "Right-click in the preview: read the acquired text of a copy."));
         _preview.Text = string.Join(Environment.NewLine, lines);
     }
 
-    private static string StoreLabel(ArchiveStoreCoverage s) => s.DisplayName.Length > 0 ? s.DisplayName : "Cassetta senza nome";
+    private static string StoreLabel(ArchiveStoreCoverage s) => s.DisplayName.Length > 0 ? s.DisplayName : L.T("Cassetta senza nome", "Mailbox without a name");
 
     private async Task RetrieveOriginalAsync()
     {
@@ -617,11 +618,11 @@ public sealed class ArchiveSearchForm : Form
             if (stored != null)
             {
                 _preview.Text = ArchiveAttachmentReader.ReadableText(stored);
-                _status.Text = "Testo recuperato dall'archivio cifrato locale.";
+                _status.Text = L.T("Testo recuperato dall'archivio cifrato locale.", "Text retrieved from the encrypted local archive.");
                 return;
             }
             requestId = await client.RequestOriginalAsync(hit.EntryId, hit.StoreId, retrieval.Token);
-            _status.Text = "Recupero del testo originale dalla sorgente tramite Outlook…";
+            _status.Text = L.T("Recupero del testo originale dalla sorgente tramite Outlook…", "Retrieving the original text from the source through Outlook…");
             while (true)
             {
                 retrieval.Token.ThrowIfCancellationRequested();
@@ -630,7 +631,7 @@ public sealed class ArchiveSearchForm : Form
                 {
                     if (result.Error != null) throw new InvalidOperationException(result.Error);
                     _preview.Text = result.Text ?? string.Empty;
-                    _status.Text = "Testo originale recuperato da Outlook.";
+                    _status.Text = L.T("Testo originale recuperato da Outlook.", "Original text retrieved from Outlook.");
                     requestId = null;
                     return;
                 }
@@ -639,7 +640,7 @@ public sealed class ArchiveSearchForm : Form
         }
         catch (OperationCanceledException) when (!_lifetime.IsCancellationRequested)
         {
-            _status.Text = _retrievalCancelled ? "Recupero annullato." : "Recupero non completato entro 3 minuti: riprova.";
+            _status.Text = _retrievalCancelled ? L.T("Recupero annullato.", "Retrieval cancelled.") : L.T("Recupero non completato entro 3 minuti: riprova.", "Retrieval not completed within 3 minutes: try again.");
         }
         finally
         {

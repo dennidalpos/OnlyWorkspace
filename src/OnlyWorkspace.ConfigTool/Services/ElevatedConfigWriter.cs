@@ -7,6 +7,7 @@ using System.Security.Principal;
 using System.Windows.Forms;
 using System.Threading.Tasks;
 using OnlyWorkspace.ConfigTool.Forms;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Services;
 
@@ -157,7 +158,7 @@ public static class ElevatedConfigWriter
             using var process = Process.Start(psi);
             if (process == null)
             {
-                return new ElevationResult { Message = "Impossibile avviare il processo con privilegi di amministratore." };
+                return new ElevationResult { Message = L.T("Impossibile avviare il processo con privilegi di amministratore.", "Cannot start the process with administrator privileges.") };
             }
 
             process.WaitForExit();
@@ -176,11 +177,11 @@ public static class ElevatedConfigWriter
 
             return process.ExitCode == 0
                 ? new ElevationResult { Success = true, Message = detail }
-                : new ElevationResult { Message = string.IsNullOrEmpty(detail) ? $"Operazione non riuscita (codice {process.ExitCode})." : detail, TechnicalDetail = technicalDetail };
+                : new ElevationResult { Message = string.IsNullOrEmpty(detail) ? L.T($"Operazione non riuscita (codice {process.ExitCode}).", $"Operation failed (code {process.ExitCode}).") : detail, TechnicalDetail = technicalDetail };
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
         {
-            return new ElevationResult { Cancelled = true, Message = "Richiesta di autorizzazione amministratore annullata." };
+            return new ElevationResult { Cancelled = true, Message = L.T("Richiesta di autorizzazione amministratore annullata.", "Administrator authorization request cancelled.") };
         }
         catch (Exception ex)
         {

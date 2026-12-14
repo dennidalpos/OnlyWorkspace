@@ -6,13 +6,14 @@ using OnlyWorkspace.Core.Agents;
 using OnlyWorkspace.Core.Archive;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Prompts;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Privacy;
 
 /// <summary>Only enum categories and generated references leave the PC. All values stay in this local map.</summary>
 public sealed class CloudFactsRequest
 {
-    public const string BlockedMessage = "Invio cloud bloccato: il testo libero non ha una rappresentazione protetta verificabile. Usa un profilo locale per questa azione.";
+    public static string BlockedMessage => L.T("Invio cloud bloccato: il testo libero non ha una rappresentazione protetta verificabile. Usa un profilo locale per questa azione.", "Cloud request blocked: the free text has no verifiable protected representation. Use a local profile for this action.");
     public const string Schema = "{\"type\":\"object\",\"properties\":{\"facts\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"facts\"],\"additionalProperties\":false}";
     private readonly Dictionary<string, (int Source, ArchiveFact Fact)> _facts = new(StringComparer.Ordinal);
     public IReadOnlyList<ChatMessage> Messages { get; }
@@ -47,7 +48,7 @@ public sealed class CloudFactsRequest
                 Audit.Counts.TryGetValue(category, out int count); Audit.Counts[category] = count + 1;
             }
         }
-        if (_facts.Count == 0) throw new DataEgressBlockedException("Nessun fatto strutturato verificabile: nessun dato inviato. Usa un profilo locale.");
+        if (_facts.Count == 0) throw new DataEgressBlockedException(L.T("Nessun fatto strutturato verificabile: nessun dato inviato. Usa un profilo locale.", "No verifiable structured fact: no data sent. Use a local profile."));
         Audit.Revisions["catalog"] = PseudonymizationCatalog.CurrentRevision;
         Audit.Revisions["cloud-contract"] = "1";
         var proof = new CloudRequestProof(Schema, Audit);
@@ -59,7 +60,7 @@ public sealed class CloudFactsRequest
     {
         var refs = ReadReferences(json);
         var answer = new MailAnswer();
-        var section = new MailAnswerSection { Title = "Fatti verificati sul PC" };
+        var section = new MailAnswerSection { Title = L.T("Fatti verificati sul PC", "Facts verified on the PC") };
         foreach (string reference in refs)
         {
             var local = _facts[reference];
@@ -85,7 +86,7 @@ public sealed class CloudFactsRequest
             {
                 Source = local.Source,
                 Kind = appointment ? "appointment" : "task",
-                Title = string.IsNullOrWhiteSpace(f.Raw) ? (appointment ? "Appuntamento dalla mail" : "Scadenza dalla mail") : f.Raw,
+                Title = string.IsNullOrWhiteSpace(f.Raw) ? (appointment ? L.T("Appuntamento dalla mail", "Appointment from the email") : L.T("Scadenza dalla mail", "Deadline from the email")) : f.Raw,
                 DateText = f.Raw,
                 Start = appointment ? date : null,
                 Due = appointment ? null : date,
@@ -100,10 +101,10 @@ public sealed class CloudFactsRequest
     {
         using var doc = ModelOutput.ParseObject(json, "facts");
         var values = doc.RootElement.GetProperty("facts");
-        if (values.ValueKind != JsonValueKind.Array) throw new InvalidOperationException("Risposta protetta non valida.");
+        if (values.ValueKind != JsonValueKind.Array) throw new InvalidOperationException(L.T("Risposta protetta non valida.", "Invalid protected answer."));
         var refs = values.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.String ? v.GetString()! : "").ToList();
         if (refs.Count != _facts.Count || refs.Distinct(StringComparer.Ordinal).Count() != refs.Count || refs.Any(r => !_facts.ContainsKey(r)))
-            throw new InvalidOperationException("Risposta protetta incompleta o con riferimenti sconosciuti: riprova.");
+            throw new InvalidOperationException(L.T("Risposta protetta incompleta o con riferimenti sconosciuti: riprova.", "Protected answer incomplete or with unknown references: try again."));
         return refs;
     }
 }
@@ -124,7 +125,7 @@ internal sealed class CloudRequestProof
 
 public static class CloudRequestGuard
 {
-    public const string MaskedBlockedMessage = "Invio cloud bloccato: il testo non ha superato la pseudonimizzazione meccanica. Nessun dato è stato inviato.";
+    public static string MaskedBlockedMessage => L.T("Invio cloud bloccato: il testo non ha superato la pseudonimizzazione meccanica. Nessun dato è stato inviato.", "Cloud request blocked: the text did not pass mechanical pseudonymization. No data was sent.");
 
     /// <summary>True when the messages are an approved typed-facts request (they must reach the transport unchanged).</summary>
     public static bool HasProof(IEnumerable<ChatMessage> messages) => messages.Any(m => m.CloudProof != null);

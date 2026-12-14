@@ -1,3 +1,5 @@
+using OnlyWorkspace.Core.Localization;
+
 namespace OnlyWorkspace.Core.Models;
 
 public sealed class LlmTokenUsage
@@ -23,5 +25,5 @@ public sealed class LlmCompletion
         "content_filter", "refusal", "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"
     };
 
-    public const string FilteredMessage = "Risposta interrotta dal filtro del provider: può essere incompleta.";
+    public static string FilteredMessage => L.T("Risposta interrotta dal filtro del provider: può essere incompleta.", "Answer stopped by the provider's filter: it may be incomplete.");
 }

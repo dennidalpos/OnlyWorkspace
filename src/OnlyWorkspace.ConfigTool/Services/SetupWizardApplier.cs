@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Services;
 
@@ -17,8 +18,8 @@ public sealed class SetupWizardResult
 public static class SetupWizardApplier
 {
     public static string? BlockedReason(bool loadBlocked, bool locked) =>
-        loadBlocked ? "La configurazione attuale non è leggibile: risolvi prima il problema indicato."
-        : locked ? "Sblocca la configurazione con la password amministrativa per usare la procedura guidata."
+        loadBlocked ? L.T("La configurazione attuale non è leggibile: risolvi prima il problema indicato.", "The current configuration is not readable: first solve the problem shown.")
+        : locked ? L.T("Sblocca la configurazione con la password amministrativa per usare la procedura guidata.", "Unlock the configuration with the administrative password to use the wizard.")
         : null;
 
     /// <summary>The profile the wizard starts from: the default one, else the first.</summary>

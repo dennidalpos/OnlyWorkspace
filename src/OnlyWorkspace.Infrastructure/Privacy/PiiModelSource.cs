@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Privacy;
 
@@ -43,7 +44,7 @@ public sealed class PiiModelSource
         Revision = "c21b36ac2784f837737a408be9f5273ea48847e4",
         // Becomes the NER revision of every privacy audit record, which only accepts [0-9A-Za-z.-] (#36): no "@".
         DisplayName = "rizzo-pii-0.3B-c21b36a",
-        LicenseNote = "Licenza del modello: MIT, © 2026 Simone Rizzo (Rizzo AI Academy). I termini dei dati di addestramento non sono dichiarati dal produttore.",
+        LicenseNote = L.T("Licenza del modello: MIT, © 2026 Simone Rizzo (Rizzo AI Academy). I termini dei dati di addestramento non sono dichiarati dal produttore.", "Model license: MIT, © 2026 Simone Rizzo (Rizzo AI Academy). The producer does not declare the terms of the training data."),
         Files =
         {
             new PiiModelFile { RemotePath = "onnx/model.onnx", LocalName = "model.onnx", Size = 568606, Sha256 = "9d0fcfa86ec0751ecb737bb51d882be723c9998d4872137570bb4b5c5a02effe" },
@@ -59,16 +60,16 @@ public sealed class PiiModelSource
     public void Validate()
     {
         if (string.IsNullOrWhiteSpace(Host) || string.IsNullOrWhiteSpace(Repository) || Revision.Length != 40 || string.IsNullOrWhiteSpace(DisplayName) || Files.Count == 0)
-            throw new InvalidDataException("Fonte del modello incompleta.");
+            throw new InvalidDataException(L.T("Fonte del modello incompleta.", "Model source incomplete."));
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         bool hasModel = false;
         foreach (var file in Files)
         {
             if (string.IsNullOrWhiteSpace(file.RemotePath) || file.LocalName != Path.GetFileName(file.LocalName) || string.IsNullOrWhiteSpace(file.LocalName) ||
                 file.LocalName == "model.json" || file.Size <= 0 || file.Sha256.Length != 64 || !names.Add(file.LocalName))
-                throw new InvalidDataException("Fonte del modello non valida.");
+                throw new InvalidDataException(L.T("Fonte del modello non valida.", "Model source not valid."));
             hasModel |= string.Equals(file.LocalName, ModelFile, StringComparison.OrdinalIgnoreCase);
         }
-        if (!hasModel) throw new InvalidDataException("Fonte del modello senza il file del modello.");
+        if (!hasModel) throw new InvalidDataException(L.T("Fonte del modello senza il file del modello.", "Model source without the model file."));
     }
 }

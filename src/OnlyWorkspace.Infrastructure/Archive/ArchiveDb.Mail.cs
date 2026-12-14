@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using OnlyWorkspace.Core.Archive;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Archive;
 
@@ -443,7 +444,7 @@ public sealed partial class ArchiveDb
         {
             var arg = ("$s", (object?)storeId);
             if (Scalar<long>("select count(*) from folders where store_id collate nocase = $s and listed=1", null, arg) > 0)
-                throw new InvalidOperationException("La cassetta è aperta in Outlook: chiudila prima di toglierla dall'archivio.");
+                throw new InvalidOperationException(L.T("La cassetta è aperta in Outlook: chiudila prima di toglierla dall'archivio.", "The mailbox is open in Outlook: close it before removing it from the archive."));
             return RemoveStoresSlice("store_id collate nocase = $s", new[] { arg }, maxEmails, tx => ForgetStore(storeId, tx));
         }
     }
@@ -576,7 +577,7 @@ public sealed partial class ArchiveDb
     {
         {
             if (body.Attachments.Any(a => a.State == "indexed" && a.ReaderRevision != ArchiveAttachment.CurrentReaderRevision))
-                throw new InvalidOperationException("Il testo degli allegati proviene da una revisione del lettore superata; rileggere gli originali.");
+                throw new InvalidOperationException(L.T("Il testo degli allegati proviene da una revisione del lettore superata; rileggere gli originali.", "The attachment text comes from an outdated reader revision; read the originals again."));
             if (Scalar<long>("select count(*) from emails where id=$id and body_state<>3", tx, ("$id", emailId)) == 0) return false;
             // Without a body (headers only, encrypted) subject and preview stay searchable.
             string? version = null;
@@ -774,7 +775,7 @@ public sealed partial class ArchiveDb
     public IReadOnlyList<ArchiveHit> Search(ArchiveQuery query)
     {
         var codes = ArchiveSearchText.Codes(query.Text);
-        if (codes.Count > 100) throw new ArgumentException("Troppi codici nella ricerca: restringi la richiesta a 100 termini al massimo.");
+        if (codes.Count > 100) throw new ArgumentException(L.T("Troppi codici nella ricerca: restringi la richiesta a 100 termini al massimo.", "Too many codes in the search: narrow the request to 100 terms at most."));
         // #55: a code used to make every word of the text ignored, and a text with no searchable word ("HR") returned the
         // whole archive. Now codes and words must both match, and a text with no searchable term finds nothing.
         var fts = ArchiveText.BuildFtsQuery(codes.Count == 0 ? query.Text : ArchiveSearchText.WithoutCodes(query.Text));
@@ -822,7 +823,7 @@ public sealed partial class ArchiveDb
         }
         if (query.EmailRefs != null)
         {
-            if (query.EmailRefs.Count > 500) throw new ArgumentException("Troppi riferimenti email: massimo 500 per richiesta.");
+            if (query.EmailRefs.Count > 500) throw new ArgumentException(L.T("Troppi riferimenti email: massimo 500 per richiesta.", "Too many email references: at most 500 per request."));
             var refs = new List<string>();
             for (int i = 0; i < query.EmailRefs.Count; i++)
             {

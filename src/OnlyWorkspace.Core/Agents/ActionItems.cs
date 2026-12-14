@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Agents;
 
@@ -32,18 +33,18 @@ public sealed class ExtractedActionItem
     {
         get
         {
-            var it = CultureInfo.GetCultureInfo("it-IT");
+            var it = L.Culture;
             if (IsAppointment && Start.HasValue)
             {
                 // Several days show the last one too (#58): an all-day end is the start of the day after.
                 var lastDay = AllDay && End.HasValue ? End.Value.AddDays(-1).Date : End?.Date;
                 var text = AllDay
-                    ? Start.Value.ToString("ddd d MMM yyyy", it) + (lastDay > Start.Value.Date ? " – " + lastDay.Value.ToString("ddd d MMM yyyy", it) : "") + " (tutto il giorno)"
+                    ? Start.Value.ToString("ddd d MMM yyyy", it) + (lastDay > Start.Value.Date ? " – " + lastDay.Value.ToString("ddd d MMM yyyy", it) : "") + L.T(" (tutto il giorno)", " (all day)")
                     : Start.Value.ToString("ddd d MMM yyyy, HH:mm", it) + (End.HasValue
                         ? "–" + End.Value.ToString(lastDay > Start.Value.Date ? "ddd d MMM yyyy, HH:mm" : "HH:mm", it) : "");
                 return Location.Length > 0 ? text + " · " + Location : text;
             }
-            return Due.HasValue ? "Scadenza " + Due.Value.ToString("ddd d MMM yyyy", it) : "Senza scadenza";
+            return Due.HasValue ? L.T("Scadenza ", "Deadline ") + Due.Value.ToString("ddd d MMM yyyy", it) : L.T("Senza scadenza", "No deadline");
         }
     }
 }
@@ -68,10 +69,10 @@ public static class ActionItemParser
 
         foreach (var e in items.EnumerateArray())
         {
-            if (e.ValueKind != JsonValueKind.Object) { result.Diagnostics.Discard("attività non oggetto"); continue; }
+            if (e.ValueKind != JsonValueKind.Object) { result.Diagnostics.Discard(L.T("attività non oggetto", "task not an object")); continue; }
 
             var title = ModelOutput.ReadTrimmedString(e, "title");
-            if (title.Length == 0) { result.Diagnostics.Discard("attività senza titolo valido"); continue; }
+            if (title.Length == 0) { result.Diagnostics.Discard(L.T("attività senza titolo valido", "task without a valid title")); continue; }
 
             var item = new ExtractedActionItem
             {

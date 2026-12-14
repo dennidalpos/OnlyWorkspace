@@ -10,6 +10,7 @@ using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Validation;
 using OnlyWorkspace.Infrastructure.Security;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Configuration;
 
@@ -37,7 +38,7 @@ public static class ConfigurationBackupService
         {
             config.UserVaultRevision = vaultRevision;
             byte[] json = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(config, ConfigJson.Write));
-            ValidateContents(json, secrets, "da salvare");
+            ValidateContents(json, secrets, L.T("da salvare", "to save"));
             return json;
         }
         finally { config.UserVaultRevision = previousRevision; }
@@ -87,17 +88,17 @@ public static class ConfigurationBackupService
     public static void CreateBackup(string configDir, string destinationZipPath)
     {
         if (string.IsNullOrWhiteSpace(configDir) || !Directory.Exists(configDir))
-            throw new DirectoryNotFoundException($"Directory di configurazione non trovata: {configDir}");
+            throw new DirectoryNotFoundException(L.T($"Directory di configurazione non trovata: {configDir}", $"Configuration directory not found: {configDir}"));
 
         destinationZipPath = Path.GetFullPath(destinationZipPath);
         // These basenames are reserved even through alternate spellings of a configuration directory.
         string name = Path.GetFileName(destinationZipPath).Split(':')[0].TrimEnd('.', ' ');
         if (name.Equals("config.json", StringComparison.OrdinalIgnoreCase) || name.Equals("secrets.bin", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Usare un nome diverso da config.json e secrets.bin per il backup.");
+            throw new InvalidOperationException(L.T("Usare un nome diverso da config.json e secrets.bin per il backup.", "Use a name other than config.json and secrets.bin for the backup."));
 
         string configPath = Path.Combine(configDir, "config.json");
         string secretsPath = Path.Combine(configDir, "secrets.bin");
-        if (!File.Exists(configPath)) throw new FileNotFoundException("La configurazione da salvare non è presente.", configPath);
+        if (!File.Exists(configPath)) throw new FileNotFoundException(L.T("La configurazione da salvare non è presente.", "The configuration to save is not present."), configPath);
         byte[] config = ReadFile(configPath, MaxConfigBytes);
         // The standard installation keeps the keys per user outside the backup: they are entered again after a restore.
         byte[]? secrets = !AppPaths.IsStandardConfigDirectory(configDir) && File.Exists(secretsPath) ? ReadFile(secretsPath, MaxSecretsBytes) : null;
@@ -148,15 +149,15 @@ public static class ConfigurationBackupService
     {
         string stagedConfig = Path.Combine(stagingDir, "config.json");
         string stagedSecrets = Path.Combine(stagingDir, "secrets.bin");
-        if (!File.Exists(stagedConfig)) throw new FileNotFoundException("La configurazione da applicare non è presente.", stagedConfig);
+        if (!File.Exists(stagedConfig)) throw new FileNotFoundException(L.T("La configurazione da applicare non è presente.", "The configuration to apply is not present."), stagedConfig);
         byte[] config = ReadFile(stagedConfig, MaxConfigBytes);
         byte[]? secrets = File.Exists(stagedSecrets) ? ReadFile(stagedSecrets, MaxSecretsBytes) : null;
         // The elevated account may not be the user's: it never writes the per-user vault.
         if (secrets != null && AppPaths.IsStandardConfigDirectory(targetConfigDir))
-            throw new InvalidDataException("Le chiavi sono per utente e non si applicano con i diritti di amministratore.");
+            throw new InvalidDataException(L.T("Le chiavi sono per utente e non si applicano con i diritti di amministratore.", "The keys are per user and are not applied with administrator rights."));
         if (!DigestMatches(config, expectedConfigDigest) || (secrets == null ? expectedSecretsDigest != "-" : !DigestMatches(secrets, expectedSecretsDigest)))
-            throw new InvalidDataException("I file da applicare sono stati modificati dopo l'autorizzazione. Riprovare il salvataggio.");
-        config = ValidateContents(config, secrets, "della configurazione da applicare");
+            throw new InvalidDataException(L.T("I file da applicare sono stati modificati dopo l'autorizzazione. Riprovare il salvataggio.", "The files to apply were changed after the authorization. Try saving again."));
+        config = ValidateContents(config, secrets, L.T("della configurazione da applicare", "of the configuration to apply"));
         ReplacePair(targetConfigDir, config, secrets, File.Replace);
     }
 
@@ -215,7 +216,7 @@ public static class ConfigurationBackupService
                 catch (Exception rollbackError)
                 {
                     keepBackup = true;
-                    throw new IOException("La scrittura della configurazione è fallita e non è stato possibile riportare secrets.bin alla versione precedente. La copia precedente è in: " + secretsBackup,
+                    throw new IOException(L.T("La scrittura della configurazione è fallita e non è stato possibile riportare secrets.bin alla versione precedente. La copia precedente è in: ", "Writing the configuration failed and secrets.bin could not be restored to the previous version. The previous copy is in: ") + secretsBackup,
                         new AggregateException(writeError, rollbackError));
                 }
             }
@@ -240,7 +241,7 @@ public static class ConfigurationBackupService
     private static (byte[] Config, byte[]? Secrets) ReadValidated(string backupZipPath, bool ignoreSecrets)
     {
         if (!File.Exists(backupZipPath))
-            throw new FileNotFoundException($"File di backup non trovato: {backupZipPath}");
+            throw new FileNotFoundException(L.T($"File di backup non trovato: {backupZipPath}", $"Backup file not found: {backupZipPath}"));
 
         byte[]? configBytes = null;
         byte[]? secretsBytes = null;
@@ -254,19 +255,19 @@ public static class ConfigurationBackupService
                 else if (entry.FullName == "secrets.bin" && secretsBytes == null)
                     secretsBytes = ReadEntry(entry, MaxSecretsBytes);
                 else
-                    throw new InvalidOperationException("Il backup contiene file inattesi o duplicati.");
+                    throw new InvalidOperationException(L.T("Il backup contiene file inattesi o duplicati.", "The backup contains unexpected or duplicate files."));
             }
         }
         catch (InvalidDataException)
         {
-            throw new InvalidOperationException("Il file scelto non è un archivio di backup di OnlyWorkspace.");
+            throw new InvalidOperationException(L.T("Il file scelto non è un archivio di backup di OnlyWorkspace.", "The chosen file is not an OnlyWorkspace backup archive."));
         }
 
         if (configBytes == null)
-            throw new InvalidOperationException("L'archivio di backup non contiene un file 'config.json' valido.");
+            throw new InvalidOperationException(L.T("L'archivio di backup non contiene un file 'config.json' valido.", "The backup archive does not contain a valid 'config.json' file."));
 
         if (ignoreSecrets) secretsBytes = null;
-        configBytes = ValidateContents(configBytes, secretsBytes, "del backup");
+        configBytes = ValidateContents(configBytes, secretsBytes, L.T("del backup", "of the backup"));
         return (configBytes, secretsBytes);
     }
 
@@ -284,19 +285,19 @@ public static class ConfigurationBackupService
             config = null;
         }
         if (config == null)
-            throw new InvalidOperationException($"Impossibile deserializzare il file 'config.json' {source}.");
+            throw new InvalidOperationException(L.T($"Impossibile deserializzare il file 'config.json' {source}.", $"Cannot deserialize the 'config.json' file {source}."));
 
         bool upgraded = ProviderCompatibility.Normalize(config);
         var validation = ConfigurationValidator.Validate(config);
         if (!validation.IsValid)
-            throw new InvalidOperationException($"Validazione {source} fallita: " + string.Join(", ", validation.Errors));
+            throw new InvalidOperationException(L.T($"Validazione {source} fallita: ", $"Validation {source} failed: ") + string.Join(", ", validation.Errors));
 
         if (secretsBytes != null)
         {
             try { new DpapiSecretVault().Load(secretsBytes); }
             catch (Exception ex) when (ex is CryptographicException || ex is JsonException)
             {
-                throw new InvalidOperationException($"Le credenziali {source} non sono leggibili su questo PC: sono state create su un altro computer oppure sono danneggiate. Nessuna modifica eseguita.");
+                throw new InvalidOperationException(L.T($"Le credenziali {source} non sono leggibili su questo PC: sono state create su un altro computer oppure sono danneggiate. Nessuna modifica eseguita.", $"The credentials {source} cannot be read on this PC: they were created on another computer or are damaged. No change made."));
             }
         }
         return upgraded ? Encoding.UTF8.GetBytes(JsonSerializer.Serialize(config, ConfigJson.Write)) : configBytes;
@@ -316,13 +317,13 @@ public static class ConfigurationBackupService
 
     private static byte[] ReadBounded(Stream stream, long expectedLength, int limit)
     {
-        if (expectedLength > limit) throw new InvalidOperationException("Un file del backup supera il limite consentito.");
+        if (expectedLength > limit) throw new InvalidOperationException(L.T("Un file del backup supera il limite consentito.", "A backup file exceeds the allowed limit."));
         using var output = new MemoryStream();
         var buffer = new byte[81920];
         int read;
         while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
         {
-            if (output.Length + read > limit) throw new InvalidOperationException("Un file del backup supera il limite consentito.");
+            if (output.Length + read > limit) throw new InvalidOperationException(L.T("Un file del backup supera il limite consentito.", "A backup file exceeds the allowed limit."));
             output.Write(buffer, 0, read);
         }
         return output.ToArray();

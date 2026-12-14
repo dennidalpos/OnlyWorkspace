@@ -1,6 +1,6 @@
 # User guide
 
-OnlyWorkspace is a COM add-in for classic Outlook on Windows. The interface is Italian; the labels below match the application. Mail comes from stores already open in Outlook. Acquired mail can also be searched from the tray with Outlook closed. No email is sent automatically.
+OnlyWorkspace is a COM add-in for classic Outlook on Windows. The interface follows the Office display language: English when Office is in English, Italian otherwise. The labels below are the Italian ones. Mail comes from stores already open in Outlook. Acquired mail can also be searched from the tray with Outlook closed. No email is sent automatically.
 
 ## First use and navigation
 

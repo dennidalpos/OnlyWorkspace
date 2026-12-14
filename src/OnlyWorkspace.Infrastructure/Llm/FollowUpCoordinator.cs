@@ -11,6 +11,7 @@ using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Prompts;
 using OnlyWorkspace.Infrastructure.Logging;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Llm;
 
@@ -75,7 +76,7 @@ public sealed class FollowUpCoordinator
         {
             if (prior.EntryId == email.EntryId && prior.StoreId == email.StoreId || prior.ReceivedTime >= email.ReceivedTime) continue;
             evidence.Add((prior.EntryId, prior.StoreId, prior.Subject, prior.Sender, prior.ReceivedTime,
-                contextBuilder.CleanEmailBody(prior.Body, prior.Subject), "Stessa conversazione Outlook"));
+                contextBuilder.CleanEmailBody(prior.Body, prior.Subject), L.T("Stessa conversazione Outlook", "Same Outlook conversation")));
         }
 
         var archive = await SearchArchiveAsync(email, ct);
@@ -150,7 +151,7 @@ public sealed class FollowUpCoordinator
         ModelRequestContext.Prepare(profile, messages);
         if (useWebSearch)
         {
-            if (!profile.WebSearchEnabled) throw new InvalidOperationException("Web Search non è abilitata per questo profilo.");
+            if (!profile.WebSearchEnabled) throw new InvalidOperationException(L.T("Web Search non è abilitata per questo profilo.", "Web Search is not enabled for this profile."));
             try
             {
                 var web = await SearchWebAsync(messages, ct);
@@ -191,13 +192,13 @@ public sealed class FollowUpCoordinator
         finally { (client as IDisposable)?.Dispose(); }
         if (unavailable.Count > 0)
         {
-            var notice = "\n\nCopertura: originali non disponibili " + string.Join(", ", unavailable) + "; contenuto non analizzato.";
+            var notice = L.T("\n\nCopertura: originali non disponibili ", "\n\nCoverage: originals not available ") + string.Join(", ", unavailable) + L.T("; contenuto non analizzato.", "; content not analyzed.");
             answer.Append(notice);
             OnChunk(notice);
         }
         if (archive == null)
         {
-            const string notice = "\n\nRicerca più ampia non disponibile: archivio email non attivo. Analizzata solo la conversazione Outlook.";
+            string notice = L.T("\n\nRicerca più ampia non disponibile: archivio email non attivo. Analizzata solo la conversazione Outlook.", "\n\nWider search not available: email archive not active. Only the Outlook conversation was analyzed.");
             answer.Append(notice);
             OnChunk(notice);
         }

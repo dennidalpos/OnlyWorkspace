@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using OnlyWorkspace.Core;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Services;
 
@@ -54,7 +55,7 @@ internal static class DataEgressPdfExporter
             view.NewWindowRequested += (_, e) => e.Handled = true;
             view.NavigationCompleted += (_, e) => loaded.TrySetResult(e.IsSuccess);
             view.NavigateToString(html);
-            if (!await loaded.Task) throw new InvalidOperationException("La pagina dell'informativa non si è caricata.");
+            if (!await loaded.Task) throw new InvalidOperationException(L.T("La pagina dell'informativa non si è caricata.", "The notice page did not load."));
 
             var settings = environment.CreatePrintSettings();
             settings.Orientation = CoreWebView2PrintOrientation.Portrait;
@@ -66,7 +67,7 @@ internal static class DataEgressPdfExporter
             settings.ShouldPrintHeaderAndFooter = true;
             settings.HeaderTitle = Core.Privacy.DataEgressReport.Title;
             settings.FooterUri = footer;
-            if (!await view.PrintToPdfAsync(path, settings)) throw new InvalidOperationException("WebView2 non ha scritto il PDF.");
+            if (!await view.PrintToPdfAsync(path, settings)) throw new InvalidOperationException(L.T("WebView2 non ha scritto il PDF.", "WebView2 did not write the PDF."));
         }
         finally
         {

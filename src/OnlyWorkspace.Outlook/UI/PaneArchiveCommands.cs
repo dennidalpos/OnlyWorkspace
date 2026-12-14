@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Outlook.Services;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -24,12 +25,12 @@ internal static class PaneArchiveCommands
 
             case "archive_index_now":
                 await indexer.IndexNowAsync();
-                return "Indicizzazione avviata: prosegue anche mentre usi Outlook, a piccoli passi, finché non resta nulla da leggere.";
+                return L.T("Indicizzazione avviata: prosegue anche mentre usi Outlook, a piccoli passi, finché non resta nulla da leggere.", "Indexing started: it goes on even while you use Outlook, in small steps, until nothing is left to read.");
 
             case "archive_delete":
                 await indexer.DeleteArchiveAsync();
                 OnlyWorkspaceLog.Logger.Information("Archive deleted by the user");
-                return "Archivio eliminato e spento: si riaccende in Configurazione → Archivio email → Le mie cassette.";
+                return L.T("Archivio eliminato e spento: si riaccende in Configurazione → Archivio email → Le mie cassette.", "Archive deleted and turned off: turn it back on in Configuration → Email archive → My mailboxes.");
         }
         return null;
     }

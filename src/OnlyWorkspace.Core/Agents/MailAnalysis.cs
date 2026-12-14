@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using OnlyWorkspace.Core.Security;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Agents;
 
@@ -28,13 +29,13 @@ public sealed class AnalysisGoal
 
     public string Label => Preset switch
     {
-        Reconstruct => "Ricostruisci la pratica",
-        OpenItems => "Punti aperti",
-        Table => "Tabella dati",
-        Calendar => "Appuntamenti e scadenze",
-        FollowUps => "Email senza risposta",
-        Custom => "Personalizzata",
-        _ => "Riepilogo"
+        Reconstruct => L.T("Ricostruisci la pratica", "Rebuild the case"),
+        OpenItems => L.T("Punti aperti", "Open items"),
+        Table => L.T("Tabella dati", "Data table"),
+        Calendar => L.T("Appuntamenti e scadenze", "Appointments and deadlines"),
+        FollowUps => L.T("Email senza risposta", "Unanswered emails"),
+        Custom => L.T("Personalizzata", "Custom"),
+        _ => L.T("Riepilogo", "Overview")
     };
 
     /// <summary>Goal sentence for the prompts: preset meaning, then the user's own indications.</summary>
@@ -125,32 +126,32 @@ public sealed class DocumentOutcome
     {
         DocumentStatus.Scanned => ExtractionProblem switch
         {
-            "ocr-unavailable" => "scansione o immagine: OCR non disponibile su questo PC",
-            "ocr-off" => "scansione o immagine: OCR disattivato nelle impostazioni",
-            _ => "scansione o immagine senza testo riconoscibile"
+            "ocr-unavailable" => L.T("scansione o immagine: OCR non disponibile su questo PC", "scan or image: OCR not available on this PC"),
+            "ocr-off" => L.T("scansione o immagine: OCR disattivato nelle impostazioni", "scan or image: OCR turned off in the settings"),
+            _ => L.T("scansione o immagine senza testo riconoscibile", "scan or image without recognizable text")
         },
-        DocumentStatus.Protected => "protetto da password",
+        DocumentStatus.Protected => L.T("protetto da password", "password protected"),
         DocumentStatus.Unsupported => UnsupportedReason(Name),
-        DocumentStatus.Reference => "solo riferimento: contenuto non estratto",
-        DocumentStatus.TooLarge => "troppo grande per essere letto intero",
-        DocumentStatus.NotCopiable => "collegamento o oggetto incorporato che Outlook non salva come file",
-        DocumentStatus.Blocked => "bloccato o con minaccia nota: contenuto escluso",
-        DocumentStatus.NotSent => "contenuto non inviato al provider esterno",
-        DocumentStatus.Empty => "nessun testo all'interno",
-        DocumentStatus.Error => "errore di lettura",
+        DocumentStatus.Reference => L.T("solo riferimento: contenuto non estratto", "reference only: content not extracted"),
+        DocumentStatus.TooLarge => L.T("troppo grande per essere letto intero", "too large to be read whole"),
+        DocumentStatus.NotCopiable => L.T("collegamento o oggetto incorporato che Outlook non salva come file", "link or embedded object that Outlook does not save as a file"),
+        DocumentStatus.Blocked => L.T("bloccato o con minaccia nota: contenuto escluso", "blocked or with a known threat: content excluded"),
+        DocumentStatus.NotSent => L.T("contenuto non inviato al provider esterno", "content not sent to the external provider"),
+        DocumentStatus.Empty => L.T("nessun testo all'interno", "no text inside"),
+        DocumentStatus.Error => L.T("errore di lettura", "read error"),
         DocumentStatus.Incomplete => ExtractionProblem switch
         {
-            "depth-limit" => "contenitore oltre la profondità massima di lettura",
-            "scanned" => "documento non letto per intero: contiene pagine scansionate senza testo riconoscibile",
-            "ocr-unavailable" => "documento non letto per intero: contiene pagine scansionate e l'OCR non è disponibile su questo PC",
-            "ocr-off" => "documento non letto per intero: contiene pagine scansionate e l'OCR è disattivato nelle impostazioni",
-            "protected" => "documento non letto per intero: contiene contenuti protetti da password",
-            "unsupported" or "unsupported-msg-attachment" => "documento non letto per intero: contiene elementi non supportati",
-            "nested-read-error" => "documento non letto per intero: errore di lettura di un elemento interno",
-            "malformed-calendar" => "documento non letto per intero: calendario non valido",
-            _ => "documento non letto per intero"
+            "depth-limit" => L.T("contenitore oltre la profondità massima di lettura", "container beyond the maximum reading depth"),
+            "scanned" => L.T("documento non letto per intero: contiene pagine scansionate senza testo riconoscibile", "document not read in full: it contains scanned pages without recognizable text"),
+            "ocr-unavailable" => L.T("documento non letto per intero: contiene pagine scansionate e l'OCR non è disponibile su questo PC", "document not read in full: it contains scanned pages and OCR is not available on this PC"),
+            "ocr-off" => L.T("documento non letto per intero: contiene pagine scansionate e l'OCR è disattivato nelle impostazioni", "document not read in full: it contains scanned pages and OCR is turned off in the settings"),
+            "protected" => L.T("documento non letto per intero: contiene contenuti protetti da password", "document not read in full: it contains password-protected content"),
+            "unsupported" or "unsupported-msg-attachment" => L.T("documento non letto per intero: contiene elementi non supportati", "document not read in full: it contains unsupported items"),
+            "nested-read-error" => L.T("documento non letto per intero: errore di lettura di un elemento interno", "document not read in full: read error of an inner item"),
+            "malformed-calendar" => L.T("documento non letto per intero: calendario non valido", "document not read in full: invalid calendar"),
+            _ => L.T("documento non letto per intero", "document not read in full")
         },
-        _ => "letto"
+        _ => L.T("letto", "read")
     };
 
     private static string UnsupportedReason(string name)
@@ -159,13 +160,13 @@ public sealed class DocumentOutcome
         var ext = dot >= 0 ? name.Substring(dot + 1).ToLowerInvariant() : string.Empty;
         return ext switch
         {
-            "doc" or "dot" or "xls" or "xlt" or "zip" => "struttura o contenuto non supportati",
-            "ppt" or "pps" => "formato PowerPoint 97-2003 non supportato (salvare come .pptx)",
-            "heic" or "webp" => "immagine in un formato senza OCR",
-            "rar" or "7z" or "gz" or "tgz" or "cab" => "archivio compresso non supportato",
-            "p7m" => "file firmato: il documento al suo interno non è in un formato supportato",
+            "doc" or "dot" or "xls" or "xlt" or "zip" => L.T("struttura o contenuto non supportati", "structure or content not supported"),
+            "ppt" or "pps" => L.T("formato PowerPoint 97-2003 non supportato (salvare come .pptx)", "PowerPoint 97-2003 format not supported (save as .pptx)"),
+            "heic" or "webp" => L.T("immagine in un formato senza OCR", "image in a format without OCR"),
+            "rar" or "7z" or "gz" or "tgz" or "cab" => L.T("archivio compresso non supportato", "compressed archive not supported"),
+            "p7m" => L.T("file firmato: il documento al suo interno non è in un formato supportato", "signed file: the document inside is not in a supported format"),
             "p7s" => "firma digitale separata, senza documento",
-            _ => "formato non supportato"
+            _ => L.T("formato non supportato", "format not supported")
         };
     }
 }
@@ -193,28 +194,28 @@ public static class AnalysisReport
     public static string BuildFooter(AnalysisStats s)
     {
         var sb = new StringBuilder();
-        sb.Append("**Analisi").Append(s.Stopped ? " interrotta" : string.Empty).Append("**: ")
-          .Append(s.Analyzed == 1 ? "1 email letta" : $"{s.Analyzed} email lette").Append(" su ").Append(s.Found);
-        if (s.Oldest.HasValue && s.Newest.HasValue) sb.Append($" (dal {s.Oldest:dd/MM/yyyy} al {s.Newest:dd/MM/yyyy})");
-        sb.Append(", ").Append(s.Relevant).Append(s.Relevant == 1 ? " citata" : " citate").Append(" nella risposta.");
-        if (s.Failed > 0) sb.Append(s.Failed == 1 ? " 1 email non analizzata per un errore del modello." : $" {s.Failed} email non analizzate per un errore del modello.");
+        sb.Append(L.T("**Analisi", "**Analysis")).Append(s.Stopped ? L.T(" interrotta", " stopped") : string.Empty).Append("**: ")
+          .Append(s.Analyzed == 1 ? L.T("1 email letta", "1 email read") : L.T($"{s.Analyzed} email lette", $"{s.Analyzed} emails read")).Append(L.T(" su ", " of ")).Append(s.Found);
+        if (s.Oldest.HasValue && s.Newest.HasValue) sb.Append(L.T($" (dal {s.Oldest:dd/MM/yyyy} al {s.Newest:dd/MM/yyyy})", $" (from {s.Oldest:dd/MM/yyyy} to {s.Newest:dd/MM/yyyy})"));
+        sb.Append(", ").Append(s.Relevant).Append(L.T(s.Relevant == 1 ? " citata nella risposta." : " citate nella risposta.", " cited in the answer."));
+        if (s.Failed > 0) sb.Append(s.Failed == 1 ? L.T(" 1 email non analizzata per un errore del modello.", " 1 email not analyzed because of a model error.") : L.T($" {s.Failed} email non analizzate per un errore del modello.", $" {s.Failed} emails not analyzed because of a model error."));
 
         int read = s.Documents.Count(d => d.WasRead);
-        if (read > 0) sb.Append(read == 1 ? " 1 allegato letto." : $" {read} allegati letti.");
+        if (read > 0) sb.Append(read == 1 ? L.T(" 1 allegato letto.", " 1 attachment read.") : L.T($" {read} allegati letti.", $" {read} attachments read."));
         AppendNotSent(sb, s.Documents);
 
         if (s.TooLong.Count > 0)
         {
-            sb.Append("\n\n**Email troppo lunghe per il contesto del profilo in uso (").Append(s.TooLong.Count)
-              .Append(")**: non lette, per non rispondere su una parte sola. Ripeti l'analisi con un profilo dal contesto più ampio.");
+            sb.Append(L.T("\n\n**Email troppo lunghe per il contesto del profilo in uso (", "\n\n**Emails too long for the context of the profile in use (")).Append(s.TooLong.Count)
+              .Append(L.T(")**: non lette, per non rispondere su una parte sola. Ripeti l'analisi con un profilo dal contesto più ampio.", ")**: not read, so as not to answer on a part only. Repeat the analysis with a profile with a larger context."));
             foreach (var e in s.TooLong.Take(MaxListed)) sb.Append("\n- ").Append(e);
             if (s.TooLong.Count > MaxListed) sb.Append("\n- … e altre ").Append(s.TooLong.Count - MaxListed).Append('.');
         }
 
         if (s.NotExposed.Count > 0)
         {
-            sb.Append("\n\n**Email non inviate per il livello di esposizione del profilo (").Append(s.NotExposed.Count)
-              .Append(")**: senza scheda di sintesi o oltre il limite di dati del livello. Restano nell'archivio locale.");
+            sb.Append(L.T("\n\n**Email non inviate per il livello di esposizione del profilo (", "\n\n**Emails not sent because of the profile's exposure level (")).Append(s.NotExposed.Count)
+              .Append(L.T(")**: senza scheda di sintesi o oltre il limite di dati del livello. Restano nell'archivio locale.", ")**: without a summary card or over the level's data limit. They stay in the local archive."));
             foreach (var e in s.NotExposed.Take(MaxListed)) sb.Append("\n- ").Append(e);
             if (s.NotExposed.Count > MaxListed) sb.Append("\n- … e altre ").Append(s.NotExposed.Count - MaxListed).Append('.');
         }
@@ -256,19 +257,19 @@ public static class AnalysisReport
     {
         int notSent = documents.Count(d => d.Status == DocumentStatus.NotSent);
         if (notSent == 0) return;
-        sb.Append(notSent == 1 ? " 1 allegato non inviato" : $" {notSent} allegati non inviati")
-          .Append(" al provider esterno (opzione del profilo disattivata).");
+        sb.Append(notSent == 1 ? L.T(" 1 allegato non inviato", " 1 attachment not sent") : L.T($" {notSent} allegati non inviati", $" {notSent} attachments not sent"))
+          .Append(L.T(" al provider esterno (opzione del profilo disattivata).", " to the external provider (profile option turned off)."));
     }
 
     private static void AppendNotRead(StringBuilder sb, IEnumerable<DocumentOutcome> documents, bool withEmail)
     {
         var problems = documents.Where(d => d.Status != DocumentStatus.Read && d.Status != DocumentStatus.NotSent).ToList();
         if (problems.Count == 0) return;
-        sb.Append("\n\n**Documenti non letti (").Append(problems.Count).Append(")**");
+        sb.Append(L.T("\n\n**Documenti non letti (", "\n\n**Documents not read (")).Append(problems.Count).Append(")**");
         foreach (var d in problems.Take(MaxListed))
         {
             sb.Append("\n- `").Append(d.Name).Append("` — ").Append(d.Reason);
-            if (withEmail) sb.Append(" · email «").Append(d.EmailSubject).Append("» del ").Append(d.EmailDate.ToString("dd/MM/yyyy"));
+            if (withEmail) sb.Append(L.T(" · email «", " · email «")).Append(d.EmailSubject).Append(L.T("» del ", "» of ")).Append(d.EmailDate.ToString("dd/MM/yyyy"));
         }
         if (problems.Count > MaxListed) sb.Append("\n- … e altri ").Append(problems.Count - MaxListed).Append('.');
     }
@@ -279,8 +280,8 @@ public static class AnalysisReport
 public static class FlowAnalysisReport
 {
     public static string MissingOriginals(int missing, IReadOnlyList<string> examples) =>
-        $"\n{missing} originali non disponibili per questa analisi (possibile cache parziale, spostamento o rimozione). " +
-        $"La sintesi non copre quelle email: {string.Join("; ", examples)}{(missing > examples.Count ? "; …" : string.Empty)}.";
+        L.T($"\n{missing} originali non disponibili per questa analisi (possibile cache parziale, spostamento o rimozione). ", $"\n{missing} originals not available for this analysis (possibly a partial cache, a move or a removal). ") +
+        L.T($"La sintesi non copre quelle email: {string.Join("; ", examples)}{(missing > examples.Count ? "; …" : string.Empty)}.", $"The summary does not cover those emails: {string.Join("; ", examples)}{(missing > examples.Count ? "; …" : string.Empty)}.");
 }
 
 public static class AnalysisTable

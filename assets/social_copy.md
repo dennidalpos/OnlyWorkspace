@@ -20,6 +20,8 @@ Le tre catture originali in `screenshots/installed/` mostrano Outlook classico s
 
 Catture aggiornate del **15/11/2026** (#235) in `screenshots/installed/`: [01-sintesi-20261115.png](screenshots/installed/01-sintesi-20261115.png), [02-verifica-sicurezza-20261115.png](screenshots/installed/02-verifica-sicurezza-20261115.png), [03-estrai-dati-20261115.png](screenshots/installed/03-estrai-dati-20261115.png). Build installata 1.0.0+cf66170, Outlook classico su WS-DP01 (monitor a 100%), cartella locale sintetica con indirizzi `.example` e `.example.test`, profilo QwenCloud (qwen3.8-flash, livello Esteso); nessuna ricerca web eseguita, nessun dato reale nelle immagini. README e panoramica IT puntano a queste. I sette PNG social sono stati rigenerati con queste tre catture (#261, `generate-social-assets.py`, ritaglio adattato al nuovo riquadro); `generate-assets.py` (presentazione e stampa) usa ora le stesse catture datate (#280).
 
+Catture in inglese del **14/12/2026** in `screenshots/en/`: [01-summary.png](screenshots/en/01-summary.png), [02-security-check.png](screenshots/en/02-security-check.png), [03-data-table.png](screenshots/en/03-data-table.png). Solo il riquadro, non Outlook: pagina TaskPane.html localizzata con TaskPane.en.json (PaneLanguage) e aperta in un browser a 440×860, tema scuro; i risultati sono messaggi sintetici iniettati nella pagina, con indirizzi `.example`, non risposte di un modello né una build installata.
+
 ## Messaggio e condizioni sui dati
 
 **La tua posta. Un contesto chiaro.** OnlyWorkspace affianca Outlook classico con sintesi, verifica sicurezza, tabelle, bozze e ricerca nell'archivio acquisito. I risultati IA vanno rivisti: la verifica sicurezza mostra indizi tecnici, senza garantire che un messaggio sia sicuro.

@@ -19,6 +19,7 @@ using OnlyWorkspace.Infrastructure.Llm;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Infrastructure.Security;
 using OnlyWorkspace.Outlook.Services;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -78,14 +79,14 @@ public partial class TaskPaneCoordinator
             ConversationRead += other.ConversationRead; ConversationTotal += other.ConversationTotal;
         }
 
-        public string Explain() => $"Ricerca locale: {Scanned} intestazioni esaminate, {FoldersFailed} cartelle non accessibili, " +
-            $"{IncompleteIndex} email con indice incompleto, {Unavailable} originali non disponibili, " +
-            $"{UnreadAttachments} allegati non leggibili. " +
-            (Copies == 0 ? string.Empty : Copies == 1 ? "1 copia dello stesso messaggio in un'altra cartella non è stata letta di nuovo. "
-                : $"{Copies} copie dello stesso messaggio in altre cartelle non sono state lette di nuovo. ") +
-            (MetadataIncomplete ? "Intestazioni della catena incomplete. " : "") + (FactsIncomplete ? "Estrazione dei fatti incompleta. " : "") +
+        public string Explain() => L.T($"Ricerca locale: {Scanned} intestazioni esaminate, {FoldersFailed} cartelle non accessibili, ", $"Local search: {Scanned} headers examined, {FoldersFailed} folders not accessible, ") +
+            L.T($"{IncompleteIndex} email con indice incompleto, {Unavailable} originali non disponibili, ", $"{IncompleteIndex} emails with an incomplete index, {Unavailable} originals not available, ") +
+            L.T($"{UnreadAttachments} allegati non leggibili. ", $"{UnreadAttachments} attachments not readable. ") +
+            (Copies == 0 ? string.Empty : Copies == 1 ? L.T("1 copia dello stesso messaggio in un'altra cartella non è stata letta di nuovo. ", "1 copy of the same message in another folder was not read again. ")
+                : L.T($"{Copies} copie dello stesso messaggio in altre cartelle non sono state lette di nuovo. ", $"{Copies} copies of the same message in other folders were not read again. ")) +
+            (MetadataIncomplete ? L.T("Intestazioni della catena incomplete. ", "Chain headers incomplete. ") : "") + (FactsIncomplete ? L.T("Estrazione dei fatti incompleta. ", "Fact extraction incomplete. ") : "") +
             AnalysisNotices.Conversation(ConversationRead, ConversationTotal) +
-            "La cache Outlook può coprire solo parte della cassetta.";
+            L.T("La cache Outlook può coprire solo parte della cassetta.", "The Outlook cache may cover only part of the mailbox.");
     }
 
     private static string ConversationNotice(SelectedEmailInfo email) =>
@@ -99,7 +100,7 @@ public partial class TaskPaneCoordinator
     /// </summary>
     private (string Id, MailEvidencePack Pack, string PolicyKey)? _analysisEvidence;
 
-    internal const string AnalysisPolicyChangedMessage = "La destinazione o i permessi dei dati sono cambiati dopo l'analisi: le email lette non vengono riusate. Avvia una nuova ricerca.";
+    internal static string AnalysisPolicyChangedMessage => L.T("La destinazione o i permessi dei dati sono cambiati dopo l'analisi: le email lette non vengono riusate. Avvia una nuova ricerca.", "The destination or the data permissions changed after the analysis: the emails read are not reused. Start a new search.");
 
     private bool AttachmentContentAllowed(LlmProfileConfig profile) => profile.SendsAttachmentText;
 
@@ -141,7 +142,7 @@ public partial class TaskPaneCoordinator
         if (folder == null) return;
         if (!folder.IsMailFolder)
         {
-            Toast("Scegli una cartella di posta.", "error");
+            Toast(L.T("Scegli una cartella di posta.", "Choose a mail folder."), "error");
             return;
         }
         _control.PostMessage(new { type = "analysis_folder", entryId = folder.EntryId, storeId = folder.StoreId, path = folder.Path });
@@ -159,7 +160,7 @@ public partial class TaskPaneCoordinator
             coverage.Scanned = scan.RowsScanned;
             coverage.FoldersFailed = scan.FoldersFailed;
             if (coverage.Scanned % 2000 < 200)
-                PostStream(turn, new { type = "stream_phase", message = $"Ricerca locale: {coverage.Scanned} intestazioni esaminate, {result.Count} candidate…", scanned = coverage.Scanned, candidates = result.Count });
+                PostStream(turn, new { type = "stream_phase", message = L.T($"Ricerca locale: {coverage.Scanned} intestazioni esaminate, {result.Count} candidate…", $"Local search: {coverage.Scanned} headers examined, {result.Count} candidates…"), scanned = coverage.Scanned, candidates = result.Count });
             await Task.Delay(1, ct);
         }
         return result.OrderByDescending(e => e.ReceivedTime).ToList();
@@ -212,7 +213,7 @@ public partial class TaskPaneCoordinator
         var items = await FindChatMailInArchiveAsync(query, latest, attachments, coverage, turn, ct);
         timings.Archive = items != null;
         if (items == null && query.FactFilters.Count > 0)
-            return new ChatMailEvidence { Notice = "I filtri sui fatti richiedono l'archivio locale disponibile; ricerca non eseguita." };
+            return new ChatMailEvidence { Notice = L.T("I filtri sui fatti richiedono l'archivio locale disponibile; ricerca non eseguita.", "Fact filters need the local archive to be available; search not run.") };
         items ??= await FindChatMailInOutlookAsync(ChatSearchFolders(), query, latest, attachments, coverage, turn, ct);
         timings.Search = timings.Lap();
 
@@ -221,10 +222,10 @@ public partial class TaskPaneCoordinator
         timings.Emails = items.Count;
         var result = new ChatMailEvidence { Listing = ChatMailDigest.Listing(items, more), Found = items.Count + more };
         if (result.Listing.Length > 0) PostStream(turn, new { type = "stream_chunk", chunk = result.Listing + "\n" });
-        string source = timings.Archive ? "archivio" : "Outlook";
+        string source = timings.Archive ? L.T("archivio", "archive") : "Outlook";
         if (listOnly)
         {
-            result.Notice = $"\n\n---\nRicerca posta ({source}): {coverage.Scanned} email esaminate, {result.Found} trovate. Elenco locale, nessuna richiesta al modello.";
+            result.Notice = L.T($"\n\n---\nRicerca posta ({source}): {coverage.Scanned} email esaminate, {result.Found} trovate. Elenco locale, nessuna richiesta al modello.", $"\n\n---\nMail search ({source}): {coverage.Scanned} emails examined, {result.Found} found. Local list, no request to the model.");
             return result;
         }
 
@@ -232,8 +233,8 @@ public partial class TaskPaneCoordinator
         if (LocalFactAnswer.TryAnswer(question, query.FactFilters, items) is { } local)
         {
             result.LocalAnswer = local;
-            result.Notice = $"\n\n---\nRicerca posta ({source}): {result.Found} email trovate. Risposta dai dati estratti in locale, nessuna richiesta al modello. " +
-                "Gli importi e le date sono quelli scritti nelle email citate.";
+            result.Notice = L.T($"\n\n---\nRicerca posta ({source}): {result.Found} email trovate. Risposta dai dati estratti in locale, nessuna richiesta al modello. ", $"\n\n---\nMail search ({source}): {result.Found} emails found. Answer from the data extracted locally, no request to the model. ") +
+                L.T("Gli importi e le date sono quelli scritti nelle email citate.", "Amounts and dates are those written in the emails cited.");
             return result;
         }
 
@@ -247,15 +248,15 @@ public partial class TaskPaneCoordinator
         timings.Originals = reading.Pack.Whole;
         coverage.UnreadAttachments += documents.Documents.Count(d => d.Status != DocumentStatus.Read);
         timings.Read = timings.Lap();
-        result.Notice = $"\n\n---\nRicerca posta ({source}): {coverage.Scanned} email esaminate, {result.Found} trovate, " +
-            $"{timings.Facts} lette dai fatti locali, {timings.Originals} lette per intero. " +
-            (coverage.Copies > 0 ? $"{coverage.Copies} copie dello stesso messaggio in altre cartelle non sono state lette di nuovo. " : string.Empty) +
-            $"{coverage.FoldersFailed} cartelle non accessibili, {coverage.Unavailable} originali non disponibili, " +
-            $"{coverage.UnreadAttachments} allegati non leggibili, {reading.TooLong.Count} email troppo lunghe per il profilo. " +
+        result.Notice = L.T($"\n\n---\nRicerca posta ({source}): {coverage.Scanned} email esaminate, {result.Found} trovate, ", $"\n\n---\nMail search ({source}): {coverage.Scanned} emails examined, {result.Found} found, ") +
+            L.T($"{timings.Facts} lette dai fatti locali, {timings.Originals} lette per intero. ", $"{timings.Facts} read from local facts, {timings.Originals} read in full. ") +
+            (coverage.Copies > 0 ? L.T($"{coverage.Copies} copie dello stesso messaggio in altre cartelle non sono state lette di nuovo. ", $"{coverage.Copies} copies of the same message in other folders were not read again. ") : string.Empty) +
+            L.T($"{coverage.FoldersFailed} cartelle non accessibili, {coverage.Unavailable} originali non disponibili, ", $"{coverage.FoldersFailed} folders not accessible, {coverage.Unavailable} originals not available, ") +
+            L.T($"{coverage.UnreadAttachments} allegati non leggibili, {reading.TooLong.Count} email troppo lunghe per il profilo. ", $"{coverage.UnreadAttachments} attachments not readable, {reading.TooLong.Count} emails too long for the profile. ") +
             AnalysisNotices.Exposure(reading) +
-            (attachments ? string.Empty : "Il contenuto degli allegati non è stato cercato con questo profilo. ") +
-            (coverage.MetadataIncomplete ? "Intestazioni della catena incomplete. " : "") + (coverage.FactsIncomplete ? "Estrazione dei fatti incompleta. " : "") +
-            "La pertinenza semantica che non compare nel testo cercabile può sfuggire alla ricerca locale.";
+            (attachments ? string.Empty : L.T("Il contenuto degli allegati non è stato cercato con questo profilo. ", "The content of attachments was not searched with this profile. ")) +
+            (coverage.MetadataIncomplete ? L.T("Intestazioni della catena incomplete. ", "Chain headers incomplete. ") : "") + (coverage.FactsIncomplete ? L.T("Estrazione dei fatti incompleta. ", "Fact extraction incomplete. ") : "") +
+            L.T("La pertinenza semantica che non compare nel testo cercabile può sfuggire alla ricerca locale.", "Semantic relevance that does not appear in the searchable text can escape the local search.");
         return result;
     }
 
@@ -511,7 +512,7 @@ public partial class TaskPaneCoordinator
             for (int i = 0; i < headers.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                if (i % 20 == 0) PostProgress(turn, $"Verifica locale di corpi e allegati: {i} di {headers.Count}…", i, headers.Count);
+                if (i % 20 == 0) PostProgress(turn, L.T($"Verifica locale di corpi e allegati: {i} di {headers.Count}…", $"Local check of bodies and attachments: {i} of {headers.Count}…"), i, headers.Count);
                 await slice.YieldIfDueAsync(ct);
                 var h = headers[i];
                 var body = await ReadMailBodyAsync(h.EntryId, h.StoreId, ct);
@@ -595,7 +596,7 @@ public partial class TaskPaneCoordinator
             for (int i = 0; i < headers.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                if (i % 20 == 0) PostProgress(turn, $"Verifica locale dei testi e degli allegati: {i} di {headers.Count}…", i, headers.Count);
+                if (i % 20 == 0) PostProgress(turn, L.T($"Verifica locale dei testi e degli allegati: {i} di {headers.Count}…", $"Local check of texts and attachments: {i} of {headers.Count}…"), i, headers.Count);
                 await slice.YieldIfDueAsync(ct);
                 var h = headers[i];
                 var body = await ReadMailBodyAsync(h.EntryId, h.StoreId, ct);
@@ -802,7 +803,7 @@ public partial class TaskPaneCoordinator
         // Calendar preset = the action-item scan (pre-filter, duplicates, tick boxes) on the chosen scope.
         if (goal.IsCalendar)
         {
-            await ExecuteCalendarScanAsync(op, "Ricerca · " + goal.Label, request.ScopeLabel(), request.Attachments,
+            await ExecuteCalendarScanAsync(op, L.T("Ricerca · ", "Search · ") + goal.Label, request.ScopeLabel(), request.Attachments,
                 (coverage, ct, turn) => ResolveAnalysisEmailsAsync(request, coverage, ct, turn));
             return;
         }
@@ -820,7 +821,7 @@ public partial class TaskPaneCoordinator
         LlmProfileConfig? activeProfile = null;
         var sw = Stopwatch.StartNew();
         string scopeLabel = request.ScopeLabel();
-        PostStream(turn, new { type = "stream_start", kind = "action", action = "Ricerca · " + goal.Label, prompt = goal.Instruction.Length > 0 ? goal.Instruction : null });
+        PostStream(turn, new { type = "stream_start", kind = "action", action = L.T("Ricerca · ", "Search · ") + goal.Label, prompt = goal.Instruction.Length > 0 ? goal.Instruction : null });
 
         try
         {
@@ -840,7 +841,7 @@ public partial class TaskPaneCoordinator
                 foreach (var source in kept.Inputs) TrackMailInput(source.EntryId, source.StoreId, source.MessageId);
                 OnlyWorkspaceLog.Logger.Information("Mail analysis retry on the emails already read: {Emails}, web={Web}", kept.Reading.Pack.Count, kept.Web != null);
             }
-            PostPhase(turn, kept != null ? "Email già lette per questa richiesta…" : "Ricerca delle email…");
+            PostPhase(turn, kept != null ? L.T("Email già lette per questa richiesta…", "Emails already read for this request…") : L.T("Ricerca delle email…", "Searching the emails…"));
             await Task.Yield();
             var coverage = kept?.Coverage ?? new MailSearchCoverage();
             var found = kept?.Found ?? await ResolveAnalysisEmailsAsync(request, coverage, ct, turn);
@@ -892,7 +893,7 @@ public partial class TaskPaneCoordinator
                 stats.Analyzed = 0;
             else
             {
-                PostPhase(turn, "Lettura delle email…");
+                PostPhase(turn, L.T("Lettura delle email…", "Reading the emails…"));
                 var bodies = emails.Where(e => e.Body != null).ToDictionary(e => e.StoreId + "\n" + e.EntryId, e => e.Body!, StringComparer.OrdinalIgnoreCase);
                 if (kept != null)
                 {
@@ -942,7 +943,7 @@ public partial class TaskPaneCoordinator
                     client = CreateLlmClient(activeProfile, wholeEmails: false);
                     stats.Stopped = await AnalysisFinalization.RunAsync(_operations, cts, result, async token =>
                     {
-                        PostPhase(turn, "Scrittura del risultato…");
+                        PostPhase(turn, L.T("Scrittura del risultato…", "Writing the result…"));
                         string answerText;
                         if (goal.IsTable)
                         {
@@ -982,7 +983,7 @@ public partial class TaskPaneCoordinator
             var footer = await AnalysisFooterAsync(request, stats, coverage, emails, reading.Missing.Count, reading.Missing.Take(10).ToList());
             result.Append(footer);
             PostStream(turn, new { type = "stream_chunk", chunk = footer });
-            await RecordActionInHistoryAsync(activeProfile, $"Analisi ({goal.Label}): {scopeLabel}", result.ToString(), _operations.ResultToken(cts));
+            await RecordActionInHistoryAsync(activeProfile, L.T($"Analisi ({goal.Label}): {scopeLabel}", $"Analysis ({goal.Label}): {scopeLabel}"), result.ToString(), _operations.ResultToken(cts));
 
             sw.Stop();
             PostStream(turn, new
@@ -1022,10 +1023,10 @@ public partial class TaskPaneCoordinator
         var footer = "\n\n---\n" + AnalysisReport.BuildFooter(stats) + "\n" + coverage.Explain();
         if (request.Kind == "archive" && CurrentArchive?.Db is { } resultArchive && (await resultArchive.GetStatsAsync()).BodiesPending is int pendingBodies && pendingBodies > 0)
         {
-            footer += $"\nArchivio ancora in costruzione: {pendingBodies} email sono trovate solo per oggetto e mittente, non per testo e destinatari.";
+            footer += L.T($"\nArchivio ancora in costruzione: {pendingBodies} email sono trovate solo per oggetto e mittente, non per testo e destinatari.", $"\nArchive still being built: {pendingBodies} emails are found only by subject and sender, not by text and recipients.");
         }
         if (request.Kind == "flow" && emails.Any(e => e.ConversationLimited))
-            footer += "\nOutlook ha restituito solo i 20 messaggi più recenti della conversazione visibile. L'archivio può mostrarne altri; la copertura del flusso resta incerta.";
+            footer += L.T("\nOutlook ha restituito solo i 20 messaggi più recenti della conversazione visibile. L'archivio può mostrarne altri; la copertura del flusso resta incerta.", "\nOutlook returned only the 20 most recent messages of the visible conversation. The archive may show more; the flow's coverage stays uncertain.");
         if (missing > 0)
         {
             if (emails.Any(e => e.ArchiveId > 0) && CurrentArchive is { } missingIndexer) await missingIndexer.ReportMissingAsync();
@@ -1078,7 +1079,7 @@ public partial class TaskPaneCoordinator
         {
             stats.Documents.Add(new DocumentOutcome
             {
-                Name = "Allegati non accessibili",
+                Name = L.T("Allegati non accessibili", "Attachments not accessible"),
                 EmailSubject = email.Subject,
                 EmailDate = email.Received,
                 EntryId = email.EntryId,
@@ -1157,7 +1158,7 @@ public partial class TaskPaneCoordinator
     {
         if (analysisId == null || _analysisEvidence is not { } kept || kept.Id != analysisId)
         {
-            Toast("L'analisi originale non è più disponibile. Avvia una nuova ricerca.", "error");
+            Toast(L.T("L'analisi originale non è più disponibile. Avvia una nuova ricerca.", "The original analysis is no longer available. Start a new search."), "error");
             return;
         }
         var current = GetActiveProfile();
@@ -1176,7 +1177,7 @@ public partial class TaskPaneCoordinator
         LlmProfileConfig? activeProfile = null;
         var op = new Dictionary<string, string?> { ["type"] = "analysis_question", ["question"] = question, ["analysisId"] = analysisId };
         var sw = Stopwatch.StartNew();
-        PostStream(turn, new { type = "stream_start", kind = "action", action = "Domanda sull'analisi", prompt = question });
+        PostStream(turn, new { type = "stream_start", kind = "action", action = L.T("Domanda sull'analisi", "Question about the analysis"), prompt = question });
 
         try
         {
@@ -1189,13 +1190,13 @@ public partial class TaskPaneCoordinator
 
             client = CreateLlmClient(activeProfile, wholeEmails: false);
             _mailSourcesForTurn = pack.Sources();
-            PostPhase(turn, "Generazione in corso…");
+            PostPhase(turn, L.T("Generazione in corso…", "Generating…"));
             var answerPrompt = await AddWebEvidenceAsync(activeProfile,
                 ChatMessage.WithAttachmentText(PromptCatalog.CreateMailAnswerPrompt(question, pack.Render()), pack.CarriesAttachmentText), turn, ct);
             var answered = await AnswerOnEvidenceAsync(client, answerPrompt, pack, turn, ct, question);
             PostStream(turn, new { type = "stream_chunk", chunk = answered.Text });
 
-            await RecordActionInHistoryAsync(activeProfile, "Domanda sull'analisi: " + Truncate(question, 60), answered.Text, ct);
+            await RecordActionInHistoryAsync(activeProfile, L.T("Domanda sull'analisi: ", "Question about the analysis: ") + Truncate(question, 60), answered.Text, ct);
             sw.Stop();
             PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = false, op, analysisNotes = true, analysisId });
         }

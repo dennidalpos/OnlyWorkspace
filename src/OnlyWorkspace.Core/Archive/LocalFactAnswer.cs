@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using OnlyWorkspace.Core.Context;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Archive;
 
@@ -20,11 +21,11 @@ public static class LocalFactAnswer
 
     private static readonly (ArchiveFactKind Kind, Regex Words, string Label)[] Asked =
     {
-        (ArchiveFactKind.Amount, new Regex(@"\b(importo|importi|quanto|totale|cifra|costo|prezzo|amount|how\s+much)\b", Options, Timeout), "Importo"),
-        (ArchiveFactKind.Deadline, new Regex(@"\b(scadenz\w*|scade|scadono|entro\s+quando|termine|due\s+date|deadline)\b", Options, Timeout), "Scadenza"),
+        (ArchiveFactKind.Amount, new Regex(@"\b(importo|importi|quanto|totale|cifra|costo|prezzo|amount|how\s+much)\b", Options, Timeout), L.T("Importo", "Amount")),
+        (ArchiveFactKind.Deadline, new Regex(@"\b(scadenz\w*|scade|scadono|entro\s+quando|termine|due\s+date|deadline)\b", Options, Timeout), L.T("Scadenza", "Deadline")),
         (ArchiveFactKind.Iban, new Regex(@"\biban\b", Options, Timeout), "IBAN"),
-        (ArchiveFactKind.Vat, new Regex(@"\b(partita\s+iva|p\.?\s?iva|vat)\b", Options, Timeout), "Partita IVA"),
-        (ArchiveFactKind.TaxCode, new Regex(@"\b(codice\s+fiscale|tax\s+code)\b", Options, Timeout), "Codice fiscale")
+        (ArchiveFactKind.Vat, new Regex(@"\b(partita\s+iva|p\.?\s?iva|vat)\b", Options, Timeout), L.T("Partita IVA", "VAT number")),
+        (ArchiveFactKind.TaxCode, new Regex(@"\b(codice\s+fiscale|tax\s+code)\b", Options, Timeout), L.T("Codice fiscale", "Tax code"))
     };
 
     /// <summary>Asks for reasoning or text, not a value: the model answers.</summary>
@@ -66,7 +67,7 @@ public static class LocalFactAnswer
         if (kinds.Any(k => !ordered.Any(i => i.Facts.Any(f => f.Kind == k)))) return null;
 
         var sb = new StringBuilder();
-        sb.Append("Dai dati estratti in locale dall'archivio:\n");
+        sb.Append(L.T("Dai dati estratti in locale dall'archivio:\n", "From the data extracted locally from the archive:\n"));
         for (int n = 0; n < ordered.Count; n++)
         {
             var item = ordered[n];

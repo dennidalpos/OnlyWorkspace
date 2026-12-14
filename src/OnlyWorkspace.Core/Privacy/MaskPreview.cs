@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Privacy;
 
@@ -36,7 +37,7 @@ public sealed class MaskPreviewDecision
 /// <summary>The user declined the preview: a stop, not a model failure.</summary>
 public sealed class MaskPreviewCancelledException : OperationCanceledException
 {
-    public MaskPreviewCancelledException() : base("Invio annullato dall'anteprima del mascheramento.") { }
+    public MaskPreviewCancelledException() : base(L.T("Invio annullato dall'anteprima del mascheramento.", "Request cancelled from the masking preview.")) { }
 }
 
 public sealed partial class Pseudonymizer
@@ -122,7 +123,7 @@ public sealed partial class Pseudonymizer
         }
         // A value the user asked to hide that is nowhere in the text was mistyped: sending would leave the real one visible.
         if (add.Any(v => !found.Contains(v)))
-            throw new DataEgressBlockedException("Un valore aggiunto da mascherare non compare nel testo da inviare, quindi non è stato possibile nasconderlo: nessun dato inviato. Riprova copiandolo dal testo dell'anteprima.");
+            throw new DataEgressBlockedException(L.T("Un valore aggiunto da mascherare non compare nel testo da inviare, quindi non è stato possibile nasconderlo: nessun dato inviato. Riprova copiandolo dal testo dell'anteprima.", "A value added for masking does not appear in the text to send, so it could not be hidden: no data sent. Try again by copying it from the preview text."));
         // One edit per user choice that changed the text, never the value.
         int edits = changed.Count;
         Audit.Counts.TryGetValue(ManualEditsKey, out int before); Audit.Counts[ManualEditsKey] = checked(before + edits);

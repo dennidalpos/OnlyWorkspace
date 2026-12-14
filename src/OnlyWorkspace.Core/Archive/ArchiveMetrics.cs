@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Archive;
 
@@ -45,19 +46,19 @@ public static class ArchiveMetrics
 
     public static string PhaseLabel(string? phase) => phase switch
     {
-        "off" => "spento",
-        "starting" => "avvio",
-        "cleaning" => "rimozione cassette",
-        "headers" => "intestazioni",
-        "bodies" => "testi",
-        "waiting" => "attesa inattività",
-        "paused" => "in pausa",
-        "limit" => "limite di spazio",
-        "error" => "errore",
-        "sync" => "sincronizzazione",
-        "backfill" => "storico",
-        "idle" => "aggiornato",
-        _ => "attesa"
+        "off" => L.T("spento", "off"),
+        "starting" => L.T("avvio", "starting"),
+        "cleaning" => L.T("rimozione cassette", "removing mailboxes"),
+        "headers" => L.T("intestazioni", "headers"),
+        "bodies" => L.T("testi", "texts"),
+        "waiting" => L.T("attesa inattività", "waiting for idle"),
+        "paused" => L.T("in pausa", "paused"),
+        "limit" => L.T("limite di spazio", "space limit"),
+        "error" => L.T("errore", "error"),
+        "sync" => L.T("sincronizzazione", "syncing"),
+        "backfill" => L.T("storico", "history"),
+        "idle" => L.T("aggiornato", "up to date"),
+        _ => L.T("attesa", "waiting")
     };
 
     public static List<ArchiveMetric> Build(ArchiveStats s)
@@ -67,13 +68,13 @@ public static class ArchiveMetrics
         long attachmentsDone = Math.Max(0, s.AttachmentTexts - attachmentsLeft - s.AttachmentTextsExcluded);
         var list = new List<ArchiveMetric>
         {
-            Progress("bodies", "Testi email", s.BodiesIndexed, s.Emails, bodiesLeft, s.BodiesUnavailable),
-            Progress("attachments", "Allegati", attachmentsDone, s.AttachmentTexts, attachmentsLeft, s.AttachmentTextsExcluded),
-            Progress("folders", "Cartelle", s.FoldersDone, s.Folders, Math.Max(0, s.Folders - s.FoldersDone - s.FoldersFailed), s.FoldersFailed)
+            Progress("bodies", L.T("Testi email", "Email texts"), s.BodiesIndexed, s.Emails, bodiesLeft, s.BodiesUnavailable),
+            Progress("attachments", L.T("Allegati", "Attachments"), attachmentsDone, s.AttachmentTexts, attachmentsLeft, s.AttachmentTextsExcluded),
+            Progress("folders", L.T("Cartelle", "Folders"), s.FoldersDone, s.Folders, Math.Max(0, s.Folders - s.FoldersDone - s.FoldersFailed), s.FoldersFailed)
         };
-        if (s.PendingDeletions > 0) list.Add(new ArchiveMetric { Key = "deletions", Name = "Pulizie in attesa", Done = s.PendingDeletions });
+        if (s.PendingDeletions > 0) list.Add(new ArchiveMetric { Key = "deletions", Name = L.T("Pulizie in attesa", "Pending cleanups"), Done = s.PendingDeletions });
         list.Add(new ArchiveMetric { Key = "db", Name = "Database", Unit = "bytes", Done = s.DbBytes });
-        list.Add(new ArchiveMetric { Key = "free", Name = "Disco libero", Unit = "bytes", Done = s.AvailableFreeBytes });
+        list.Add(new ArchiveMetric { Key = "free", Name = L.T("Disco libero", "Free disk"), Unit = "bytes", Done = s.AvailableFreeBytes });
         return list;
     }
 
@@ -104,8 +105,8 @@ public static class ArchiveMetrics
             m.LastInventoryUtc = c.LastInventoryUtc;
             m.Error = c.Error;
         }
-        m.State = !open ? "chiusa" : !selected ? "esclusa" : c == null ? "in attesa" : c.Error.Length > 0 ? "errore"
-            : c.FoldersDone < c.Folders ? "inventario" : c.AbsenceVerified ? "verificata" : c.CacheChecked ? "cache verificata" : "cache da controllare";
+        m.State = !open ? L.T("chiusa", "closed") : !selected ? L.T("esclusa", "excluded") : c == null ? L.T("in attesa", "waiting") : c.Error.Length > 0 ? L.T("errore", "error")
+            : c.FoldersDone < c.Folders ? L.T("inventario", "inventory") : c.AbsenceVerified ? L.T("verificata", "verified") : c.CacheChecked ? L.T("cache verificata", "cache verified") : L.T("cache da controllare", "cache to check");
         // A coverage snapshot cannot prove that this mailbox is being processed right now.
         m.Light = !open || !selected ? StatusLight.Off : c == null ? StatusLight.Waiting : c.Error.Length > 0 ? StatusLight.Error
             : c.FoldersDone < c.Folders || c.BodiesPending > 0 ? StatusLight.Waiting

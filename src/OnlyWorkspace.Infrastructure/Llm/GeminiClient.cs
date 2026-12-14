@@ -9,6 +9,7 @@ using OnlyWorkspace.Core.Context;
 using OnlyWorkspace.Core.Agents;
 using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Llm;
 
@@ -55,7 +56,7 @@ public sealed class GeminiClient : ILlmClient, IDisposable
 
             if (!hasModel && models.Count > 0 && !string.IsNullOrWhiteSpace(_profile.Model))
             {
-                return LlmHealthResult.ModelMissing("gemini", models, $"Gemini raggiungibile, ma il modello configurato '{_profile.Model}' non è tra i modelli disponibili.");
+                return LlmHealthResult.ModelMissing("gemini", models, L.T($"Gemini raggiungibile, ma il modello configurato '{_profile.Model}' non è tra i modelli disponibili.", $"Gemini reachable, but the configured model '{_profile.Model}' is not among the available models."));
             }
 
             return LlmHealthResult.Success("gemini", models);
@@ -188,8 +189,8 @@ public sealed class GeminiClient : ILlmClient, IDisposable
 
         if (!anyText || plain != null) ThrowIfBlocked(stopCause);
         // Without finishReason the stream was cut: its text must not pass for a whole answer.
-        if (streamed && stopCause == null) throw new HttpRequestException("Gemini ha interrotto il flusso prima della conferma di completamento.");
-        if (!streamed && plain == null) throw new HttpRequestException("Gemini non ha restituito un flusso di risposta.");
+        if (streamed && stopCause == null) throw new HttpRequestException(L.T("Gemini ha interrotto il flusso prima della conferma di completamento.", "Gemini stopped the stream before confirming completion."));
+        if (!streamed && plain == null) throw new HttpRequestException(L.T("Gemini non ha restituito un flusso di risposta.", "Gemini did not return a response stream."));
     }
 
     public async Task<string> CompleteStructuredAsync(
@@ -204,7 +205,7 @@ public sealed class GeminiClient : ILlmClient, IDisposable
         await foreach (var chunk in ReadContentAsync(messages, jsonSchema, plain, cancellationToken).ConfigureAwait(false)) { text.Append(chunk); StructuredProgress.Report(chunk); }
         if (plain.Length == 0)
         {
-            if (text.Length == 0) throw new HttpRequestException("Gemini non ha restituito una risposta strutturata.");
+            if (text.Length == 0) throw new HttpRequestException(L.T("Gemini non ha restituito una risposta strutturata.", "Gemini did not return a structured answer."));
             return LlmHttp.StripCodeFence(text.ToString());
         }
 
@@ -217,7 +218,7 @@ public sealed class GeminiClient : ILlmClient, IDisposable
         var rawText = ExtractCandidateText(root);
         if (string.IsNullOrEmpty(rawText))
         {
-            throw new HttpRequestException("Gemini non ha restituito una risposta strutturata.");
+            throw new HttpRequestException(L.T("Gemini non ha restituito una risposta strutturata.", "Gemini did not return a structured answer."));
         }
         return LlmHttp.StripCodeFence(rawText!);
     }
@@ -259,7 +260,7 @@ public sealed class GeminiClient : ILlmClient, IDisposable
     private static void ThrowIfBlocked(string? stopCause)
     {
         if (stopCause == null || stopCause == "STOP" || stopCause == "MAX_TOKENS") return;
-        throw new HttpRequestException($"Gemini non ha restituito testo: richiesta o risposta bloccata dal provider ({stopCause}).");
+        throw new HttpRequestException(L.T($"Gemini non ha restituito testo: richiesta o risposta bloccata dal provider ({stopCause}).", $"Gemini returned no text: request or answer blocked by the provider ({stopCause})."));
     }
 
     private Dictionary<string, object> BuildGeminiPayload(IEnumerable<ChatMessage> messages, string? jsonSchema)

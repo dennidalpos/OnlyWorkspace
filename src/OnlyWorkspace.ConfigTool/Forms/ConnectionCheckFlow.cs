@@ -8,6 +8,7 @@ using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Infrastructure.Llm;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -46,7 +47,7 @@ internal sealed class ConnectionCheckFlow
         string identity = ConversationPolicy.Key(p);
         using var run = new InteractiveRequest();
         _host.Diagnosis.BeginConnection(run);
-        _host.SetResult("Verifica della connessione in corso (massimo 10 secondi)…", Tone.Warning, StatusLight.Working);
+        _host.SetResult(L.T("Verifica della connessione in corso (massimo 10 secondi)…", "Checking the connection (at most 10 seconds)…"), Tone.Warning, StatusLight.Working);
         bool healthy = false;
         bool Current() => !_host.IsClosed && _host.IsSelected(p) && identity == ConversationPolicy.Key(p);
         try
@@ -71,7 +72,7 @@ internal sealed class ConnectionCheckFlow
         }
         catch (OperationCanceledException)
         {
-            if (Current()) _host.SetResult(run.TimedOut ? "Tempo massimo di 10 secondi superato." : "Diagnosi annullata.", Tone.Warning);
+            if (Current()) _host.SetResult(run.TimedOut ? L.T("Tempo massimo di 10 secondi superato.", "Maximum time of 10 seconds exceeded.") : L.T("Diagnosi annullata.", "Diagnostics cancelled."), Tone.Warning);
         }
         catch (Exception ex)
         {

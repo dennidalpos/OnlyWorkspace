@@ -10,6 +10,7 @@ using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Infrastructure.Configuration;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Infrastructure.Security;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -21,8 +22,8 @@ internal static class DataEgressPdfExportFlow
     {
         using var dialog = new SaveFileDialog
         {
-            Title = "Esporta l'informativa sull'uscita dei dati",
-            Filter = "Documento PDF (*.pdf)|*.pdf",
+            Title = L.T("Esporta l'informativa sull'uscita dei dati", "Export the notice on data leaving Outlook"),
+            Filter = L.T("Documento PDF (*.pdf)|*.pdf", "PDF document (*.pdf)|*.pdf"),
             DefaultExt = "pdf",
             AddExtension = true,
             FileName = $"OnlyWorkspace-informativa-{Environment.MachineName}-{DateTime.Now:yyyyMMdd}.pdf"
@@ -47,18 +48,18 @@ internal static class DataEgressPdfExportFlow
             var privacyAudit = await Task.Run(() => new PseudonymizationAuditStore().Read());
             string html = DataEgressReport.RenderHtml(saved, workstation, privacyAudit, savedService.ResolveSecret);
             var consent = saved.DataEgress?.Consent;
-            string footer = consent == null ? "Informativa non accettata" : $"Informativa v{consent.NoticeVersion} · SHA-256 {consent.NoticeHash}";
+            string footer = consent == null ? L.T("Informativa non accettata", "Notice not accepted") : L.T($"Informativa v{consent.NoticeVersion} · SHA-256 {consent.NoticeHash}", $"Notice v{consent.NoticeVersion} · SHA-256 {consent.NoticeHash}");
             await DataEgressPdfExporter.ExportAsync(owner, html, dialog.FileName, footer);
-            logActivity("Informativa esportata in PDF: " + dialog.FileName);
-            setStatus("Informativa esportata: " + dialog.FileName, Tone.Success);
+            logActivity(L.T("Informativa esportata in PDF: ", "Notice exported to PDF: ") + dialog.FileName);
+            setStatus(L.T("Informativa esportata: ", "Notice exported: ") + dialog.FileName, Tone.Success);
         }
         catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or InvalidOperationException or IOException or UnauthorizedAccessException or COMException)
         {
-            logActivity("Esportazione informativa non riuscita: " + ex);
-            setStatus("Esportazione non riuscita: " + ErrorText.For(ex), Tone.Danger);
-            CopyableMessageBox.Show(owner, "Esportazione non riuscita: " + ErrorText.For(ex) +
-                (ex is WebView2RuntimeNotFoundException ? "\n\nServe il runtime Microsoft Edge WebView2, lo stesso richiesto dal riquadro di Outlook." : ""),
-                "Uscita dei dati", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            logActivity(L.T("Esportazione informativa non riuscita: ", "Exporting the notice failed: ") + ex);
+            setStatus(L.T("Esportazione non riuscita: ", "Export failed: ") + ErrorText.For(ex), Tone.Danger);
+            CopyableMessageBox.Show(owner, L.T("Esportazione non riuscita: ", "Export failed: ") + ErrorText.For(ex) +
+                (ex is WebView2RuntimeNotFoundException ? L.T("\n\nServe il runtime Microsoft Edge WebView2, lo stesso richiesto dal riquadro di Outlook.", "\n\nThe Microsoft Edge WebView2 runtime is needed, the same one the Outlook pane requires.") : ""),
+                L.T("Uscita dei dati", "Data leaving Outlook"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally
         {

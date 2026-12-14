@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Privacy;
 
@@ -34,7 +35,7 @@ public class DataEgressSigner
     /// <summary>Measures for the AI literacy of whoever uses the add-in were taken (AI Act art. 4).</summary>
     public bool AiLiteracy { get; set; }
 
-    public string Describe() => string.IsNullOrEmpty(FirstName) && string.IsNullOrEmpty(Company) ? "Autorizzazione tecnica" : $"{FirstName} {LastName}, {Role}, {Company} <{Email}>";
+    public string Describe() => string.IsNullOrEmpty(FirstName) && string.IsNullOrEmpty(Company) ? L.T("Autorizzazione tecnica", "Technical authorization") : $"{FirstName} {LastName}, {Role}, {Company} <{Email}>";
 }
 
 /// <summary>What the company declares about one server that receives data: contract, location, use and level.</summary>
@@ -104,14 +105,27 @@ public sealed class WorkspaceDataEgressConfig
     public List<DataEgressEvent> History { get; set; } = new();
 }
 
-/// <summary>Text the responsible person accepts. A new version voids every earlier acceptance.</summary>
+/// <summary>
+/// Text the responsible person accepts. A new version voids every earlier acceptance. The text is shown in the UI
+/// language; the Italian and the English text of the same version are equivalent, so either acceptance is current.
+/// </summary>
 public static class DataEgressNotice
 {
     public const int Version = 10;
 
-    public const string Title = "Informativa sull'uscita dei dati verso servizi di intelligenza artificiale esterni";
+    public const string ItalianTitle = "Informativa sull'uscita dei dati verso servizi di intelligenza artificiale esterni";
 
-    public static readonly string Text = string.Join("\r\n\r\n", new[]
+    public const string EnglishTitle = "Notice on data leaving Outlook for external artificial intelligence services";
+
+    public static string Title => L.T(ItalianTitle, EnglishTitle);
+
+    /// <summary>The text in the UI language: the one shown, accepted and stored.</summary>
+    public static string Text => L.English ? EnglishText : ItalianText;
+
+    /// <summary>Hash of <see cref="Text"/>.</summary>
+    public static string Hash => L.English ? EnglishHash : ItalianHash;
+
+    public static readonly string ItalianText = string.Join("\r\n\r\n", new[]
     {
         "OnlyWorkspace conserva posta e storico cifrati sul PC. Un profilo locale elabora i contenuti sul PC.",
         "Prima di ogni invio il testo passa da una pseudonimizzazione meccanica, anche per i modelli locali. Le regole sostituiscono con segnaposto i valori riconosciuti, tra cui nomi, indirizzi, recapiti, IBAN, codici, targhe, numeri di documenti e atti, riferimenti catastali ed età. Importi e date sono mascherati sempre verso il cloud e in locale solo se il profilo lo prevede. Con il livello Minimo escono solo fatti strutturati estratti in locale. Con Standard ed Esteso escono anche email e testo libero, già mascherati. Il testo degli allegati può uscire solo con Esteso e con il permesso del profilo. Se la pseudonimizzazione non riesce, nulla viene inviato.",
@@ -123,7 +137,24 @@ public static class DataEgressNotice
         "L'autorizzazione tecnica non certifica adempimenti, contratti o conformità normativa. L'organizzazione verifica le condizioni del fornitore e gli obblighi applicabili al proprio utilizzo. Titolare del trattamento, tempi di conservazione presso il fornitore e diritti degli interessati sono definiti dall'organizzazione e dal contratto con il fornitore. Rileggi sempre i risultati dell'IA."
     });
 
-    public static string Hash { get; } = HashOf(Text);
+    public static readonly string EnglishText = string.Join("\r\n\r\n", new[]
+    {
+        "OnlyWorkspace keeps mail and history encrypted on the PC. A local profile processes the content on the PC.",
+        "Before every request the text goes through mechanical pseudonymization, for local models too. The rules replace the recognized values with placeholders, including names, addresses, contact details, IBANs, codes, number plates, document and deed numbers, land registry references and ages. Amounts and dates are always masked towards the cloud, and locally only if the profile says so. With the Minimal level only structured facts extracted locally leave the PC. With Standard and Extended, emails and free text leave as well, already masked. Attachment text can leave only with Extended and with the profile's permission. If pseudonymization fails, nothing is sent.",
+        "When the Outlook pane is about to send attachment text with the Extended level, the masking preview lets you examine the text, add or remove masks, and confirm or cancel the request. The original values of removed masks are sent in clear if you confirm. If you cancel the preview, the request to the model is not sent.",
+        "In the answers the original values are restored only on the PC. Pseudonymization is reversible, happens on the PC with mechanical rules, and neither makes the data anonymous nor promises absolute confidentiality (it is not 100% protection). What the procedure does not recognize, including special categories of data (GDPR art. 9, for example health), stays in the text and is sent to the service. No binary file is uploaded. Web search with content that cannot be verified is blocked, even when the query comes from a local model. Only with the Extended level does the web search of the enabled actions send the whole request to the service, that is the text of the emails and attachments it contains, already pseudonymized like every other request and limited to the last 6000 characters; no queries are built from the mail domains; the results come back to the PC and the original values are restored only there.",
+        "For each cloud profile the administrator declares where the service processes the data (EU, non-EU or not specified); an area not specified needs an explicit confirmation.",
+        "Connection and capability tests use fixed synthetic requests, with no Outlook content. The credentials needed for authentication are sent to the configured service.",
+        "You authorize only the services and destinations summarized, with the current permissions and keys. The authorization applies per service: it covers every profile and model of the same service with the same permissions and the same keys, and combinations already authorized stay valid until revoked or until a new version of this notice. The authorization can be revoked; requests already received by the service cannot be withdrawn.",
+        "The technical authorization does not certify obligations, contracts or regulatory compliance. The organization checks the supplier's terms and the obligations that apply to its own use. The data controller, retention periods at the supplier and the rights of data subjects are defined by the organization and by the contract with the supplier. Always review the AI's results."
+    });
+
+    public static string ItalianHash { get; } = HashOf(ItalianText);
+
+    public static string EnglishHash { get; } = HashOf(EnglishText);
+
+    /// <summary>The hash is of the current version, in either language.</summary>
+    public static bool IsCurrent(string? hash) => hash == ItalianHash || hash == EnglishHash;
 
     public static string HashOf(string text)
     {
@@ -211,7 +242,7 @@ public static partial class DataEgress
 
     /// <summary>The acceptance is on the current text of the notice.</summary>
     public static bool Current(DataEgressConsent? consent) =>
-        consent != null && consent.NoticeVersion == DataEgressNotice.Version && consent.NoticeHash == DataEgressNotice.Hash;
+        consent != null && consent.NoticeVersion == DataEgressNotice.Version && DataEgressNotice.IsCurrent(consent.NoticeHash);
 
     /// <summary>The current acceptance covers the server up to the level.</summary>
     public static bool Covers(WorkspaceConfig? config, string host, ExposureLevel level)
@@ -234,12 +265,12 @@ public static partial class DataEgress
         WebHosts(profile).Count == 0 || HasProfileGrant(config, profile, resolveSecret);
 
     /// <summary>What the pane says when a cloud profile is blocked.</summary>
-    public const string BlockedMessage =
-        "Invio a servizi esterni non autorizzato: l'amministratore deve leggere e accettare l'informativa sull'uscita dei dati nella Configurazione " +
-        "(Privacy e dati) per questo profilo, destinazione, livello e chiavi. Si può salvare la configurazione senza autorizzare l'invio.";
+    public static string BlockedMessage =>
+        L.T("Invio a servizi esterni non autorizzato: l'amministratore deve leggere e accettare l'informativa sull'uscita dei dati nella Configurazione ", "Requests to external services not authorized: the administrator must read and accept the notice on data leaving Outlook in the Configuration ") +
+        L.T("(Privacy e dati) per questo profilo, destinazione, livello e chiavi. Si può salvare la configurazione senza autorizzare l'invio.", "(Privacy and data) for this profile, destination, level and keys. The configuration can be saved without authorizing requests.");
 
-    public const string LocalOnlyMessage =
-        "Il profilo cloud è impostato su «Solo locale» e non invia dati: usare un profilo locale o alzare il livello nella Configurazione.";
+    public static string LocalOnlyMessage =>
+        L.T("Il profilo cloud è impostato su «Solo locale» e non invia dati: usare un profilo locale o alzare il livello nella Configurazione.", "The cloud profile is set to «Local only» and sends no data: use a local profile or raise the level in the Configuration.");
 
     public static string BlockedMessageFor(LlmProfileConfig profile) =>
         profile.IsExternal && !ExposurePolicy.Of(profile).ModelAllowed ? LocalOnlyMessage : BlockedMessage;
@@ -253,20 +284,20 @@ public static partial class DataEgress
         var selected = profiles.FirstOrDefault(p => string.Equals(p.Id, config.DefaultProfile, StringComparison.OrdinalIgnoreCase));
         if (selected != null && resolveSecret == null &&
             (!string.IsNullOrEmpty(selected.SecretRef) || !string.IsNullOrEmpty(selected.WebSearchSecretRef)) && ProfileHosts(selected).Count > 0)
-            return $"Il profilo predefinito «{selected.DisplayName}»: autorizzazione e chiavi da verificare con il vault prima dell'invio.";
+            return L.T($"Il profilo predefinito «{selected.DisplayName}»: autorizzazione e chiavi da verificare con il vault prima dell'invio.", $"The default profile «{selected.DisplayName}»: authorization and keys to check with the vault before sending.");
         if (selected != null && (!AllowsModel(config, selected, resolveSecret) || !AllowsWeb(config, selected, resolveSecret)))
-            return $"Il profilo predefinito «{selected.DisplayName}» è salvabile, ma gli invii esterni restano bloccati: " +
-                "autorizzare il profilo in Privacy e dati.";
+            return L.T($"Il profilo predefinito «{selected.DisplayName}» è salvabile, ma gli invii esterni restano bloccati: ", $"The default profile «{selected.DisplayName}» can be saved, but external requests stay blocked: ") +
+                L.T("autorizzare il profilo in Privacy e dati.", "authorize the profile in Privacy and data.");
         return null;
     }
 
     /// <summary>Why a stored acceptance is not complete, or null; an acceptance of an older notice is not checked (it no longer counts).</summary>
     /// <remarks>A hand-edited config.json may null the lists: that is a refusal, not an exception.</remarks>
     public static string? Problem(DataEgressConsent consent) =>
-        !Current(consent) ? null : string.IsNullOrWhiteSpace(consent!.WindowsUser) || string.IsNullOrWhiteSpace(consent.Machine) ? "Autorizzazione priva di utente o postazione." :
-            consent.Hosts == null || consent.Providers == null ? "Autorizzazione priva dei server o delle dichiarazioni." :
+        !Current(consent) ? null : string.IsNullOrWhiteSpace(consent!.WindowsUser) || string.IsNullOrWhiteSpace(consent.Machine) ? L.T("Autorizzazione priva di utente o postazione.", "Authorization without user or workstation.") :
+            consent.Hosts == null || consent.Providers == null ? L.T("Autorizzazione priva dei server o delle dichiarazioni.", "Authorization without servers or declarations.") :
             consent.Hosts.Where(h => !consent.Providers.Any(p => string.Equals(p?.Host, h, StringComparison.OrdinalIgnoreCase)))
-                .Select(h => $"{h}: mancano le dichiarazioni sul server.").FirstOrDefault();
+                .Select(h => L.T($"{h}: mancano le dichiarazioni sul server.", $"{h}: the server declarations are missing.")).FirstOrDefault();
 
     public static bool RequiresRegionConfirmation(LlmProfileConfig profile) =>
         profile.IsExternal && profile.ServiceRegion is not (ServiceRegion.Eu or ServiceRegion.NonEu);
@@ -276,13 +307,13 @@ public static partial class DataEgress
         DateTime nowUtc, Func<string, string?> resolveSecret, IReadOnlyCollection<string>? confirmedUnspecifiedRegionProfiles = null)
     {
         if (string.IsNullOrWhiteSpace(windowsUser) || string.IsNullOrWhiteSpace(machine))
-            throw new ArgumentException("Utente e postazione sono necessari.");
+            throw new ArgumentException(L.T("Utente e postazione sono necessari.", "User and workstation are needed."));
         var profiles = EgressProfiles(config).ToList();
-        if (profiles.Count == 0) throw new InvalidOperationException("Nessun profilo esterno da autorizzare.");
+        if (profiles.Count == 0) throw new InvalidOperationException(L.T("Nessun profilo esterno da autorizzare.", "No external profile to authorize."));
         var unspecified = profiles.Where(RequiresRegionConfirmation).Select(p => p.Id).ToList();
         var confirmed = new HashSet<string>(confirmedUnspecifiedRegionProfiles ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
         if (unspecified.Any(id => !confirmed.Contains(id)))
-            throw new InvalidOperationException("Confermare esplicitamente tutti i profili con area del servizio non specificata.");
+            throw new InvalidOperationException(L.T("Confermare esplicitamente tutti i profili con area del servizio non specificata.", "Explicitly confirm every profile whose service area is not specified."));
         var previousConsent = config.DataEgress?.Consent;
         bool keep = Current(previousConsent);
         var hosts = Hosts(config).Concat(keep ? previousConsent!.Hosts ?? new List<string>() : new List<string>())

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using OnlyWorkspace.Core.Security;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Security;
 
@@ -64,7 +65,7 @@ public static class AttachmentTextExtractor
     public static async Task<AttachmentExtraction> ExtractAsync(string filePath, int maxChars, TimeSpan timeout, CancellationToken cancellationToken, bool ocr = true, bool archive = false)
     {
         var helper = FindHelper();
-        if (helper == null) return new AttachmentExtraction { Error = "estrattore non installato" };
+        if (helper == null) return new AttachmentExtraction { Error = L.T("estrattore non installato", "extractor not installed") };
 
         ProcessResult? run;
         try
@@ -81,11 +82,11 @@ public static class AttachmentTextExtractor
         var json = run.Output.Split('\n')[0];
         try
         {
-            return JsonSerializer.Deserialize<AttachmentExtraction>(json) ?? new AttachmentExtraction { Error = "risposta vuota" };
+            return JsonSerializer.Deserialize<AttachmentExtraction>(json) ?? new AttachmentExtraction { Error = L.T("risposta vuota", "empty answer") };
         }
         catch (JsonException)
         {
-            return new AttachmentExtraction { Error = $"risposta non valida (codice {run.ExitCode})" };
+            return new AttachmentExtraction { Error = L.T($"risposta non valida (codice {run.ExitCode})", $"invalid answer (code {run.ExitCode})") };
         }
     }
 
@@ -96,7 +97,7 @@ public static class AttachmentTextExtractor
     public static async Task<AttachmentInspection> InspectAsync(string filePath, TimeSpan timeout, CancellationToken cancellationToken)
     {
         var helper = FindHelper();
-        if (helper == null) return new AttachmentInspection { Error = "estrattore non installato" };
+        if (helper == null) return new AttachmentInspection { Error = L.T("estrattore non installato", "extractor not installed") };
 
         ProcessResult? run;
         try
@@ -112,11 +113,11 @@ public static class AttachmentTextExtractor
         var json = run.Output.Split('\n')[0];
         try
         {
-            return JsonSerializer.Deserialize<AttachmentInspection>(json) ?? new AttachmentInspection { Error = "risposta vuota" };
+            return JsonSerializer.Deserialize<AttachmentInspection>(json) ?? new AttachmentInspection { Error = L.T("risposta vuota", "empty answer") };
         }
         catch (JsonException)
         {
-            return new AttachmentInspection { Error = $"risposta non valida (codice {run.ExitCode})" };
+            return new AttachmentInspection { Error = L.T($"risposta non valida (codice {run.ExitCode})", $"invalid answer (code {run.ExitCode})") };
         }
     }
 }

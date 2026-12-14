@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Agents;
 
@@ -35,8 +36,8 @@ public static class MailAnswerProgress
 
     public static string Describe(string partial, TimeSpan elapsed)
     {
-        var it = CultureInfo.GetCultureInfo("it-IT");
-        string line = $"Risposta in arrivo: {partial.Length.ToString("N0", it)} caratteri · {(int)elapsed.TotalSeconds} s";
+        var it = L.Culture;
+        string line = L.T($"Risposta in arrivo: {partial.Length.ToString("N0", it)} caratteri · {(int)elapsed.TotalSeconds} s", $"Answer arriving: {partial.Length.ToString("N0", it)} characters · {(int)elapsed.TotalSeconds} s");
         var titles = SectionTitles(partial);
         if (titles.Count > 0) line += " · " + string.Join(" · ", titles);
         return line;

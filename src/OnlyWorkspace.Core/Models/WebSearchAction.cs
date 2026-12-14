@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OnlyWorkspace.Core.Privacy;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Models;
 
@@ -19,12 +20,12 @@ public static class WebSearchAction
     public static IReadOnlyList<KeyValuePair<string, string>> All { get; } = new[]
     {
         new KeyValuePair<string, string>(Chat, "Chat"),
-        new KeyValuePair<string, string>(Reply, "Risposte"),
+        new KeyValuePair<string, string>(Reply, L.T("Risposte", "Replies")),
         new KeyValuePair<string, string>(FollowUp, "Follow-up"),
-        new KeyValuePair<string, string>(Security, "Verifica sicurezza"),
-        new KeyValuePair<string, string>(Actions, "Attività e scadenze"),
+        new KeyValuePair<string, string>(Security, L.T("Verifica sicurezza", "Security check")),
+        new KeyValuePair<string, string>(Actions, L.T("Attività e scadenze", "Tasks and deadlines")),
         new KeyValuePair<string, string>(Briefing, "Briefing"),
-        new KeyValuePair<string, string>(Analysis, "Analisi della posta")
+        new KeyValuePair<string, string>(Analysis, L.T("Analisi della posta", "Mail analysis"))
     };
 
     /// <summary>Actions that look for current public facts: the default for a newly enabled profile.</summary>

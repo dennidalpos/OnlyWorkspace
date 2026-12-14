@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Archive;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Agents;
 
@@ -78,7 +79,7 @@ public sealed class AnalysisRequest
             {
                 var parsed = JsonSerializer.Deserialize<List<ArchiveFactFilter>>(filters.GetRawText());
                 if (parsed != null && parsed.Count <= 20) request.FactFilters = parsed;
-                else throw new JsonException("Troppi filtri sui fatti.");
+                else throw new JsonException(L.T("Troppi filtri sui fatti.", "Too many fact filters."));
             }
             if (request.FactText.Length > 0)
             {
@@ -135,12 +136,12 @@ public sealed class AnalysisRequest
     /// <summary>Inbox / Sent Items / whole mailbox of the chosen accounts.</summary>
     public string AccountsLabel(string folderName)
     {
-        string what = WholeMailbox ? "intera cassetta" : folderName;
+        string what = WholeMailbox ? L.T("intera cassetta", "whole mailbox") : folderName;
         return Stores.Count switch
         {
-            0 => WholeMailbox ? "tutte le cassette" : what + " di tutti gli account",
-            1 => what + " di «" + Stores[0].Value + "»",
-            _ => what + " di " + Stores.Count + " account"
+            0 => WholeMailbox ? L.T("tutte le cassette", "every mailbox") : what + L.T(" di tutti gli account", " of every account"),
+            1 => what + L.T(" di «", " of «") + Stores[0].Value + "»",
+            _ => what + L.T(" di ", " of ") + Stores.Count + L.T(" account", " accounts")
         };
     }
 
@@ -149,11 +150,11 @@ public sealed class AnalysisRequest
         var sb = new StringBuilder();
         if (Person.Length > 0)
         {
-            sb.Append(PersonRole switch { "recipient" => ", destinatario «", "any" => ", da o a «", _ => ", mittente «" }).Append(Person).Append('»');
+            sb.Append(PersonRole switch { "recipient" => L.T(", destinatario «", ", recipient «"), "any" => L.T(", da o a «", ", from or to «"), _ => L.T(", mittente «", ", sender «") }).Append(Person).Append('»');
         }
-        if (Subject.Length > 0) sb.Append(", oggetto «").Append(Subject).Append('»');
-        if (FactFilters.Count > 0) sb.Append(", ").Append(FactFilters.Count).Append(" filtri sui fatti");
-        if (Text.Length > 0) sb.Append(", testo «").Append(Text).Append('»');
+        if (Subject.Length > 0) sb.Append(L.T(", oggetto «", ", subject «")).Append(Subject).Append('»');
+        if (FactFilters.Count > 0) sb.Append(", ").Append(FactFilters.Count).Append(L.T(" filtri sui fatti", " fact filters"));
+        if (Text.Length > 0) sb.Append(L.T(", testo «", ", text «")).Append(Text).Append('»');
         return sb.ToString();
     }
 
@@ -162,17 +163,17 @@ public sealed class AnalysisRequest
     {
         var sb = new StringBuilder(Kind switch
         {
-            "thread" => "conversazione selezionata",
-            "flow" => "pratica dell'email scelta",
-            "accounts" or "inboxes" => AccountsLabel("Posta in arrivo"),
-            "archive" => "tutto l'archivio",
-            _ => Folders.Count == 1 ? "cartella «" + LastSegment(Folders[0].Path) + "»" : Folders.Count + " cartelle"
+            "thread" => L.T("conversazione selezionata", "selected conversation"),
+            "flow" => L.T("pratica dell'email scelta", "case of the chosen email"),
+            "accounts" or "inboxes" => AccountsLabel(L.T("Posta in arrivo", "Inbox")),
+            "archive" => L.T("tutto l'archivio", "the whole archive"),
+            _ => Folders.Count == 1 ? L.T("cartella «", "folder «") + LastSegment(Folders[0].Path) + "»" : Folders.Count + L.T(" cartelle", " folders")
         });
         if (Kind is not ("thread" or "flow"))
         {
             if (Subfolders && Kind != "archive" && !(IsAccounts && WholeMailbox)) sb.Append(" e sottocartelle");
             sb.Append(FiltersLabel());
-            sb.Append(Days > 0 ? $", ultimi {Days} giorni" : ", senza limite di data");
+            sb.Append(Days > 0 ? L.T($", ultimi {Days} giorni", $", last {Days} days") : L.T(", senza limite di data", ", no date limit"));
         }
         return sb.ToString();
     }

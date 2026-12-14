@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Windows.Forms;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -60,7 +61,7 @@ internal static class CopyableMessageBox
             var result = results[i];
             var button = Metrics.DialogButton(new FlatButton
             {
-                Text = i < labels.Length ? labels[i] : result == DialogResult.Yes ? "Sì" : result == DialogResult.No ? "No" : result == DialogResult.Cancel ? "Annulla" : "OK",
+                Text = i < labels.Length ? labels[i] : result == DialogResult.Yes ? "Sì" : result == DialogResult.No ? "No" : result == DialogResult.Cancel ? L.T("Annulla", "Cancel") : "OK",
                 DialogResult = result,
                 // Laid out right to left: Tab still goes left to right, as the buttons read.
                 TabIndex = i + 1
@@ -70,7 +71,7 @@ internal static class CopyableMessageBox
             if (result == DialogResult.Cancel || result == DialogResult.OK || (buttons == MessageBoxButtons.YesNo && result == DialogResult.No))
                 dialog.CancelButton = button;
         }
-        var copy = Metrics.DialogButton(new FlatButton { Text = "Copia messaggio", TabIndex = 0 });
+        var copy = Metrics.DialogButton(new FlatButton { Text = L.T("Copia messaggio", "Copy message"), TabIndex = 0 });
         copy.Click += (_, _) => { content.SelectAll(); content.Copy(); };
         actions.Controls.Add(copy);
         dialog.Controls.Add(body);

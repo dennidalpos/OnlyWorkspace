@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using OnlyWorkspace.Core.Archive;
 using OnlyWorkspace.Core.Security;
 using OnlyWorkspace.Infrastructure.Security;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Archive;
 
@@ -69,22 +70,22 @@ public static class ArchiveAttachmentReader
 
     public static string WholeText(ArchiveBody body, bool includeAttachments = true)
     {
-        if (body.Unavailable) throw new InvalidOperationException("Il testo originale non è disponibile.");
+        if (body.Unavailable) throw new InvalidOperationException(L.T("Il testo originale non è disponibile.", "The original text is not available."));
         if (body.Text.Length > AttachmentTextExtractor.WholeDocumentChars)
-            throw new InvalidOperationException("Il corpo supera il limite di lettura integrale; nessun testo è stato tagliato.");
+            throw new InvalidOperationException(L.T("Il corpo supera il limite di lettura integrale; nessun testo è stato tagliato.", "The body exceeds the whole-reading limit; no text was cut."));
         if (!includeAttachments) return body.Text;
         if (body.AttachmentsLimited && body.Attachments.Count == 0)
-            throw new InvalidOperationException("Il contenuto degli allegati non è stato letto; il testo completo non può essere fornito.");
+            throw new InvalidOperationException(L.T("Il contenuto degli allegati non è stato letto; il testo completo non può essere fornito.", "The attachment content was not read; the full text cannot be provided."));
         if (body.Attachments.Any(a => !IsReceipt(a.Name) && (a.TextLimited || a.State is not ("indexed" or "reference" or "excluded" or "facts-only") ||
             (a.State == "indexed" && a.ReaderRevision != ArchiveAttachment.CurrentReaderRevision))))
-            throw new InvalidOperationException("Almeno un allegato non è leggibile per intero; il testo completo non può essere fornito.");
+            throw new InvalidOperationException(L.T("Almeno un allegato non è leggibile per intero; il testo completo non può essere fornito.", "At least one attachment cannot be read in full; the full text cannot be provided."));
         var text = new StringBuilder(body.Text);
         foreach (var attachment in body.Attachments.Where(a => a.State is not ("excluded" or "facts-only") && !IsReceipt(a.Name)))
         {
             text.Append("\n\n--- Allegato: ").Append(attachment.Name).Append(" ---\n");
             text.Append(attachment.State == "indexed" ? attachment.Text : attachment.ReferenceDescription());
         }
-        if (text.Length > AttachmentTextExtractor.WholeDocumentChars) throw new InvalidOperationException("Il testo completo supera il limite di lettura integrale; nessun testo è stato tagliato.");
+        if (text.Length > AttachmentTextExtractor.WholeDocumentChars) throw new InvalidOperationException(L.T("Il testo completo supera il limite di lettura integrale; nessun testo è stato tagliato.", "The full text exceeds the whole-reading limit; no text was cut."));
         return text.ToString();
     }
 
@@ -94,7 +95,7 @@ public static class ArchiveAttachmentReader
     /// </summary>
     public static string ReadableText(ArchiveBody body)
     {
-        if (body.Unavailable) throw new InvalidOperationException("Il testo originale non è disponibile.");
+        if (body.Unavailable) throw new InvalidOperationException(L.T("Il testo originale non è disponibile.", "The original text is not available."));
         var text = new StringBuilder(body.Text);
         var unread = body.Attachments.Where(a => a.State is not ("indexed" or "reference" or "excluded" or "facts-only")).ToList();
         foreach (var attachment in body.Attachments.Where(a => a.State == "indexed"))
@@ -103,24 +104,24 @@ public static class ArchiveAttachmentReader
             text.Append("\n\n--- Allegato: ").Append(attachment.Name).Append(" ---\n").Append(attachment.ReferenceDescription());
         if (unread.Count > 0)
         {
-            text.Append("\n\n--- Allegati non letti per intero (").Append(unread.Count).Append(") ---");
+            text.Append(L.T("\n\n--- Allegati non letti per intero (", "\n\n--- Attachments not read in full (")).Append(unread.Count).Append(") ---");
             foreach (var attachment in unread) text.Append("\n• ").Append(attachment.Name).Append(": ").Append(UnreadReason(attachment));
         }
         else if (body.AttachmentsLimited)
         {
-            text.Append("\n\n--- Il contenuto degli allegati non è stato letto. ---");
+            text.Append(L.T("\n\n--- Il contenuto degli allegati non è stato letto. ---", "\n\n--- The attachment content was not read. ---"));
         }
-        if (text.Length > AttachmentTextExtractor.WholeDocumentChars) throw new InvalidOperationException("Il testo supera il limite di lettura integrale; nessun testo è stato tagliato.");
+        if (text.Length > AttachmentTextExtractor.WholeDocumentChars) throw new InvalidOperationException(L.T("Il testo supera il limite di lettura integrale; nessun testo è stato tagliato.", "The text exceeds the whole-reading limit; no text was cut."));
         return text.ToString();
     }
 
     private static string UnreadReason(ArchiveAttachment attachment) => attachment.State switch
     {
-        "limited" when attachment.Problem == "combined-text-limit" => "testo complessivo dell'email oltre il limite di lettura",
+        "limited" when attachment.Problem == "combined-text-limit" => L.T("testo complessivo dell'email oltre il limite di lettura", "overall email text over the reading limit"),
         "limited" when attachment.Problem?.StartsWith("oltre il limite", StringComparison.Ordinal) == true => attachment.Problem!,
-        "limited" => "testo oltre il limite di lettura",
-        "retryable" => "non leggibile ora, verrà riprovato",
-        "pending" => "non ancora letto",
+        "limited" => L.T("testo oltre il limite di lettura", "text over the reading limit"),
+        "retryable" => L.T("non leggibile ora, verrà riprovato", "not readable now, will be retried"),
+        "pending" => L.T("non ancora letto", "not read yet"),
         _ => ArchiveAttachment.StateLabel(attachment.State)
     };
 

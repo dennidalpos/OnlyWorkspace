@@ -16,6 +16,7 @@ using OnlyWorkspace.Core.Security;
 using OnlyWorkspace.Infrastructure.Llm;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Outlook.Services;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -45,7 +46,7 @@ public partial class TaskPaneCoordinator
             LlmProfileConfig? activeProfile = null;
             var op = new Dictionary<string, string?> { ["type"] = "briefing" };
             var sw = Stopwatch.StartNew();
-            _owner.PostStream(turn, new { type = "stream_start", kind = "action", action = "Briefing di oggi", prompt = (string?)null });
+            _owner.PostStream(turn, new { type = "stream_start", kind = "action", action = L.T("Briefing di oggi", "Today's briefing"), prompt = (string?)null });
 
             try
             {
@@ -56,7 +57,7 @@ public partial class TaskPaneCoordinator
                     return;
                 }
 
-                _owner.PostPhase(turn, "Lettura di agenda e posta non letta…");
+                _owner.PostPhase(turn, L.T("Lettura di agenda e posta non letta…", "Reading calendar and unread mail…"));
                 await Task.Yield();
                 var appointments = _owner._dataService.GetAppointments(new CalendarQuery { StartDate = DateTime.Today, EndDate = DateTime.Today.AddDays(1), MaxResults = 30 })
                     .OrderBy(a => a.Start).ToList();
@@ -77,19 +78,19 @@ public partial class TaskPaneCoordinator
                 unread = BriefingReport.ByReceivedDate(unread).ToList();
                 var categories = _owner._dataService.GetCategoryNames();
 
-                var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+                var it = L.Culture;
                 var agendaText = BriefingContext.FormatAgenda(appointments);
 
                 var md = new StringBuilder();
-                md.Append("**Agenda di ").Append(DateTime.Today.ToString("dddd d MMMM", it)).AppendLine("**").AppendLine().Append(agendaText);
-                md.AppendLine().AppendLine("Copertura posta: Posta in arrivo delle caselle autorizzate. Allegati letti solo se consentiti dal profilo.");
+                md.Append(L.T("**Agenda di ", "**Calendar for ")).Append(DateTime.Today.ToString("dddd d MMMM", it)).AppendLine("**").AppendLine().Append(agendaText);
+                md.AppendLine().AppendLine(L.T("Copertura posta: Posta in arrivo delle caselle autorizzate. Allegati letti solo se consentiti dal profilo.", "Mail coverage: Inbox of the authorized mailboxes. Attachments read only if the profile allows it."));
 
-                if (foldersFailed > 0) md.AppendLine().AppendLine($"Lettura incompleta in {foldersFailed} cartelle di Posta in arrivo.");
+                if (foldersFailed > 0) md.AppendLine().AppendLine(L.T($"Lettura incompleta in {foldersFailed} cartelle di Posta in arrivo.", $"Incomplete reading in {foldersFailed} Inbox folders."));
                 if (unread.Count == 0)
                 {
                     md.AppendLine().AppendLine(scope.IsNone
-                        ? "Nessuna casella autorizzata disponibile per il Briefing."
-                        : "Nessuna email non letta trovata nelle cartelle consultate.");
+                        ? L.T("Nessuna casella autorizzata disponibile per il Briefing.", "No authorized mailbox available for the Briefing.")
+                        : L.T("Nessuna email non letta trovata nelle cartelle consultate.", "No unread email found in the folders consulted."));
                     _owner.PostStream(turn, new { type = "stream_chunk", chunk = md.ToString() });
                     _owner.PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = false, op });
                     return;
@@ -110,7 +111,7 @@ public partial class TaskPaneCoordinator
                         var body = _owner._dataService.GetEmailBody(e.EntryId, e.StoreId);
                         if (body == null)
                         {
-                            md.AppendLine().AppendLine($"Originale non più disponibile (email {i + 1}).");
+                            md.AppendLine().AppendLine(L.T($"Originale non più disponibile (email {i + 1}).", $"Original no longer available (email {i + 1})."));
                             continue;
                         }
 
@@ -118,7 +119,7 @@ public partial class TaskPaneCoordinator
                             (accept, token) => _owner._dataService.CopyAttachmentsAsync(e.EntryId, e.StoreId, accept, token), activeProfile, turn, ct);
                         var notRead = AnalysisReport.NotReadList(attachments.Documents);
                         if (notRead.Length > 0)
-                            md.AppendLine().Append("Allegati non letti (email ").Append(i + 1).Append("): ").AppendLine(SecurityContentAnalysis.MarkdownText(notRead));
+                            md.AppendLine().Append(L.T("Allegati non letti (email ", "Attachments not read (email ")).Append(i + 1).Append("): ").AppendLine(SecurityContentAnalysis.MarkdownText(notRead));
                         entries.Add(i, BriefingContext.Email(i + 1, e, _owner._contextBuilder.CleanEmailBody(body, e.Subject), attachments.Text));
                         if (attachments.HasText) _attachmentEntries.Add(i);
                     }
@@ -157,7 +158,7 @@ public partial class TaskPaneCoordinator
             {
                 if (!ExposurePolicy.Of(activeProfile).WholeEmails)
                 {
-                    triageFailure = "Il profilo attivo non consente il triage delle email originali.";
+                    triageFailure = L.T("Il profilo attivo non consente il triage delle email originali.", "The active profile does not allow the triage of the original emails.");
                     var slice = new UiSlice();
                     foreach (var email in unread)
                     {
@@ -172,7 +173,7 @@ public partial class TaskPaneCoordinator
                     {
                         ct.ThrowIfCancellationRequested();
                         int count = Math.Min(EmailsPerRequest, unread.Count - start);
-                        _owner.PostProgress(turn, $"Triage email {start + 1}–{start + count} di {unread.Count}…", start, unread.Count);
+                        _owner.PostProgress(turn, L.T($"Triage email {start + 1}–{start + count} di {unread.Count}…", $"Triage of emails {start + 1}–{start + count} of {unread.Count}…"), start, unread.Count);
                         var entries = await readBatch(start, count);
                         await TriageAsync(entries.OrderBy(e => e.Key).ToList());
                     }
@@ -181,7 +182,7 @@ public partial class TaskPaneCoordinator
                 if (briefing.Emails.Count < unread.Count)
                 {
                     int missing = unread.Count - briefing.Emails.Count;
-                    triageFailure ??= $"Priorità e categoria non disponibili per {missing} email.";
+                    triageFailure ??= L.T($"Priorità e categoria non disponibili per {missing} email.", $"Priority and category not available for {missing} emails.");
                 }
                 briefing.Summary = string.Join("\n\n", summaries.Distinct(StringComparer.Ordinal));
                 var triaged = BriefingReport.Triaged(briefing);
@@ -191,7 +192,7 @@ public partial class TaskPaneCoordinator
                 var items = BriefingReport.CategoryCards(triaged, unread);
                 sw.Stop();
                 string? modelContent = ExposurePolicy.Of(activeProfile).WholeEmails ? null : BriefingReport.ModelContent(briefing, triaged);
-                await _owner.RecordActionInHistoryAsync(activeProfile, "Briefing di oggi", md.ToString(), ct, modelContent: modelContent);
+                await _owner.RecordActionInHistoryAsync(activeProfile, L.T("Briefing di oggi", "Today's briefing"), md.ToString(), ct, modelContent: modelContent);
                 _owner.PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated, op, items });
                 timings.LogCompleted(OnlyWorkspaceLog.Logger, "briefing", sw.ElapsedMilliseconds);
             }

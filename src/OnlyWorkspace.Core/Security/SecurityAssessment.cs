@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.Json.Serialization;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Security;
 
@@ -64,11 +65,11 @@ public sealed class DefenderEntry
 
     public string Text => Status switch
     {
-        AttachmentScanStatus.Threat => $"Defender ha segnalato una minaccia in «{File}»" + (Detail != null ? $": {Detail}." : "."),
-        AttachmentScanStatus.Clean => $"Defender non ha segnalato minacce in «{File}»: non certifica il file.",
-        AttachmentScanStatus.Removed => $"La copia di «{File}» non è più disponibile: forse la protezione in tempo reale, causa non confermata.",
-        AttachmentScanStatus.Failed => $"Scansione Defender di «{File}» non riuscita" + (Detail != null ? $" ({Detail})." : "."),
-        _ => $"«{File}» non scansionato da Defender" + (Detail != null ? $" ({Detail})." : ".")
+        AttachmentScanStatus.Threat => L.T($"Defender ha segnalato una minaccia in «{File}»", $"Defender reported a threat in «{File}»") + (Detail != null ? $": {Detail}." : "."),
+        AttachmentScanStatus.Clean => L.T($"Defender non ha segnalato minacce in «{File}»: non certifica il file.", $"Defender reported no threat in «{File}»: it does not certify the file."),
+        AttachmentScanStatus.Removed => L.T($"La copia di «{File}» non è più disponibile: forse la protezione in tempo reale, causa non confermata.", $"The copy of «{File}» is no longer available: perhaps real-time protection, cause not confirmed."),
+        AttachmentScanStatus.Failed => L.T($"Scansione Defender di «{File}» non riuscita", $"Defender scan of «{File}» failed") + (Detail != null ? $" ({Detail})." : "."),
+        _ => L.T($"«{File}» non scansionato da Defender", $"«{File}» not scanned by Defender") + (Detail != null ? $" ({Detail})." : ".")
     };
 }
 
@@ -84,10 +85,10 @@ public sealed class SecurityVerdict
 
     public static string Labels(SecurityOutcome outcome) => outcome switch
     {
-        SecurityOutcome.Suspicious => "Contenuto sospetto",
-        SecurityOutcome.ToReview => "Da verificare",
-        SecurityOutcome.Unverifiable => "Non verificabile",
-        _ => "Nessuna anomalia rilevata"
+        SecurityOutcome.Suspicious => L.T("Contenuto sospetto", "Suspicious content"),
+        SecurityOutcome.ToReview => L.T("Da verificare", "To check"),
+        SecurityOutcome.Unverifiable => L.T("Non verificabile", "Cannot be verified"),
+        _ => L.T("Nessuna anomalia rilevata", "No anomaly found")
     };
 
     /// <summary>
@@ -117,16 +118,16 @@ public sealed class SecurityVerdict
         SecurityOutcome.Suspicious or SecurityOutcome.ToReview => first?.Subject switch
         {
             ObservationSubject.Attachment or ObservationSubject.Script => outcome == SecurityOutcome.Suspicious
-                ? "Non aprire l’allegato; chiedi conferma al mittente tramite un recapito già noto."
-                : "Apri l’allegato solo se lo aspettavi e dopo aver chiesto conferma al mittente tramite un recapito già noto.",
+                ? L.T("Non aprire l’allegato; chiedi conferma al mittente tramite un recapito già noto.", "Do not open the attachment; ask the sender for confirmation through a contact you already know.")
+                : L.T("Apri l’allegato solo se lo aspettavi e dopo aver chiesto conferma al mittente tramite un recapito già noto.", "Open the attachment only if you expected it and after asking the sender for confirmation through a contact you already know."),
             ObservationSubject.Link => outcome == SecurityOutcome.Suspicious
-                ? "Non aprire il link; raggiungi il sito digitando tu l’indirizzo che conosci."
-                : "Prima di aprire il link controlla la destinazione; nel dubbio digita tu l’indirizzo che conosci.",
-            ObservationSubject.Content => "Non fornire credenziali né modificare pagamenti senza una conferma tramite un recapito già noto.",
-            _ => "Verifica il mittente tramite un recapito già noto prima di rispondere o agire."
+                ? L.T("Non aprire il link; raggiungi il sito digitando tu l’indirizzo che conosci.", "Do not open the link; reach the site by typing the address you know yourself.")
+                : L.T("Prima di aprire il link controlla la destinazione; nel dubbio digita tu l’indirizzo che conosci.", "Before opening the link check its destination; when in doubt type the address you know yourself."),
+            ObservationSubject.Content => L.T("Non fornire credenziali né modificare pagamenti senza una conferma tramite un recapito già noto.", "Do not give credentials or change payments without a confirmation through a contact you already know."),
+            _ => L.T("Verifica il mittente tramite un recapito già noto prima di rispondere o agire.", "Check the sender through a contact you already know before replying or acting.")
         },
-        SecurityOutcome.Unverifiable => "I controlli non hanno potuto leggere il contenuto: valutalo con cautela e, se serve, chiedi conferma al mittente.",
-        _ => "Nessuna azione suggerita dai controlli eseguiti; resta valido il tuo giudizio su richieste inattese."
+        SecurityOutcome.Unverifiable => L.T("I controlli non hanno potuto leggere il contenuto: valutalo con cautela e, se serve, chiedi conferma al mittente.", "The checks could not read the content: evaluate it with caution and, if needed, ask the sender for confirmation."),
+        _ => L.T("Nessuna azione suggerita dai controlli eseguiti; resta valido il tuo giudizio su richieste inattese.", "No action suggested by the checks run; your judgement on unexpected requests still applies.")
     };
 }
 
@@ -198,7 +199,7 @@ public static class SecurityReportView
             sb.AppendLine().AppendLine("**Osservazioni**").AppendLine();
             foreach (var o in data.Observations)
             {
-                sb.Append("- ").Append(o.Origin == "declared" ? "Dichiarato dal server · " : "")
+                sb.Append("- ").Append(o.Origin == "declared" ? L.T("Dichiarato dal server · ", "Declared by the server · ") : "")
                     .Append(SecurityContentAnalysis.MarkdownText(o.Text));
                 if (o.Source != null) sb.Append(" — ").Append(SecurityContentAnalysis.MarkdownText(o.Source));
                 if (o.Quote != null) sb.Append(": «").Append(SecurityContentAnalysis.MarkdownText(o.Quote)).Append('»');
@@ -212,7 +213,7 @@ public static class SecurityReportView
         }
         if (data.Limits.Count > 0)
         {
-            sb.AppendLine().AppendLine("**Limiti dei controlli**").AppendLine();
+            sb.AppendLine().AppendLine(L.T("**Limiti dei controlli**", "**Limits of the checks**")).AppendLine();
             foreach (var limit in data.Limits) sb.Append("- ").AppendLine(SecurityContentAnalysis.MarkdownText(limit));
         }
         if (data.Model.Length > 0) sb.AppendLine().AppendLine(SecurityContentAnalysis.MarkdownText(data.Model));

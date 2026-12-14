@@ -5,6 +5,7 @@ using System.Linq;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Infrastructure.Storage;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -18,7 +19,7 @@ internal sealed class EgressStatus
     /// <summary>A consent exists: «Revoca» makes sense.</summary>
     public bool CanRevoke { get; set; }
 
-    private static readonly CultureInfo Italian = CultureInfo.GetCultureInfo("it-IT");
+    private static readonly CultureInfo Italian = L.Culture;
 
     public static EgressStatus Build(WorkspaceConfig config, Func<string, string?> resolveSecret)
     {
@@ -31,24 +32,24 @@ internal sealed class EgressStatus
         Tone tone;
         if (consent == null)
         {
-            lines.Add("Non accettata: profili cloud e ricerca web esterna sono bloccati.");
-            lines.Add(hosts.Count == 0 ? "La configurazione attuale non invia dati a server esterni." : "Server configurati: " + string.Join(", ", hosts) + ".");
+            lines.Add(L.T("Non accettata: profili cloud e ricerca web esterna sono bloccati.", "Not accepted: cloud profiles and external web search are blocked."));
+            lines.Add(hosts.Count == 0 ? L.T("La configurazione attuale non invia dati a server esterni.", "The current configuration sends no data to external servers.") : L.T("Server configurati: ", "Configured servers: ") + string.Join(", ", hosts) + ".");
             tone = hosts.Count == 0 ? Tone.Muted : Tone.Warning;
         }
         else
         {
-            lines.Add($"Autorizzazione tecnica; " +
-                $"registrata il {When(consent.AcceptedUtc)} dall'utente {consent.WindowsUser} su {consent.Machine}.");
-            lines.Add("Destinazioni autorizzate: " + (consent.Providers.Count == 0 ? "nessuno"
-                : string.Join(", ", consent.Providers.Select(p => $"{p.Host} fino a «{ExposurePolicy.Label(p.Level)}»"))) + ".");
+            lines.Add(L.T($"Autorizzazione tecnica; ", $"Technical authorization; ") +
+                L.T($"registrata il {When(consent.AcceptedUtc)} dall'utente {consent.WindowsUser} su {consent.Machine}.", $"recorded on {When(consent.AcceptedUtc)} by the user {consent.WindowsUser} on {consent.Machine}."));
+            lines.Add(L.T("Destinazioni autorizzate: ", "Authorized destinations: ") + (consent.Providers.Count == 0 ? "nessuno"
+                : string.Join(", ", consent.Providers.Select(p => L.T($"{p.Host} fino a «{ExposurePolicy.Label(p.Level)}»", $"{p.Host} up to «{ExposurePolicy.Label(p.Level)}»")))) + ".");
             if (!DataEgress.Current(consent))
             {
-                lines.Add($"Da rinnovare: il testo dell'informativa è cambiato (versione {DataEgressNotice.Version}). Fino ad allora l'uscita dei dati è bloccata.");
+                lines.Add(L.T($"Da rinnovare: il testo dell'informativa è cambiato (versione {DataEgressNotice.Version}). Fino ad allora l'uscita dei dati è bloccata.", $"To renew: the text of the notice changed (version {DataEgressNotice.Version}). Until then data leaving Outlook is blocked."));
                 tone = Tone.Warning;
             }
             else if (missing.Count > 0)
             {
-                lines.Add("Server da autorizzare (servizio, livello, permessi o chiavi mai autorizzati): " + string.Join(", ", missing) + ".");
+                lines.Add(L.T("Server da autorizzare (servizio, livello, permessi o chiavi mai autorizzati): ", "Servers to authorize (service, level, permissions or keys never authorized): ") + string.Join(", ", missing) + ".");
                 tone = Tone.Warning;
             }
             else tone = Tone.Success;
@@ -60,12 +61,12 @@ internal sealed class EgressStatus
         {
             var blocked = service.Where(p => !DataEgress.HasProfileGrant(config, p, resolveSecret)).Select(DataEgress.Name).ToList();
             string names = string.Join(", ", service.Select(DataEgress.Name));
-            lines.Add($"• {DataEgress.Endpoint(service.First().BaseUrl)} ({names}): " + (blocked.Count == 0 ? "autorizzato"
-                : "invii bloccati per " + string.Join(", ", blocked) + ", permessi o chiavi mai autorizzati"));
+            lines.Add($"• {DataEgress.Endpoint(service.First().BaseUrl)} ({names}): " + (blocked.Count == 0 ? L.T("autorizzato", "authorized")
+                : L.T("invii bloccati per ", "requests blocked for ") + string.Join(", ", blocked) + L.T(", permessi o chiavi mai autorizzati", ", permissions or keys never authorized")));
         }
         if (history.Count > 0)
         {
-            lines.Add("Storico:");
+            lines.Add(L.T("Storico:", "History:"));
             lines.AddRange(history.AsEnumerable().Reverse().Take(5).Select(e => $"• {When(e.AtUtc)} {e.Action}: {e.Responsible} (utente {e.WindowsUser})"));
         }
         return new EgressStatus

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Privacy;
 
@@ -35,12 +36,12 @@ public sealed class ExposureLevelJsonConverter : JsonConverter<ExposureLevel>
         {
             if (Enum.IsDefined(typeof(ExposureLevel), value)) return (ExposureLevel)value;
         }
-        throw new JsonException("Livello di esposizione non valido.");
+        throw new JsonException(L.T("Livello di esposizione non valido.", "Invalid exposure level."));
     }
 
     public override void Write(Utf8JsonWriter writer, ExposureLevel value, JsonSerializerOptions options)
     {
-        if (!Enum.IsDefined(typeof(ExposureLevel), value)) throw new JsonException("Livello di esposizione non valido.");
+        if (!Enum.IsDefined(typeof(ExposureLevel), value)) throw new JsonException(L.T("Livello di esposizione non valido.", "Invalid exposure level."));
         writer.WriteStringValue(value.ToString());
     }
 }
@@ -123,15 +124,15 @@ public sealed class ExposurePolicy
         ExposureLevel.Minimal => "1 · Minimo",
         ExposureLevel.Standard => "2 · Standard",
         ExposureLevel.Extended => "3 · Esteso",
-        _ => "Livello non valido"
+        _ => L.T("Livello non valido", "Invalid level")
     };
 
     public static string Describe(ExposureLevel level) => level switch
     {
-        ExposureLevel.LocalOnly => "Il profilo non invia nulla: restano attivi solo i profili locali.",
-        ExposureLevel.Minimal => "Escono solo dati estratti in locale, con nomi, indirizzi, telefoni, IBAN e codici sostituiti da segnaposto. Niente testo integrale, allegati o ricerca web.",
-        ExposureLevel.Standard => "Escono email e testo libero con nomi, indirizzi, recapiti, IBAN, codici, importi e date sostituiti da segnaposto. Niente allegati né file binari; query web non verificabili bloccate.",
-        ExposureLevel.Extended => "Come Standard; con il permesso allegati escono anche i testi estratti in locale, mascherati allo stesso modo. Con un provider che cerca da sé e le azioni abilitate, la ricerca web riceve l'intera richiesta mascherata, con il testo di email e allegati che contiene (ultimi 6000 caratteri), non query costruite dai domini della posta. Nessun file binario viene inviato.",
-        _ => "Livello non valido: nessun dato viene inviato."
+        ExposureLevel.LocalOnly => L.T("Il profilo non invia nulla: restano attivi solo i profili locali.", "The profile sends nothing: only the local profiles stay active."),
+        ExposureLevel.Minimal => L.T("Escono solo dati estratti in locale, con nomi, indirizzi, telefoni, IBAN e codici sostituiti da segnaposto. Niente testo integrale, allegati o ricerca web.", "Only data extracted locally leaves the PC, with names, addresses, phone numbers, IBANs and codes replaced by placeholders. No full text, attachments or web search."),
+        ExposureLevel.Standard => L.T("Escono email e testo libero con nomi, indirizzi, recapiti, IBAN, codici, importi e date sostituiti da segnaposto. Niente allegati né file binari; query web non verificabili bloccate.", "Emails and free text leave the PC with names, addresses, contact details, IBANs, codes, amounts and dates replaced by placeholders. No attachments or binary files; web queries that cannot be verified are blocked."),
+        ExposureLevel.Extended => L.T("Come Standard; con il permesso allegati escono anche i testi estratti in locale, mascherati allo stesso modo. Con un provider che cerca da sé e le azioni abilitate, la ricerca web riceve l'intera richiesta mascherata, con il testo di email e allegati che contiene (ultimi 6000 caratteri), non query costruite dai domini della posta. Nessun file binario viene inviato.", "Like Standard; with the attachments permission, the texts extracted locally leave as well, masked the same way. With a provider that searches by itself and the actions enabled, web search receives the whole masked request, with the text of emails and attachments it contains (last 6000 characters), not queries built from the mail domains. No binary file is sent."),
+        _ => L.T("Livello non valido: nessun dato viene inviato.", "Invalid level: no data is sent.")
     };
 }

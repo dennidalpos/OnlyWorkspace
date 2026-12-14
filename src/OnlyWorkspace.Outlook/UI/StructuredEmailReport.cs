@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using OnlyWorkspace.Core.Agents;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -28,19 +29,19 @@ internal static class StructuredEmailReport
     public static (string Text, object? Extra) ActionItems(string json, EmailSource email)
     {
         var items = ActionItemParser.Parse(json);
-        var source = $"Da email «{email.Subject}» di {email.Sender} del {email.Received:dd/MM/yyyy}.";
+        var source = L.T($"Da email «{email.Subject}» di {email.Sender} del {email.Received:dd/MM/yyyy}.", $"From the email «{email.Subject}» by {email.Sender} of {email.Received:dd/MM/yyyy}.");
         var sb = new StringBuilder();
         if (items.Diagnostics.IsPartial) sb.AppendLine(items.Diagnostics.Describe());
         if (items.Count == 0)
         {
-            sb.Append("Nessuna attività o appuntamento individuato nell'email.");
+            sb.Append(L.T("Nessuna attività o appuntamento individuato nell'email.", "No task or appointment found in the email."));
         }
         else
         {
-            sb.Append(items.Count == 1 ? "Trovata 1 voce" : $"Trovate {items.Count} voci").AppendLine(": apri la bozza, verifica i dati e salvala in Outlook.");
+            sb.Append(items.Count == 1 ? L.T("Trovata 1 voce", "Found 1 item") : L.T($"Trovate {items.Count} voci", $"Found {items.Count} items")).AppendLine(L.T(": apri la bozza, verifica i dati e salvala in Outlook.", ": open the draft, check the data and save it in Outlook."));
             foreach (var item in items)
             {
-                sb.Append("- **").Append(item.IsAppointment ? "Appuntamento" : "Attività").Append("** — ").Append(item.Title).Append(" (").Append(item.WhenLabel).AppendLine(")");
+                sb.Append("- **").Append(item.IsAppointment ? L.T("Appuntamento", "Appointment") : L.T("Attività", "Task")).Append("** — ").Append(item.Title).Append(" (").Append(item.WhenLabel).AppendLine(")");
             }
         }
 
@@ -57,7 +58,7 @@ internal static class StructuredEmailReport
             notes = string.IsNullOrWhiteSpace(i.Notes) ? source : i.Notes + "\n\n" + source,
             source = new { entryId = email.EntryId, storeId = email.StoreId, label = email.Subject }
         }).ToList();
-        var export = ListExport(new[] { "Tipo", "Titolo", "Quando", "Luogo", "Note" },
+        var export = ListExport(new[] { L.T("Tipo", "Type"), L.T("Titolo", "Title"), L.T("Quando", "When"), L.T("Luogo", "Place"), L.T("Note", "Notes") },
             items.Select(i => new[] { i.Kind, i.Title, i.WhenLabel, i.Location, i.Notes }), items.Diagnostics);
         return (sb.ToString(), new { items = payload, export });
     }
@@ -89,8 +90,8 @@ internal static class StructuredEmailReport
         string warning = diagnostics?.IsPartial == true ? diagnostics.Describe() : string.Empty;
         return new
         {
-            tsv = (warning.Length > 0 ? AnalysisTable.ToDelimited(new[] { "Copertura", warning }, Array.Empty<string[]>(), '\t', quote: false) : "") + AnalysisTable.ToDelimited(headers, list, '\t', quote: false),
-            csv = (warning.Length > 0 ? AnalysisTable.ToDelimited(new[] { "Copertura", warning }, Array.Empty<string[]>(), separator, quote: true) : "") + AnalysisTable.ToDelimited(headers, list, separator, quote: true)
+            tsv = (warning.Length > 0 ? AnalysisTable.ToDelimited(new[] { L.T("Copertura", "Coverage"), warning }, Array.Empty<string[]>(), '\t', quote: false) : "") + AnalysisTable.ToDelimited(headers, list, '\t', quote: false),
+            csv = (warning.Length > 0 ? AnalysisTable.ToDelimited(new[] { L.T("Copertura", "Coverage"), warning }, Array.Empty<string[]>(), separator, quote: true) : "") + AnalysisTable.ToDelimited(headers, list, separator, quote: true)
         };
     }
 

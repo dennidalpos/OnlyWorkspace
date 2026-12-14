@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Serialization;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Archive;
 
@@ -22,12 +23,12 @@ public static class StatusLights
 
     public static string Label(StatusLight light) => light switch
     {
-        StatusLight.Ok => "sincronizzato",
-        StatusLight.Working => "in lavorazione",
-        StatusLight.Error => "errori",
-        StatusLight.Paused => "in pausa",
-        StatusLight.Waiting => "in attesa",
-        _ => "spento"
+        StatusLight.Ok => L.T("sincronizzato", "synced"),
+        StatusLight.Working => L.T("in lavorazione", "working"),
+        StatusLight.Error => L.T("errori", "errors"),
+        StatusLight.Paused => L.T("in pausa", "paused"),
+        StatusLight.Waiting => L.T("in attesa", "waiting"),
+        _ => L.T("spento", "off")
     };
 
     /// <summary>The whole archive of the Outlook profile. Work still queued while the indexer waits is grey, not yellow.</summary>
@@ -44,10 +45,10 @@ public static class StatusLights
     /// <summary>Why the archive light is red, in words; null when it is not. The indexer's own error comes first.</summary>
     public static string? ArchiveReason(string? phase, string? error, int foldersFailed) =>
         !string.IsNullOrWhiteSpace(error) ? error
-        : phase == "limit" ? "limite di spazio raggiunto"
-        : phase == "error" ? "errore dell'archivio"
-        : foldersFailed == 1 ? "1 cartella non leggibile"
-        : foldersFailed > 1 ? $"{foldersFailed} cartelle non leggibili"
+        : phase == "limit" ? L.T("limite di spazio raggiunto", "space limit reached")
+        : phase == "error" ? L.T("errore dell'archivio", "archive error")
+        : foldersFailed == 1 ? L.T("1 cartella non leggibile", "1 folder not readable")
+        : foldersFailed > 1 ? L.T($"{foldersFailed} cartelle non leggibili", $"{foldersFailed} folders not readable")
         : null;
 
     /// <summary>Several archives (tray): the most severe light.</summary>

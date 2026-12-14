@@ -26,8 +26,8 @@ public sealed class ArchiveSearchFormTests
         string guard = source.Substring(source.IndexOf("private async Task GuardAsync", StringComparison.Ordinal));
         guard = guard.Substring(0, guard.IndexOf("private async Task RefreshAsync", StringComparison.Ordinal));
         Assert.DoesNotContain("Recupero annullato", guard);
-        Assert.Contains("_retrievalCancelled ? \"Recupero annullato.\"", source);
-        Assert.Contains("_searchStatus.Text = \"Ricerca in corso…\";", source);
+        Assert.Contains("_retrievalCancelled ? L.T(\"Recupero annullato.\"", source);
+        Assert.Contains("_searchStatus.Text = L.T(\"Ricerca in corso…\"", source);
     }
 
     [Theory]

@@ -22,6 +22,7 @@ using OnlyWorkspace.Infrastructure.Llm;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Infrastructure.Security;
 using OnlyWorkspace.Outlook.Services;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -39,7 +40,7 @@ public partial class TaskPaneCoordinator
             !ConversationPolicy.Matches(_currentConversation, initialProfile))
         {
             StartNewChat();
-            Toast("Nuova conversazione: destinazione o permessi dei dati cambiati. Lo storico precedente resta consultabile.");
+            Toast(L.T("Nuova conversazione: destinazione o permessi dei dati cambiati. Lo storico precedente resta consultabile.", "New conversation: destination or data permissions changed. The earlier history can still be read."));
         }
 
         var cts = BeginOperation();
@@ -70,7 +71,7 @@ public partial class TaskPaneCoordinator
                 boundEmail = target ?? (header == null ? null : new EmailRef(header.EntryId, header.StoreId));
                 if (boundEmail == null)
                 {
-                    PostStream(turn, new { type = "stream_error", message = "Seleziona o apri un'email, poi riprova.", retryable = true, op });
+                    PostStream(turn, new { type = "stream_error", message = L.T("Seleziona o apri un'email, poi riprova.", "Select or open an email, then try again."), retryable = true, op });
                     return;
                 }
                 op["entryId"] = boundEmail.EntryId;
@@ -91,7 +92,7 @@ public partial class TaskPaneCoordinator
             int maxSearchItems = _config?.Limits?.MaxSearchItems ?? 50;
 
             var timings = new ChatTimings();
-            PostPhase(turn, "Comprensione della richiesta…");
+            PostPhase(turn, L.T("Comprensione della richiesta…", "Understanding the request…"));
             UserIntentResult intent;
             SelectedEmailInfo? selectedEmail = null;
             string evidenceKey = EvidenceKey("chat", userInstruction, activeProfile);
@@ -105,7 +106,7 @@ public partial class TaskPaneCoordinator
                 selectedEmail = await _dataService.GetEmailByEntryIdAsync(boundEmail!.EntryId, boundEmail.StoreId, ct);
                 if (selectedEmail == null)
                 {
-                    PostStream(turn, new { type = "stream_error", message = "L'email originale non è più disponibile (spostata o eliminata).", retryable = false, op });
+                    PostStream(turn, new { type = "stream_error", message = L.T("L'email originale non è più disponibile (spostata o eliminata).", "The original email is no longer available (moved or deleted)."), retryable = false, op });
                     return;
                 }
                 PostEmailContext(turn, selectedEmail);
@@ -158,7 +159,7 @@ public partial class TaskPaneCoordinator
                     _contextBuilder.EnsureFits(draft.Body, budget);
                     if (draft.Selection.Length > 0) op["selection"] = draft.Selection;
                 }
-                PostPhase(turn, "Scrittura del testo…");
+                PostPhase(turn, L.T("Scrittura del testo…", "Writing the text…"));
                 if (selectedEmail != null) EnsureWholeEmails(activeProfile);
                 var draftFiles = askDraftAttachments ? await DraftAttachmentsAsync(activeProfile, turn, ct) : EmailAttachments.None;
                 if (draftFiles.Text.Length > 0) EnsureWholeEmails(activeProfile);
@@ -177,7 +178,7 @@ public partial class TaskPaneCoordinator
                 // The general classifier has no mailbox filter either: do not label global results as PEC mail.
                 if (LocalChatIntent.NamesPecMailbox(userInstruction))
                 {
-                    PostStream(turn, new { type = "stream_chunk", chunk = "Non posso applicare un filtro alla cassetta PEC in questa ricerca. Scegli la cassetta o la cartella PEC in Cerca e analizza, poi ripeti la richiesta." });
+                    PostStream(turn, new { type = "stream_chunk", chunk = L.T("Non posso applicare un filtro alla cassetta PEC in questa ricerca. Scegli la cassetta o la cartella PEC in Cerca e analizza, poi ripeti la richiesta.", "I cannot apply a filter to the PEC mailbox in this search. Choose the PEC mailbox or folder in Search and analyze, then repeat the request.") });
                     ended = true;
                     PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = false, op });
                     return;
@@ -185,7 +186,7 @@ public partial class TaskPaneCoordinator
                 if (kept != null)
                 {
                     // Riprova after a model failure: the emails and the web results already read for this question.
-                    PostPhase(turn, "Email già lette per questa richiesta…");
+                    PostPhase(turn, L.T("Email già lette per questa richiesta…", "Emails already read for this request…"));
                     _sourceReadUtc = kept.ReadUtc;
                     foreach (var source in kept.Inputs) TrackMailInput(source.EntryId, source.StoreId, source.MessageId);
                     notice = kept.Notice;
@@ -202,7 +203,7 @@ public partial class TaskPaneCoordinator
                 {
                     // Web asked for on the mail: searched from the question while the emails are found and read.
                     if (ChatWebRequest.Wanted(intent.Target, userInstruction)) webSearch = StartWebSearch(activeProfile, userInstruction, turn, ct);
-                    PostPhase(turn, "Ricerca nella posta di tutti gli account…");
+                    PostPhase(turn, L.T("Ricerca nella posta di tutti gli account…", "Searching the mail of every account…"));
                     var mailQuery = local?.ToEmailSearch() ?? intent.ToEmailSearch(userInstruction);
                     if (localFacts.Count > 0) { mailQuery.FactFilters = localFacts; mailQuery.Keywords = factRemainder; }
                     // «Quante mail…», «elenca le email…»: the local list is the answer, no model request.
@@ -233,7 +234,7 @@ public partial class TaskPaneCoordinator
                     }
                     if (evidence.Pack.Count == 0)
                     {
-                        PostStream(turn, new { type = "stream_chunk", chunk = (evidence.Listing.Length == 0 ? "Nessuna email trovata." : "Nessuna email leggibile.") + evidence.Notice });
+                        PostStream(turn, new { type = "stream_chunk", chunk = (evidence.Listing.Length == 0 ? L.T("Nessuna email trovata.", "No email found.") : L.T("Nessuna email leggibile.", "No readable email.")) + evidence.Notice });
                         ended = true;
                         PostStream(turn, new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = false, op });
                         return;
@@ -277,7 +278,7 @@ public partial class TaskPaneCoordinator
             }
 
             client = CreateLlmClient(activeProfile, wholeEmails: false);
-            PostPhase(turn, "Generazione risposta…");
+            PostPhase(turn, L.T("Generazione risposta…", "Generating the answer…"));
             var responseBuilder = new StringBuilder();
             // Marked after the prior turns join: they may rebuild the messages. Before any web search, which sends the whole request.
             IEnumerable<ChatMessage> answerMessages = ChatMessage.WithAttachmentText(WithPriorTurns(messages, userInstruction, budget),
@@ -397,7 +398,7 @@ public partial class TaskPaneCoordinator
     private IEnumerable<ChatMessage> ChatCalendarPrompt(LlmProfileConfig profile, string userInstruction, UserIntentResult intent, int dataBudget, int maxSearchItems, int turn, out string? notice)
     {
         EnsureWholeEmails(profile);
-        PostPhase(turn, "Ricerca nell'agenda…");
+        PostPhase(turn, L.T("Ricerca nell'agenda…", "Searching the calendar…"));
         var calQuery = new CalendarQuery
         {
             StartDate = intent.StartDate ?? DateTime.Today,
@@ -414,7 +415,7 @@ public partial class TaskPaneCoordinator
                 ItemType = "calendar"
             });
         }
-        PostPhase(turn, $"Trovati {appts.Count} appuntamenti. Generazione risposta…");
+        PostPhase(turn, L.T($"Trovati {appts.Count} appuntamenti. Generazione risposta…", $"Found {appts.Count} appointments. Generating the answer…"));
         var contextData = _contextBuilder.FormatCalendarContext(appts, dataBudget, out int shown);
         notice = LeftOutNotice(shown, appts.Count, "appuntamenti") + PaneWording.LimitNotice(appts.Count, maxSearchItems, "appuntamenti");
         if (notice?.Length == 0) notice = null;
@@ -424,7 +425,7 @@ public partial class TaskPaneCoordinator
     private IEnumerable<ChatMessage> ChatContactsPrompt(LlmProfileConfig profile, string userInstruction, UserIntentResult intent, int dataBudget, int maxSearchItems, int turn, out string? notice)
     {
         EnsureWholeEmails(profile);
-        PostPhase(turn, "Ricerca nei contatti…");
+        PostPhase(turn, L.T("Ricerca nei contatti…", "Searching the contacts…"));
         var contactQuery = new ContactQuery
         {
             SearchTerm = intent.PersonName ?? intent.Keywords ?? userInstruction,
@@ -440,7 +441,7 @@ public partial class TaskPaneCoordinator
                 ItemType = "contact"
             });
         }
-        PostPhase(turn, $"Trovati {contacts.Count} contatti. Generazione risposta…");
+        PostPhase(turn, L.T($"Trovati {contacts.Count} contatti. Generazione risposta…", $"Found {contacts.Count} contacts. Generating the answer…"));
         var contextData = _contextBuilder.FormatContactsContext(contacts, dataBudget, out int shown);
         notice = LeftOutNotice(shown, contacts.Count, "contatti") + PaneWording.LimitNotice(contacts.Count, maxSearchItems, "contatti");
         if (notice?.Length == 0) notice = null;

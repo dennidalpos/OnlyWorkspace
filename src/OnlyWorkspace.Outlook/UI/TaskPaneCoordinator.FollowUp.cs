@@ -11,6 +11,7 @@ using OnlyWorkspace.Infrastructure.Archive;
 using OnlyWorkspace.Infrastructure.Llm;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Outlook.Services;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -42,7 +43,7 @@ public partial class TaskPaneCoordinator
                     : await _owner._dataService.GetEmailByEntryIdAsync(target.EntryId, target.StoreId, ct);
                 if (selected == null)
                 {
-                    _owner.PostStream(turn, new { type = "stream_error", message = target == null ? "Seleziona o apri un'email, poi riprova." : "L'email originale non è più disponibile (spostata o eliminata).", retryable = target == null, op });
+                    _owner.PostStream(turn, new { type = "stream_error", message = target == null ? L.T("Seleziona o apri un'email, poi riprova.", "Select or open an email, then try again.") : L.T("L'email originale non è più disponibile (spostata o eliminata).", "The original email is no longer available (moved or deleted)."), retryable = target == null, op });
                     return;
                 }
                 op["entryId"] = selected.EntryId;

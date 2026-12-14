@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Outlook.UI;
+using OnlyWorkspace.Core.Localization;
 using MSOutlook = Microsoft.Office.Interop.Outlook;
 
 namespace OnlyWorkspace.Outlook.Services;
@@ -32,7 +33,7 @@ public sealed partial class OutlookDataService
                     {
                         // A data file Outlook lists but cannot open (moved or deleted PST): its contacts cannot be read, so nothing is sent.
                         OnlyWorkspaceLog.Logger.Warning(ex, "Privacy read: Outlook store {Index} not readable", i);
-                        throw new DataEgressBlockedException($"Un archivio dati di Outlook (n. {i}) non è leggibile, quindi i contatti locali non si possono controllare: nessun dato inviato. Rimuovilo o ripristinalo in File > Impostazioni account > File di dati.", ex);
+                        throw new DataEgressBlockedException(L.T($"Un archivio dati di Outlook (n. {i}) non è leggibile, quindi i contatti locali non si possono controllare: nessun dato inviato. Rimuovilo o ripristinalo in File > Impostazioni account > File di dati.", $"An Outlook data file (no. {i}) is not readable, so the local contacts cannot be checked: no data sent. Remove it or restore it in File > Account Settings > Data Files."), ex);
                     }
                     // Other contact folders may be siblings of the default one. Traverse folder metadata,
                     // but open Items only on contact folders. Never silently turn a failed read into an empty dictionary.

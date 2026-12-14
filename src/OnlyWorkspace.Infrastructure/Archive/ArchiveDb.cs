@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading;
 using Microsoft.Data.Sqlite;
 using OnlyWorkspace.Core.Archive;
+using OnlyWorkspace.Core.Localization;
 
 #if NET5_0_OR_GREATER
 using System.Runtime.Versioning;
@@ -153,7 +154,7 @@ public sealed partial class ArchiveDb : IDisposable
         {
             long needed = checked(2 * new FileInfo(_path).Length + ArchiveCapacity.ReserveBytes);
             if (AvailableFreeBytes < needed)
-                throw new IOException("Spazio insufficiente per compattare: servono circa due volte la dimensione del DB oltre a 1 GiB di riserva.");
+                throw new IOException(L.T("Spazio insufficiente per compattare: servono circa due volte la dimensione del DB oltre a 1 GiB di riserva.", "Not enough space to compact: about twice the DB size plus 1 GiB of reserve is needed."));
             Exec("pragma wal_checkpoint(TRUNCATE)");
             Exec("vacuum");
             Exec("pragma wal_checkpoint(TRUNCATE)");

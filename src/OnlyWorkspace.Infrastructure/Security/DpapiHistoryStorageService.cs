@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Infrastructure.Logging;
+using OnlyWorkspace.Core.Localization;
 
 #if NET5_0_OR_GREATER
 using System.Runtime.Versioning;
@@ -65,8 +66,8 @@ public sealed partial class DpapiHistoryStorageService : IHistoryStorageService,
             var save = _saves.ContinueWith(_ => WithHistoryLock(() =>
             {
                 if (ReadConversationRevocations().Contains(conversationId))
-                    throw new InvalidOperationException("La conversazione è stata eliminata dallo storico.");
-                if (!IsValidCore(sources, ReadLedger())) throw new InvalidOperationException("La conversazione usa un'email eliminata dall'archivio.");
+                    throw new InvalidOperationException(L.T("La conversazione è stata eliminata dallo storico.", "The conversation was deleted from the history."));
+                if (!IsValidCore(sources, ReadLedger())) throw new InvalidOperationException(L.T("La conversazione usa un'email eliminata dall'archivio.", "The conversation uses an email deleted from the archive."));
                 Directory.CreateDirectory(_storageDirectory);
                 var cipherBytes = ProtectedData.Protect(plainBytes, Entropy, DataProtectionScope.CurrentUser);
                 Configuration.AtomicFile.WriteAllBytes(filePath, cipherBytes);

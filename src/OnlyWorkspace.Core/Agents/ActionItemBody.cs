@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Text;
 using OnlyWorkspace.Core.Security;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Agents;
 
@@ -18,11 +19,11 @@ public static class ActionItemBody
             .GroupBy(l => l.Destination, StringComparer.Ordinal).Select(g => g.First()).ToList();
         if (links.Count > 0)
         {
-            text.AppendLine("Collegamenti della mail");
+            text.AppendLine(L.T("Collegamenti della mail", "Links in the email"));
             foreach (var link in links) text.AppendLine(link.Text + " — " + link.Destination);
             text.AppendLine();
         }
-        text.AppendLine("Email originale").AppendLine("Oggetto: " + subject)
+        text.AppendLine(L.T("Email originale", "Original email")).AppendLine("Oggetto: " + subject)
             .AppendLine("Da: " + sender).AppendLine("Data: " + received.ToString("dd/MM/yyyy HH:mm"))
             .AppendLine().Append(body);
         return text.ToString();

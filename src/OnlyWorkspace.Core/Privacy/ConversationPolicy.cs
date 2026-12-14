@@ -3,13 +3,14 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Privacy;
 
 /// <summary>A conversation belongs to one destination and data policy. Unknown history is for reading only.</summary>
 public static class ConversationPolicy
 {
-    public const string ChangedMessage = "La destinazione o i permessi dei dati sono cambiati: il prossimo messaggio apre una nuova conversazione. Lo storico precedente resta consultabile.";
+    public static string ChangedMessage => L.T("La destinazione o i permessi dei dati sono cambiati: il prossimo messaggio apre una nuova conversazione. Lo storico precedente resta consultabile.", "The destination or the data permissions changed: the next message opens a new conversation. The earlier history can still be consulted.");
 
     public static string Key(LlmProfileConfig profile)
     {
@@ -45,6 +46,6 @@ public static class ConversationPolicy
     public static bool Matches(ConversationHistory conversation, LlmProfileConfig profile) =>
         conversation.ProfileId == profile.Id && conversation.PolicyKey == Key(profile);
 
-    public static ConversationHistory Create(LlmProfileConfig profile, string title = "Nuova conversazione") =>
-        new() { ProfileId = profile.Id, PolicyKey = Key(profile), Title = title };
+    public static ConversationHistory Create(LlmProfileConfig profile, string? title = null) =>
+        new() { ProfileId = profile.Id, PolicyKey = Key(profile), Title = title ?? L.T("Nuova conversazione", "New conversation") };
 }

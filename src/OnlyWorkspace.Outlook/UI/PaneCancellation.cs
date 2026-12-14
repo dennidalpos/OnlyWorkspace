@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Infrastructure.Logging;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -12,9 +13,9 @@ namespace OnlyWorkspace.Outlook.UI;
 /// </summary>
 internal static class PaneCancellation
 {
-    public const string Stopped = "Operazione interrotta.";
-    public const string PreviewDeclined = "Invio annullato: nessun dato inviato.";
-    public const string PreviewDeclinedAfterCloud = "Invio annullato: questa richiesta non è stata inviata.";
+    public static string Stopped => L.T("Operazione interrotta.", "Operation stopped.");
+    public static string PreviewDeclined => L.T("Invio annullato: nessun dato inviato.", "Sending cancelled: no data sent.");
+    public static string PreviewDeclinedAfterCloud => L.T("Invio annullato: questa richiesta non è stata inviata.", "Sending cancelled: this request was not sent.");
 
     /// <summary>True for a Stop of this turn or for a send declined in the masking preview.</summary>
     public static bool IsStop(OperationCanceledException ex, CancellationToken ct) =>
@@ -26,9 +27,12 @@ internal static class PaneCancellation
     /// The terminal message of a stopped turn. A declined preview carries <c>previewDeclined</c> so the page can say whether an
     /// earlier request of the same turn already reached the cloud: then it shows <c>afterCloud</c> instead of <c>message</c>.
     /// </summary>
-    public static object Terminal(OperationCanceledException ex, string op, string stopped = Stopped,
-        string declined = PreviewDeclined, string afterCloud = PreviewDeclinedAfterCloud)
+    public static object Terminal(OperationCanceledException ex, string op, string? stopped = null,
+        string? declined = null, string? afterCloud = null)
     {
+        stopped ??= Stopped;
+        declined ??= PreviewDeclined;
+        afterCloud ??= PreviewDeclinedAfterCloud;
         if (!IsPreviewDeclined(ex)) return new { type = "stream_cancelled", message = stopped };
         OnlyWorkspaceLog.Logger.Information("{Op}: send declined in the masking preview", op);
         return new { type = "stream_cancelled", message = declined, previewDeclined = true, afterCloud };

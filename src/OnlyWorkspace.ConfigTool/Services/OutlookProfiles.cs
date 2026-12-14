@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Win32;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Services;
 
@@ -45,9 +46,9 @@ internal sealed class OutlookProfiles
 
     /// <summary>The line of the setup wizard: the profile the archive will follow, or why there is none yet.</summary>
     public string Describe() =>
-        Default != null ? $"Profilo Outlook: {Default}." + (Names.Count > 1 ? $" Altri profili: {string.Join(", ", Names.Skip(1))}." : string.Empty)
-        : Names.Count > 0 ? $"Profili Outlook: {string.Join(", ", Names)}. Outlook chiede quale usare all'avvio."
+        Default != null ? L.T($"Profilo Outlook: {Default}.", $"Outlook profile: {Default}.") + (Names.Count > 1 ? $" Altri profili: {string.Join(", ", Names.Skip(1))}." : string.Empty)
+        : Names.Count > 0 ? L.T($"Profili Outlook: {string.Join(", ", Names)}. Outlook chiede quale usare all'avvio.", $"Outlook profiles: {string.Join(", ", Names)}. Outlook asks which one to use at start.")
         : NotConfigured;
 
-    public const string NotConfigured = "Outlook non è ancora stato configurato per questo utente: aprilo una volta e aggiungi l'account di posta.";
+    public static string NotConfigured => L.T("Outlook non è ancora stato configurato per questo utente: aprilo una volta e aggiungi l'account di posta.", "Outlook has not been set up for this user yet: open it once and add the mail account.");
 }

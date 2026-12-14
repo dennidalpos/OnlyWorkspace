@@ -3,6 +3,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
 using OnlyWorkspace.Infrastructure.Configuration;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Services;
 
@@ -38,7 +39,7 @@ public sealed class AdminPasswordService
 
     public static byte[] CreateRecord(string password)
     {
-        if (password.Length < MinLength) throw new ArgumentException("La password deve contenere almeno " + MinLength + " caratteri.");
+        if (password.Length < MinLength) throw new ArgumentException(L.T("La password deve contenere almeno ", "The password must contain at least ") + MinLength + " caratteri.");
         var salt = new byte[16];
         using (var random = RandomNumberGenerator.Create()) random.GetBytes(salt);
         return JsonSerializer.SerializeToUtf8Bytes(new Verifier
@@ -63,10 +64,10 @@ public sealed class AdminPasswordService
 
     private static Verifier Read(byte[] bytes)
     {
-        var record = JsonSerializer.Deserialize<Verifier>(bytes) ?? throw new InvalidDataException("Verificatore password non leggibile.");
+        var record = JsonSerializer.Deserialize<Verifier>(bytes) ?? throw new InvalidDataException(L.T("Verificatore password non leggibile.", "Password verifier not readable."));
         if (record.Version != 1 || record.Iterations < 100000 || record.Iterations > 2000000 ||
             Convert.FromBase64String(record.Salt).Length != 16 || Convert.FromBase64String(record.Hash).Length != 32)
-            throw new InvalidDataException("Verificatore password non valido.");
+            throw new InvalidDataException(L.T("Verificatore password non valido.", "Password verifier not valid."));
         return record;
     }
 

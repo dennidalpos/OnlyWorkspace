@@ -10,6 +10,7 @@ using OnlyWorkspace.Core.Context;
 using OnlyWorkspace.Core.Agents;
 using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Llm;
 
@@ -54,7 +55,7 @@ public sealed class OllamaClient : ILlmClient, IReasoningObserver, IDisposable
 
             if (!hasModel && models.Count > 0)
             {
-                return LlmHealthResult.ModelMissing("ollama", models, $"Server raggiungibile, ma il modello configurato '{_profile.Model}' non è installato.");
+                return LlmHealthResult.ModelMissing("ollama", models, L.T($"Server raggiungibile, ma il modello configurato '{_profile.Model}' non è installato.", $"Server reachable, but the configured model '{_profile.Model}' is not installed."));
             }
 
             return LlmHealthResult.Success("ollama", models);
@@ -175,7 +176,7 @@ public sealed class OllamaClient : ILlmClient, IReasoningObserver, IDisposable
             var streamError = doc.RootElement.Str("error");
             if (streamError != null)
             {
-                throw new HttpRequestException($"Ollama ha interrotto la risposta: {streamError}");
+                throw new HttpRequestException(L.T($"Ollama ha interrotto la risposta: {streamError}", $"Ollama interrupted the answer: {streamError}"));
             }
 
             // Thinking models stream "thinking" before the answer when the profile allows it: observed, never shown.
@@ -208,7 +209,7 @@ public sealed class OllamaClient : ILlmClient, IReasoningObserver, IDisposable
                 yield break;
             }
         }
-        throw new HttpRequestException("Ollama ha interrotto il flusso prima della conferma di completamento.");
+        throw new HttpRequestException(L.T("Ollama ha interrotto il flusso prima della conferma di completamento.", "Ollama stopped the stream before confirming completion."));
     }
 
     public async Task<string> CompleteStructuredAsync(
@@ -220,7 +221,7 @@ public sealed class OllamaClient : ILlmClient, IReasoningObserver, IDisposable
         LastCompletion = null;
         var text = new StringBuilder();
         await foreach (var chunk in ReadChatAsync(messages, SchemaOrJson(jsonSchema), cancellationToken).ConfigureAwait(false)) { text.Append(chunk); StructuredProgress.Report(chunk); }
-        if (text.Length == 0) throw new HttpRequestException("Ollama non ha restituito una risposta strutturata.");
+        if (text.Length == 0) throw new HttpRequestException(L.T("Ollama non ha restituito una risposta strutturata.", "Ollama did not return a structured answer."));
         return LlmHttp.StripCodeFence(text.ToString());
     }
 

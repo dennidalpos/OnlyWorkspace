@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using OnlyWorkspace.ConfigTool.Services;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Infrastructure.Llm;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -20,13 +21,13 @@ public sealed class SetupWizardForm : Form
 {
 
     private readonly List<Control> _steps = new();
-    private readonly string[] _titles = { "Cosa fa OnlyWorkspace", "Modello IA", "Archivio delle email", "Avvio e Outlook", "Riepilogo" };
+    private readonly string[] _titles = { L.T("Cosa fa OnlyWorkspace", "What OnlyWorkspace does"), L.T("Modello IA", "AI model"), L.T("Archivio delle email", "Email archive"), L.T("Avvio e Outlook", "Start and Outlook"), L.T("Riepilogo", "Summary") };
     private int _step;
 
     private readonly SelectableLabel _lblHeader = Ui.SetFont(new SelectableLabel { Dock = DockStyle.Top, Height = 34 }, 12F, family: "Segoe UI Semibold");
-    private readonly FlatButton _btnBack = Metrics.DialogButton(new FlatButton { Text = "Indietro" });
-    private readonly FlatButton _btnNext = Metrics.DialogButton(new FlatButton { Text = "Avanti", Kind = ButtonKind.Primary });
-    private readonly FlatButton _btnCancel = Metrics.DialogButton(new FlatButton { Text = "Chiudi senza applicare" });
+    private readonly FlatButton _btnBack = Metrics.DialogButton(new FlatButton { Text = L.T("Indietro", "Back") });
+    private readonly FlatButton _btnNext = Metrics.DialogButton(new FlatButton { Text = L.T("Avanti", "Next"), Kind = ButtonKind.Primary });
+    private readonly FlatButton _btnCancel = Metrics.DialogButton(new FlatButton { Text = L.T("Chiudi senza applicare", "Close without applying") });
 
     private readonly ThemedComboBox _cmbProvider = new() { Width = 420 };
     private readonly ThemedComboBox _cmbPreset = new() { Width = 420, DropDownStyle = ComboBoxStyle.DropDownList };
@@ -36,21 +37,21 @@ public sealed class SetupWizardForm : Form
     private readonly ThemedTextBox _txtModel = new() { Width = 260 };
     private readonly FlatButton _btnDetect = Metrics.CompactButton(new FlatButton { Text = DetectText });
     private readonly ThemedTextBox _txtKey = new() { Width = 420, UseSystemPasswordChar = true };
-    private readonly SelectableLabel _lblKey = new() { Text = "Chiave API:", AutoSize = true };
+    private readonly SelectableLabel _lblKey = new() { Text = L.T("Chiave API:", "API key:"), AutoSize = true };
     private readonly SelectableLabel _lblTest = new() { AutoSize = true, MaximumSize = new Size(Metrics.TextWidthDialog, 0) };
     private readonly SelectableLabel _lblModelNote = new() { AutoSize = true, MaximumSize = new Size(Metrics.TextWidthDialog, 0) };
-    private readonly ThemedCheckBox _chkArchive = new() { Text = "Consenti l'archivio locale delle email su questo PC", AutoSize = true, Checked = true };
-    private readonly ThemedCheckBox _chkAttachments = new() { Text = "Conserva e rendi cercabile il testo degli allegati leggibili", AutoSize = true, Checked = true };
-    private readonly ThemedCheckBox _chkAutostart = new() { Text = "Avvia OnlyWorkspace all'accesso a Windows (consigliato)", AutoSize = true, Checked = true };
+    private readonly ThemedCheckBox _chkArchive = new() { Text = L.T("Consenti l'archivio locale delle email su questo PC", "Allow the local email archive on this PC"), AutoSize = true, Checked = true };
+    private readonly ThemedCheckBox _chkAttachments = new() { Text = L.T("Conserva e rendi cercabile il testo degli allegati leggibili", "Keep the text of readable attachments and make it searchable"), AutoSize = true, Checked = true };
+    private readonly ThemedCheckBox _chkAutostart = new() { Text = L.T("Avvia OnlyWorkspace all'accesso a Windows (consigliato)", "Start OnlyWorkspace when signing in to Windows (recommended)"), AutoSize = true, Checked = true };
     private readonly SelectableLabel _lblAddin = new() { AutoSize = true, MaximumSize = new Size(Metrics.TextWidthDialog, 0) };
     private readonly SelectableLabel _lblOutlook = new() { AutoSize = true, MaximumSize = new Size(Metrics.TextWidthDialog, 0), Margin = new Padding(0, 12, 0, 0) };
-    private readonly FlatButton _btnRepair = Metrics.CommandButton(new FlatButton { Text = "Ripara add-in" });
+    private readonly FlatButton _btnRepair = Metrics.CommandButton(new FlatButton { Text = L.T("Ripara add-in", "Repair add-in") });
     private readonly SelectableLabel _lblSummary = new() { AutoSize = true, MaximumSize = new Size(Metrics.TextWidthDialog, 0) };
     private readonly ToolTip _tips = new() { AutoPopDelay = 20000, InitialDelay = 400, ReshowDelay = 100 };
 
     private InteractiveRequest? _connectionCheck;
 
-    private const string DetectText = "Scegli modello…";
+    private static string DetectText => L.T("Scegli modello…", "Choose model…");
 
     /// <summary>Source of the «Profilo Outlook» line; tests replace the registry.</summary>
     internal Func<OutlookProfiles> ReadOutlookProfiles = () => OutlookProfiles.Read();
@@ -71,7 +72,7 @@ public sealed class SetupWizardForm : Form
         Profile = Copy(profile);
         ProviderCompatibility.Normalize(Profile);
         Secret = secret;
-        Text = "Configurazione guidata di OnlyWorkspace";
+        Text = L.T("Configurazione guidata di OnlyWorkspace", "OnlyWorkspace guided setup");
         Font = new Font("Segoe UI", 9F);
         ClientSize = new Size(640, 470);
         MinimumSize = Metrics.WizardWindowMin;
@@ -81,12 +82,12 @@ public sealed class SetupWizardForm : Form
         Icon = AppIconHelper.GetAppIcon();
 
         _steps.Add(Page(
-            Note("Aggiunge a Outlook classico la scheda OnlyWorkspace e un riquadro laterale con sintesi, bozze, verifica di sicurezza e ricerca.",
-                "OnlyWorkspace aggiunge a Outlook classico una scheda e un riquadro laterale: sintesi, bozze di risposta, verifica di sicurezza, attività e appuntamenti, estrazione di dati, ricerca e analisi della posta con un modello IA."),
-            Note("Le bozze si aprono in Outlook da rivedere: non viene inviata nessuna email da sola.",
-                "Le bozze si aprono in Outlook da rivedere: OnlyWorkspace non invia email. I profili IA e Web Search determinano quali dati possono uscire dal PC; gli invii esterni richiedono l'informativa accettata in Privacy e dati."),
-            Note("Imposta modello IA, archivio e avvio automatico; ogni scelta si cambia poi nella Configurazione.",
-                "Imposta per tutti gli utenti del PC il modello IA e l'autorizzazione dell'archivio (%ProgramData%\\OnlyWorkspace\\config.json e secrets.bin, chiavi cifrate; il salvataggio può chiedere l'autorizzazione di amministratore) e, per l'utente corrente, avvio automatico e caricamento dell'add-in. Ogni scelta si cambia poi nella Configurazione.")));
+            Note(L.T("Aggiunge a Outlook classico la scheda OnlyWorkspace e un riquadro laterale con sintesi, bozze, verifica di sicurezza e ricerca.", "Adds to classic Outlook the OnlyWorkspace tab and a side pane with summaries, drafts, security check and search."),
+                L.T("OnlyWorkspace aggiunge a Outlook classico una scheda e un riquadro laterale: sintesi, bozze di risposta, verifica di sicurezza, attività e appuntamenti, estrazione di dati, ricerca e analisi della posta con un modello IA.", "OnlyWorkspace adds to classic Outlook a tab and a side pane: summaries, reply drafts, security check, tasks and appointments, data extraction, mail search and analysis with an AI model.")),
+            Note(L.T("Le bozze si aprono in Outlook da rivedere: non viene inviata nessuna email da sola.", "Drafts open in Outlook to be reviewed: no email is ever sent by itself."),
+                L.T("Le bozze si aprono in Outlook da rivedere: OnlyWorkspace non invia email. I profili IA e Web Search determinano quali dati possono uscire dal PC; gli invii esterni richiedono l'informativa accettata in Privacy e dati.", "Drafts open in Outlook to be reviewed: OnlyWorkspace does not send emails. The AI profiles and Web Search decide which data can leave the PC; external requests need the notice accepted in Privacy and data.")),
+            Note(L.T("Imposta modello IA, archivio e avvio automatico; ogni scelta si cambia poi nella Configurazione.", "Sets AI model, archive and automatic start; each choice can be changed later in the Configuration."),
+                L.T("Imposta per tutti gli utenti del PC il modello IA e l'autorizzazione dell'archivio (%ProgramData%\\OnlyWorkspace\\config.json e secrets.bin, chiavi cifrate; il salvataggio può chiedere l'autorizzazione di amministratore) e, per l'utente corrente, avvio automatico e caricamento dell'add-in. Ogni scelta si cambia poi nella Configurazione.", "Sets for every user of the PC the AI model and the archive authorization (%ProgramData%\\OnlyWorkspace\\config.json and secrets.bin, encrypted keys; saving may ask for administrator authorization) and, for the current user, automatic start and add-in loading. Each choice can be changed later in the Configuration."))));
 
         _cmbProvider.Items.AddRange(ProviderCatalog.All.Cast<object>().ToArray());
         _cmbProvider.SelectedItem = ProviderCatalog.Get(Profile.Type);
@@ -97,7 +98,7 @@ public sealed class SetupWizardForm : Form
         _txtEndpoint.Text = Profile.BaseUrl;
         _txtModel.Text = Profile.Model;
         _txtKey.Text = secret ?? string.Empty;
-        var test = Metrics.CommandButton(new FlatButton { Text = "Verifica connessione" });
+        var test = Metrics.CommandButton(new FlatButton { Text = L.T("Verifica connessione", "Check connection") });
         test.Click += async (_, _) => await TestAsync(test);
         _btnDetect.Click += async (_, _) => await DetectAsync();
         var model = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
@@ -109,36 +110,36 @@ public sealed class SetupWizardForm : Form
         _cmbPreset.Items.AddRange(CloudProviderPresets.All.Cast<object>().ToArray());
         _cmbPreset.SelectedItem = CloudProviderPresets.Match(Profile.BaseUrl) ?? (object)PresetNone;
         _cmbPreset.SelectedIndexChanged += (_, _) => OnPresetChanged();
-        _presetRow = Row("Preset cloud:", _cmbPreset);
+        _presetRow = Row(L.T("Preset cloud:", "Cloud preset:"), _cmbPreset);
         _steps.Add(Page(
             _lblLocalAi,
-            Row("Servizio:", _cmbProvider),
+            Row(L.T("Servizio:", "Service:"), _cmbProvider),
             _presetRow,
-            Row("Indirizzo (endpoint):", new InputFrame(_txtEndpoint)),
+            Row(L.T("Indirizzo (endpoint):", "Address (endpoint):"), new InputFrame(_txtEndpoint)),
             Row(_lblKey, new InputFrame(_txtKey)),
-            Row("Modello:", model),
+            Row(L.T("Modello:", "Model:"), model),
             test, _lblTest, _lblModelNote));
 
         _chkArchive.CheckedChanged += (_, _) => _chkAttachments.Enabled = _chkArchive.Checked;
         _chkArchive.Checked = archiveEnabled;
         _chkAttachments.Checked = indexAttachments;
         _steps.Add(Page(
-            Note("Rende cercabile la posta delle cassette consentite, anche a Outlook chiuso.",
-                "L'archivio rende cercabile la posta delle cassette consentite, anche a Outlook chiuso, e alimenta Ricostruisci la pratica."),
+            Note(L.T("Rende cercabile la posta delle cassette consentite, anche a Outlook chiuso.", "Makes the mail of the allowed mailboxes searchable, even with Outlook closed."),
+                L.T("L'archivio rende cercabile la posta delle cassette consentite, anche a Outlook chiuso, e alimenta Ricostruisci la pratica.", "The archive makes the mail of the allowed mailboxes searchable, even with Outlook closed, and feeds Rebuild the case.")),
             _chkArchive, _chkAttachments,
-            Note("Il database è cifrato e resta su questo PC; i file allegati originali non vengono archiviati.",
-                "Il database cifrato in %LOCALAPPDATA%\\OnlyWorkspace\\archive conserva intestazioni, corpo integrale acquisito e, se abilitato, testo degli allegati leggibili; la ricerca usa tutto il testo, l'anteprima i primi 255 caratteri. I file allegati originali non vengono archiviati."),
-            Note("Raccolta e ricerca sono locali e non usano modelli IA.",
-                "La raccolta e la ricerca sono locali e non usano modelli IA. Le azioni di analisi seguono il livello di esposizione del profilo e l'informativa accettata."),
-            Note("Vale per ogni utente su tutte le cassette aperte; ognuno può restringerlo in Configurazione.",
-                "Si attiva per ogni utente su tutte le cassette aperte, anche quelle aggiunte dopo; si restringe o si spegne in Configurazione → Archivio email → Le mie cassette. La raccolta richiede Outlook aperto e PC inattivo.")));
+            Note(L.T("Il database è cifrato e resta su questo PC; i file allegati originali non vengono archiviati.", "The database is encrypted and stays on this PC; the original attached files are not archived."),
+                L.T("Il database cifrato in %LOCALAPPDATA%\\OnlyWorkspace\\archive conserva intestazioni, corpo integrale acquisito e, se abilitato, testo degli allegati leggibili; la ricerca usa tutto il testo, l'anteprima i primi 255 caratteri. I file allegati originali non vengono archiviati.", "The encrypted database in %LOCALAPPDATA%\\OnlyWorkspace\\archive keeps headers, the full acquired body and, if enabled, the text of readable attachments; search uses the whole text, the preview the first 255 characters. The original attached files are not archived.")),
+            Note(L.T("Raccolta e ricerca sono locali e non usano modelli IA.", "Collection and search are local and use no AI models."),
+                L.T("La raccolta e la ricerca sono locali e non usano modelli IA. Le azioni di analisi seguono il livello di esposizione del profilo e l'informativa accettata.", "Collection and search are local and use no AI models. Analysis actions follow the profile's exposure level and the accepted notice.")),
+            Note(L.T("Vale per ogni utente su tutte le cassette aperte; ognuno può restringerlo in Configurazione.", "Applies to every user on every open mailbox; each user can narrow it in the Configuration."),
+                L.T("Si attiva per ogni utente su tutte le cassette aperte, anche quelle aggiunte dopo; si restringe o si spegne in Configurazione → Archivio email → Le mie cassette. La raccolta richiede Outlook aperto e PC inattivo.", "It turns on for every user on every open mailbox, those added later too; it can be narrowed or turned off in Configuration → Email archive → My mailboxes. Collection needs Outlook open and the PC idle."))));
 
         _chkAutostart.Checked = true;
         _btnRepair.Click += (_, _) => RepairAddin();
         _steps.Add(Page(
             _chkAutostart,
-            Note("All'accesso parte l'icona nell'area di notifica, che ospita l'archivio e gli avvisi di spazio.",
-                "All'accesso parte l'icona nell'area di notifica: ospita il motore dell'archivio, la ricerca a Outlook chiuso e gli avvisi di spazio. Scrive OnlyWorkspaceTray in HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run (solo utente corrente)."),
+            Note(L.T("All'accesso parte l'icona nell'area di notifica, che ospita l'archivio e gli avvisi di spazio.", "At sign-in the notification area icon starts, which hosts the archive and the space warnings."),
+                L.T("All'accesso parte l'icona nell'area di notifica: ospita il motore dell'archivio, la ricerca a Outlook chiuso e gli avvisi di spazio. Scrive OnlyWorkspaceTray in HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run (solo utente corrente).", "At sign-in the notification area icon starts: it hosts the archive engine, search with Outlook closed and the space warnings. Writes OnlyWorkspaceTray in HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run (current user only).")),
             Ui.SetFont(new SelectableLabel { Text = "Add-in in Outlook", AutoSize = true, Margin = new Padding(0, 12, 0, 2) }, 9F, family: "Segoe UI Semibold"),
             _lblAddin, _btnRepair, _lblOutlook));
 
@@ -146,20 +147,20 @@ public sealed class SetupWizardForm : Form
 
         foreach (var (control, tip) in new (Control, string)[]
         {
-            (_cmbPreset, "Compila l'indirizzo di un servizio compatibile OpenAI con dati dichiarati nell'UE dal fornitore (non è un'attestazione di conformità) e segna il profilo come cloud. Non invia nulla: i dati escono solo dopo lo sblocco nell'informativa (Privacy)."),
-            (_cmbProvider, "Sceglie il servizio IA; la destinazione dipende anche dall'indirizzo configurato. Su loopback e senza Web Search il testo resta su questo PC. Gli invii esterni richiedono l'informativa accettata in Privacy e dati. La scelta si applica al salvataggio."),
-            (_txtEndpoint, "Indirizzo a cui il modello riceve il testo. Per Ollama su questo PC è http://127.0.0.1:11434 (loopback); un indirizzo esterno richiede l'informativa accettata. Si applica al salvataggio."),
-            (_txtModel, "Nome del modello da usare, come lo chiama il servizio (per esempio qwen3.5:9b). «Scegli modello…» lo fa scegliere dall'elenco del servizio. Si può cambiare dopo in Profili IA."),
-            (_btnDetect, "Chiede al servizio, con indirizzo e chiave inseriti, l'elenco dei modelli disponibili e te li fa scegliere. Invia la chiave al servizio all'indirizzo scelto, anche prima dell'informativa; non invia dati di Outlook."),
-            (_txtKey, "Chiave fornita dal servizio cloud. Viene salvata cifrata su questo PC (secrets.bin), mai in chiaro. «Verifica connessione» e «Scegli modello…» la inviano al servizio all'indirizzo scelto."),
-            (test, "Prova indirizzo, chiave e modello con una richiesta di prova, senza dati di Outlook. Invia la chiave al servizio all'indirizzo scelto, anche prima dell'informativa. Senza modello mostra l'elenco da cui sceglierlo."),
-            (_chkArchive, "Consente a ogni utente di conservare intestazioni e corpo integrale acquisito nel proprio archivio cifrato, cercabile anche a Outlook chiuso. Richiede Applica e salva, con eventuale UAC."),
-            (_chkAttachments, "Conserva nell'archivio cifrato il testo degli allegati leggibili (PDF, Office, testo) per cercarlo; i file originali non vengono archiviati. Non autorizza da solo invii cloud. Richiede Applica e salva, con eventuale UAC."),
-            (_chkAutostart, "All'accesso a Windows parte l'icona OnlyWorkspace nell'area di notifica, necessaria all'archivio. Vale solo per il tuo utente."),
-            (_btnRepair, "Se Outlook ha disattivato l'add-in, lo riattiva per il tuo utente e chiede a Outlook di non disattivarlo più. Poi riavvia Outlook."),
-            (_btnBack, "Torna al passo precedente senza perdere le scelte."),
-            (_btnNext, "Passa al passo successivo; all'ultimo applica le scelte e le salva."),
-            (_btnCancel, "Chiude la procedura senza cambiare nulla.")
+            (_cmbPreset, L.T("Compila l'indirizzo di un servizio compatibile OpenAI con dati dichiarati nell'UE dal fornitore (non è un'attestazione di conformità) e segna il profilo come cloud. Non invia nulla: i dati escono solo dopo lo sblocco nell'informativa (Privacy).", "Fills in the address of an OpenAI compatible service with data declared in the EU by the supplier (not an attestation of compliance) and marks the profile as cloud. Sends nothing: data leaves only after unlocking in the notice (Privacy).")),
+            (_cmbProvider, L.T("Sceglie il servizio IA; la destinazione dipende anche dall'indirizzo configurato. Su loopback e senza Web Search il testo resta su questo PC. Gli invii esterni richiedono l'informativa accettata in Privacy e dati. La scelta si applica al salvataggio.", "Chooses the AI service; the destination also depends on the configured address. On loopback and without Web Search the text stays on this PC. External requests need the notice accepted in Privacy and data. The choice applies when saving.")),
+            (_txtEndpoint, L.T("Indirizzo a cui il modello riceve il testo. Per Ollama su questo PC è http://127.0.0.1:11434 (loopback); un indirizzo esterno richiede l'informativa accettata. Si applica al salvataggio.", "Address where the model receives the text. For Ollama on this PC it is http://127.0.0.1:11434 (loopback); an external address needs the accepted notice. Applies when saving.")),
+            (_txtModel, L.T("Nome del modello da usare, come lo chiama il servizio (per esempio qwen3.5:9b). «Scegli modello…» lo fa scegliere dall'elenco del servizio. Si può cambiare dopo in Profili IA.", "Name of the model to use, as the service calls it (for example qwen3.5:9b). «Choose model…» lets you choose it from the service's list. It can be changed later in AI profiles.")),
+            (_btnDetect, L.T("Chiede al servizio, con indirizzo e chiave inseriti, l'elenco dei modelli disponibili e te li fa scegliere. Invia la chiave al servizio all'indirizzo scelto, anche prima dell'informativa; non invia dati di Outlook.", "Asks the service, with the address and key entered, for the list of available models and lets you choose. Sends the key to the service at the chosen address, even before the notice; sends no Outlook data.")),
+            (_txtKey, L.T("Chiave fornita dal servizio cloud. Viene salvata cifrata su questo PC (secrets.bin), mai in chiaro. «Verifica connessione» e «Scegli modello…» la inviano al servizio all'indirizzo scelto.", "Key provided by the cloud service. It is saved encrypted on this PC (secrets.bin), never in clear. «Check connection» and «Choose model…» send it to the service at the chosen address.")),
+            (test, L.T("Prova indirizzo, chiave e modello con una richiesta di prova, senza dati di Outlook. Invia la chiave al servizio all'indirizzo scelto, anche prima dell'informativa. Senza modello mostra l'elenco da cui sceglierlo.", "Tests address, key and model with a test request, with no Outlook data. Sends the key to the service at the chosen address, even before the notice. Without a model it shows the list to choose from.")),
+            (_chkArchive, L.T("Consente a ogni utente di conservare intestazioni e corpo integrale acquisito nel proprio archivio cifrato, cercabile anche a Outlook chiuso. Richiede Applica e salva, con eventuale UAC.", "Lets every user keep headers and the full acquired body in their own encrypted archive, searchable even with Outlook closed. Needs Apply and save, with UAC if required.")),
+            (_chkAttachments, L.T("Conserva nell'archivio cifrato il testo degli allegati leggibili (PDF, Office, testo) per cercarlo; i file originali non vengono archiviati. Non autorizza da solo invii cloud. Richiede Applica e salva, con eventuale UAC.", "Keeps in the encrypted archive the text of readable attachments (PDF, Office, text) to search it; the original files are not archived. It does not by itself authorize cloud requests. Needs Apply and save, with UAC if required.")),
+            (_chkAutostart, L.T("All'accesso a Windows parte l'icona OnlyWorkspace nell'area di notifica, necessaria all'archivio. Vale solo per il tuo utente.", "At Windows sign-in the OnlyWorkspace icon starts in the notification area, needed by the archive. Applies only to your user.")),
+            (_btnRepair, L.T("Se Outlook ha disattivato l'add-in, lo riattiva per il tuo utente e chiede a Outlook di non disattivarlo più. Poi riavvia Outlook.", "If Outlook turned the add-in off, turns it on again for your user and asks Outlook not to turn it off again. Then restart Outlook.")),
+            (_btnBack, L.T("Torna al passo precedente senza perdere le scelte.", "Goes back to the previous step without losing the choices.")),
+            (_btnNext, L.T("Passa al passo successivo; all'ultimo applica le scelte e le salva.", "Goes to the next step; at the last one applies the choices and saves them.")),
+            (_btnCancel, L.T("Chiude la procedura senza cambiare nulla.", "Closes the wizard without changing anything."))
         })
             _tips.SetToolTip(control, tip);
 
@@ -266,7 +267,7 @@ public sealed class SetupWizardForm : Form
         bool local = await LocalAiProbe(CancellationToken.None).ConfigureAwait(true);
         if (IsDisposed) return;
         _lblLocalAi.Text = local ? string.Empty
-            : "Nessuna IA locale (Ollama) rilevata su questo PC. Per usare un servizio cloud scegli «Compatibile OpenAI» e un preset: prima i servizi con dati dichiarati nell'UE. Nulla viene inviato prima dello sblocco nell'informativa (Privacy).";
+            : L.T("Nessuna IA locale (Ollama) rilevata su questo PC. Per usare un servizio cloud scegli «Compatibile OpenAI» e un preset: prima i servizi con dati dichiarati nell'UE. Nulla viene inviato prima dello sblocco nell'informativa (Privacy).", "No local AI (Ollama) detected on this PC. To use a cloud service choose «OpenAI compatible» and a preset: services with data declared in the EU first. Nothing is sent before unlocking in the notice (Privacy).");
         _lblLocalAi.Visible = !local;
     }
 
@@ -293,15 +294,15 @@ public sealed class SetupWizardForm : Form
             _lblTest.Text = string.Empty;
         }
         bool needsKey = caps.RequiresSecret;
-        _lblKey.Text = needsKey ? "Chiave API:" : "Token (facoltativo):";
+        _lblKey.Text = needsKey ? L.T("Chiave API:", "API key:") : L.T("Token (facoltativo):", "Token (optional):");
         _lblModelNote.Text = caps.IsExternal
-            ? "Cloud: le azioni IA inviano dati al servizio configurato, entro il livello di esposizione del profilo (parte da «1 · Minimo»: fatti locali con segnaposto). Puoi salvare il profilo cloud come predefinito; gli invii di posta restano bloccati fino all'autorizzazione in Privacy e dati. «Verifica connessione» e «Scegli modello…» invece inviano subito la chiave a questo servizio, senza dati di Outlook. La chiave è salvata cifrata in secrets.bin."
-            : "Il modello usa il server indicato. Su loopback (questo PC), senza Web Search, il testo resta sul PC. Un indirizzo esterno o Web Search possono inviare dati fuori dal PC e richiedono l'informativa accettata in Privacy e dati. Il servizio locale e il modello vanno installati a parte.";
+            ? L.T("Cloud: le azioni IA inviano dati al servizio configurato, entro il livello di esposizione del profilo (parte da «1 · Minimo»: fatti locali con segnaposto). Puoi salvare il profilo cloud come predefinito; gli invii di posta restano bloccati fino all'autorizzazione in Privacy e dati. «Verifica connessione» e «Scegli modello…» invece inviano subito la chiave a questo servizio, senza dati di Outlook. La chiave è salvata cifrata in secrets.bin.", "Cloud: AI actions send data to the configured service, within the profile's exposure level (it starts from «1 · Minimal»: local facts with placeholders). You can save the cloud profile as default; mail requests stay blocked until authorized in Privacy and data. «Check connection» and «Choose model…» instead send the key to this service at once, with no Outlook data. The key is saved encrypted in secrets.bin.")
+            : L.T("Il modello usa il server indicato. Su loopback (questo PC), senza Web Search, il testo resta sul PC. Un indirizzo esterno o Web Search possono inviare dati fuori dal PC e richiedono l'informativa accettata in Privacy e dati. Il servizio locale e il modello vanno installati a parte.", "The model uses the stated server. On loopback (this PC), without Web Search, the text stays on the PC. An external address or Web Search can send data outside the PC and need the notice accepted in Privacy and data. The local service and the model are installed separately.");
         _presetRow.Visible = caps.Type == ProviderCatalog.OpenAICompatible;
         if (caps.Type == ProviderCatalog.OpenAICompatible && _cmbPreset.SelectedItem is CloudProviderPreset chosen)
-            _lblModelNote.Text = $"{chosen.Name}: {chosen.RegionLabel} secondo il fornitore (non è un'attestazione di conformità); le azioni IA inviano dati a questo servizio entro il livello di esposizione del profilo. Documentazione: {chosen.DocsUrl}. " + _lblModelNote.Text;
+            _lblModelNote.Text = L.T($"{chosen.Name}: {chosen.RegionLabel} secondo il fornitore (non è un'attestazione di conformità); le azioni IA inviano dati a questo servizio entro il livello di esposizione del profilo. Documentazione: {chosen.DocsUrl}. ", $"{chosen.Name}: {chosen.RegionLabel} according to the supplier (not an attestation of compliance); AI actions send data to this service within the profile's exposure level. Documentation: {chosen.DocsUrl}. ") + _lblModelNote.Text;
         if (caps.Type == ProviderCatalog.OpenAICompatible)
-            _lblModelNote.Text = "Inserisci indirizzo e modello del servizio compatibile OpenAI. Ricerca web e lettura delle capacità specifiche non sono disponibili. " + _lblModelNote.Text;
+            _lblModelNote.Text = L.T("Inserisci indirizzo e modello del servizio compatibile OpenAI. Ricerca web e lettura delle capacità specifiche non sono disponibili. ", "Enter address and model of the OpenAI compatible service. Web search and reading specific capabilities are not available. ") + _lblModelNote.Text;
         if (!caps.LiveProven)
             _lblModelNote.Text = ProviderCapabilities.UntestedNote + " " + _lblModelNote.Text;
     }
@@ -335,8 +336,8 @@ public sealed class SetupWizardForm : Form
         using var run = new InteractiveRequest();
         _connectionCheck = run;
         string label = button.Text;
-        button.Text = "Annulla verifica";
-        _lblTest.Text = "Verifica in corso (massimo 10 secondi)…";
+        button.Text = L.T("Annulla verifica", "Cancel check");
+        _lblTest.Text = L.T("Verifica in corso (massimo 10 secondi)…", "Checking (at most 10 seconds)…");
         Theme.SetTone(_lblTest, Tone.Warning);
         try
         {
@@ -348,8 +349,8 @@ public sealed class SetupWizardForm : Form
                     var models = await client.ListModelsAsync(run.Token);
                     run.Token.ThrowIfCancellationRequested();
                     if (IsDisposed) return;
-                    _lblTest.Text = models.Count == 0 ? "Connessione riuscita, ma il servizio non elenca modelli: scrivi il nome del modello."
-                        : $"Connessione riuscita ({models.Count} modelli disponibili): scegli il modello dall'elenco.";
+                    _lblTest.Text = models.Count == 0 ? L.T("Connessione riuscita, ma il servizio non elenca modelli: scrivi il nome del modello.", "Connection succeeded, but the service lists no models: write the model name.")
+                        : L.T($"Connessione riuscita ({models.Count} modelli disponibili): scegli il modello dall'elenco.", $"Connection succeeded ({models.Count} models available): choose the model from the list.");
                     Theme.SetTone(_lblTest, Tone.Success);
                     if (models.Count > 0) ModelPicker.Show(_btnDetect, models, PickModel);
                 }
@@ -360,8 +361,8 @@ public sealed class SetupWizardForm : Form
                     if (IsDisposed) return;
                     bool modelFound = !health.IsModelMissing && (health.AvailableModels.Count == 0 || health.AvailableModels.Any(m => ModelMatches(p, m)));
                     _lblTest.Text = health.IsModelMissing ? MissingModelText(p, health.AvailableModels.Count)
-                        : !health.IsHealthy ? "Connessione non riuscita: " + health.ErrorMessage
-                        : modelFound ? $"Connessione riuscita ({health.AvailableModels.Count} modelli disponibili)."
+                        : !health.IsHealthy ? L.T("Connessione non riuscita: ", "Connection failed: ") + health.ErrorMessage
+                        : modelFound ? L.T($"Connessione riuscita ({health.AvailableModels.Count} modelli disponibili).", $"Connection succeeded ({health.AvailableModels.Count} models available).")
                         : MissingModelText(p, health.AvailableModels.Count);
                     Theme.SetTone(_lblTest, health.IsHealthy && modelFound ? Tone.Success : Tone.Danger);
                 }
@@ -370,7 +371,7 @@ public sealed class SetupWizardForm : Form
         }
         catch (OperationCanceledException)
         {
-            if (!IsDisposed) { _lblTest.Text = run.TimedOut ? "Tempo massimo di 10 secondi superato." : "Verifica annullata."; Theme.SetTone(_lblTest, Tone.Warning); }
+            if (!IsDisposed) { _lblTest.Text = run.TimedOut ? L.T("Tempo massimo di 10 secondi superato.", "Maximum time of 10 seconds exceeded.") : L.T("Verifica annullata.", "Check cancelled."); Theme.SetTone(_lblTest, Tone.Warning); }
         }
         catch (Exception ex)
         {
@@ -381,7 +382,7 @@ public sealed class SetupWizardForm : Form
     }
 
     private static string MissingModelText(LlmProfileConfig profile, int count) =>
-        $"Connessione riuscita, ma il modello «{profile.Model}» non è tra i {count} disponibili. Scegli un modello dall'elenco.";
+        L.T($"Connessione riuscita, ma il modello «{profile.Model}» non è tra i {count} disponibili. Scegli un modello dall'elenco.", $"Connection succeeded, but the model «{profile.Model}» is not among the {count} available. Choose a model from the list.");
 
     private static bool ModelMatches(LlmProfileConfig profile, string model)
     {
@@ -404,7 +405,7 @@ public sealed class SetupWizardForm : Form
     private bool KeyMissing()
     {
         if (!Caps.RequiresSecret || TypedSecret != null) return false;
-        CopyableMessageBox.Show(this, "Il servizio cloud scelto richiede una chiave API.", "Modello IA", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        CopyableMessageBox.Show(this, L.T("Il servizio cloud scelto richiede una chiave API.", "The chosen cloud service needs an API key."), L.T("Modello IA", "AI model"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         return true;
     }
 
@@ -413,7 +414,7 @@ public sealed class SetupWizardForm : Form
     {
         if (!_btnDetect.Enabled || KeyMissing()) return;
         _btnDetect.Enabled = false;
-        _btnDetect.Text = "Rilevamento…";
+        _btnDetect.Text = L.T("Rilevamento…", "Detecting…");
         try { await ModelPicker.PickAsync(_btnDetect, Edited(), TypedSecret, PickModel, ClientFactory); }
         finally
         {
@@ -447,11 +448,11 @@ public sealed class SetupWizardForm : Form
         {
             AddinRegistration.Repair();
             RefreshAddinState();
-            if (_btnRepair.Visible == false) _lblAddin.Text += " Riavvia Outlook per caricarlo.";
+            if (_btnRepair.Visible == false) _lblAddin.Text += L.T(" Riavvia Outlook per caricarlo.", " Restart Outlook to load it.");
         }
         catch (Exception ex)
         {
-            CopyableMessageBox.Show(this, "Riparazione non riuscita: " + ErrorText.For(ex), "Add-in Outlook", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            CopyableMessageBox.Show(this, L.T("Riparazione non riuscita: ", "Repair failed: ") + ErrorText.For(ex), "Add-in Outlook", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -484,9 +485,9 @@ public sealed class SetupWizardForm : Form
     {
         _step = Math.Max(0, Math.Min(_steps.Count - 1, index));
         Ui.ShowView(_steps[_step], _steps, _step);
-        _lblHeader.Text = $"Passo {_step + 1} di {_steps.Count} · {_titles[_step]}";
+        _lblHeader.Text = L.T($"Passo {_step + 1} di {_steps.Count} · {_titles[_step]}", $"Step {_step + 1} of {_steps.Count} · {_titles[_step]}");
         _btnBack.Enabled = _step > 0;
-        _btnNext.Text = _step == _steps.Count - 1 ? "Applica e salva" : "Avanti";
+        _btnNext.Text = _step == _steps.Count - 1 ? L.T("Applica e salva", "Apply and save") : L.T("Avanti", "Next");
         if (_step >= 3) RefreshOutlookProfile();
         if (_step == _steps.Count - 1) _lblSummary.Text = Summary();
     }
@@ -496,16 +497,16 @@ public sealed class SetupWizardForm : Form
         var p = Edited();
         return string.Join("\r\n\r\n", new[]
         {
-            $"Modello IA: {p.Model} su {p.BaseUrl} ({(p.IsExternal ? "cloud" : "locale")}).",
+            L.T($"Modello IA: {p.Model} su {p.BaseUrl} ({(p.IsExternal ? "cloud" : "locale")}).", $"AI model: {p.Model} on {p.BaseUrl} ({(p.IsExternal ? "cloud" : "local")})."),
             ArchiveEnabled
-                ? "Archivio: consentito, con intestazioni e corpo integrale acquisito" + (IndexAttachments ? ", con il testo degli allegati." : ", senza il testo degli allegati.") + " Database cifrato per utente, su tutte le cassette aperte; file allegati originali non archiviati."
-                : "Archivio: non consentito; si può abilitare in seguito in Configurazione → Archivio email.",
-            "Gli invii esterni delle azioni IA e di Web Search richiedono l'informativa accettata.",
-            "Avvio con Windows: " + (_chkAutostart.Checked ? "sì, per l'utente corrente." : "no."),
+                ? L.T("Archivio: consentito, con intestazioni e corpo integrale acquisito", "Archive: allowed, with headers and the full acquired body") + (IndexAttachments ? L.T(", con il testo degli allegati.", ", with the attachment text.") : L.T(", senza il testo degli allegati.", ", without the attachment text.")) + L.T(" Database cifrato per utente, su tutte le cassette aperte; file allegati originali non archiviati.", " Database encrypted per user, on every open mailbox; original attached files not archived.")
+                : L.T("Archivio: non consentito; si può abilitare in seguito in Configurazione → Archivio email.", "Archive: not allowed; it can be enabled later in Configuration → Email archive."),
+            L.T("Gli invii esterni delle azioni IA e di Web Search richiedono l'informativa accettata.", "External requests of AI actions and Web Search need the accepted notice."),
+            L.T("Avvio con Windows: ", "Start with Windows: ") + (_chkAutostart.Checked ? L.T("sì, per l'utente corrente.", "yes, for the current user.") : "no."),
             // Already a sentence about the add-in: a prefix would repeat it («Add-in: Add-in registrato…»).
             _lblAddin.Text,
             _lblOutlook.Text,
-            "«Applica e salva» scrive config.json e secrets.bin (può comparire la richiesta di autorizzazione di amministratore). Poi apri Outlook: nella scheda OnlyWorkspace usa «Riquadro»."
+            L.T("«Applica e salva» scrive config.json e secrets.bin (può comparire la richiesta di autorizzazione di amministratore). Poi apri Outlook: nella scheda OnlyWorkspace usa «Riquadro».", "«Apply and save» writes config.json and secrets.bin (the administrator authorization prompt may appear). Then open Outlook: in the OnlyWorkspace tab use «Pane».")
         });
     }
 

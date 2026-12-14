@@ -8,6 +8,7 @@ using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Infrastructure.Archive;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Outlook.Services;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -30,7 +31,7 @@ public partial class TaskPaneCoordinator
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Warning(ex, "Archive light status failed");
-            if (!_isDisposed) _control.PostMessage(new { type = "archive_light", light = StatusLight.Error, label = "errori", reason = "Stato archivio non disponibile. Riprova; se il problema continua, consulta il log." });
+            if (!_isDisposed) _control.PostMessage(new { type = "archive_light", light = StatusLight.Error, label = L.T("errori", "errors"), reason = L.T("Stato archivio non disponibile. Riprova; se il problema continua, consulta il log.", "Archive status not available. Try again; if the problem persists, check the log.") });
         }
     }
 
@@ -53,7 +54,7 @@ public partial class TaskPaneCoordinator
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Warning(ex, "Failed to read the archive status");
-            if (!_isDisposed) _control.PostMessage(new { type = "archive_status_error", message = "Stato archivio non disponibile. Riprova; se il problema continua, consulta il log." });
+            if (!_isDisposed) _control.PostMessage(new { type = "archive_status_error", message = L.T("Stato archivio non disponibile. Riprova; se il problema continua, consulta il log.", "Archive status not available. Try again; if the problem persists, check the log.") });
         }
     }
 
@@ -70,7 +71,7 @@ public partial class TaskPaneCoordinator
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Error(ex, "Archive command {Command} failed", type);
-            Toast("Operazione sull'archivio non riuscita. Riprova; se il problema continua, consulta il log.", "error");
+            Toast(L.T("Operazione sull'archivio non riuscita. Riprova; se il problema continua, consulta il log.", "Archive operation failed. Try again; if the problem persists, check the log."), "error");
         }
         await SendArchiveStatusAsync();
     }
@@ -81,7 +82,7 @@ public partial class TaskPaneCoordinator
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Warning(ex, "Archive pane operation failed");
-            if (!_isDisposed) Toast("Archivio non disponibile. Riprova; se il problema continua, consulta il log.", "error");
+            if (!_isDisposed) Toast(L.T("Archivio non disponibile. Riprova; se il problema continua, consulta il log.", "Archive not available. Try again; if the problem persists, check the log."), "error");
         }
     }
 
@@ -93,13 +94,13 @@ public partial class TaskPaneCoordinator
             if (string.IsNullOrEmpty(entryId) || !_dataService.DisplayEmail(entryId!, GetString(message, "storeId")))
             {
                 if (CurrentArchive is { } missingIndexer) await missingIndexer.ReportMissingAsync();
-                Toast("L'email non è più dove l'archivio l'aveva trovata (spostata o eliminata): l'archivio la cerca di nuovo nei prossimi momenti liberi.", "error");
+                Toast(L.T("L'email non è più dove l'archivio l'aveva trovata (spostata o eliminata): l'archivio la cerca di nuovo nei prossimi momenti liberi.", "The email is no longer where the archive found it (moved or deleted): the archive looks for it again in the next idle moments."), "error");
             }
         }
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Error(ex, "Opening an archived email failed");
-            Toast("Apertura dell'email non riuscita. Verifica che Outlook sia disponibile e riprova.", "error");
+            Toast(L.T("Apertura dell'email non riuscita. Verifica che Outlook sia disponibile e riprova.", "Opening the email failed. Check that Outlook is available and try again."), "error");
         }
     }
 }

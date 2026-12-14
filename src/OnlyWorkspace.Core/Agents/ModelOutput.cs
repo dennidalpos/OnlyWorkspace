@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Agents;
 
@@ -15,7 +16,7 @@ public sealed class InvalidModelOutputException : Exception
 
 public static class ModelOutput
 {
-    public const string TruncatedMessage = "Risposta IA incompleta: limite di output del modello raggiunto.";
+    public static string TruncatedMessage => L.T("Risposta IA incompleta: limite di output del modello raggiunto.", "Incomplete AI answer: the model's output limit was reached.");
 
     public static void EnsureComplete(LlmCompletion? completion)
     {
@@ -34,19 +35,19 @@ public static class ModelOutput
     {
         var json = text ?? string.Empty;
         int start = json.IndexOf('{'), end = json.LastIndexOf('}');
-        if (start < 0 || end <= start) throw Invalid("nessun oggetto JSON");
+        if (start < 0 || end <= start) throw Invalid(L.T("nessun oggetto JSON", "no JSON object"));
         JsonDocument doc;
         try { doc = JsonDocument.Parse(json.Substring(start, end - start + 1)); }
-        catch (JsonException ex) { throw Invalid("JSON non valido", ex); }
+        catch (JsonException ex) { throw Invalid(L.T("JSON non valido", "invalid JSON"), ex); }
         if (doc.RootElement.ValueKind != JsonValueKind.Object ||
             !doc.RootElement.TryGetProperty(required, out var value) || value.ValueKind != JsonValueKind.Array)
         {
             doc.Dispose();
-            throw Invalid($"manca l'elenco «{required}»");
+            throw Invalid(L.T($"manca l'elenco «{required}»", $"the list «{required}» is missing"));
         }
         return doc;
     }
 
     private static InvalidModelOutputException Invalid(string detail, Exception? inner = null) =>
-        new("Risposta IA non valida: " + detail + ".", inner);
+        new(L.T("Risposta IA non valida: ", "Invalid AI answer: ") + detail + ".", inner);
 }

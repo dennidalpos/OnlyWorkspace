@@ -8,6 +8,7 @@ using OnlyWorkspace.Core.Agents;
 using OnlyWorkspace.Infrastructure.Archive;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Outlook.Services;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -85,7 +86,7 @@ public partial class TaskPaneCoordinator
                     possible = Array.Empty<object>(),
                     coverage = Array.Empty<object>(),
                     refused = ex is FlowRefusedException || ex is ReconstructionUnavailableException
-                        ? ex.Message : "La pratica non può essere ricostruita. Riprova; se il problema continua, consulta il log."
+                        ? ex.Message : L.T("La pratica non può essere ricostruita. Riprova; se il problema continua, consulta il log.", "The case cannot be rebuilt. Try again; if the problem persists, check the log.")
                 });
         }
     }
@@ -149,8 +150,8 @@ public partial class TaskPaneCoordinator
     internal sealed class FlowRefusedException : InvalidOperationException
     {
         public FlowRefusedException(bool archiveOff) : base(archiveOff
-            ? "Archivio spento o non disponibile: la pratica non può essere ricostruita."
-            : "Questa cassetta è esclusa dall'archivio: la pratica non può essere ricostruita.")
+            ? L.T("Archivio spento o non disponibile: la pratica non può essere ricostruita.", "Archive off or not available: the case cannot be rebuilt.")
+            : L.T("Questa cassetta è esclusa dall'archivio: la pratica non può essere ricostruita.", "This mailbox is excluded from the archive: the case cannot be rebuilt."))
         { ArchiveOff = archiveOff; }
 
         public bool ArchiveOff { get; }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Archive;
 
@@ -67,18 +68,18 @@ public static class ChatMailDigest
         if (items.Count == 0) return string.Empty;
         bool oneDay = items.Select(i => (i.Sent ?? i.Received).Date).Distinct().Count() == 1;
         var sb = new StringBuilder();
-        sb.Append(items.Count == 1 ? "**1 email**" : $"**{items.Count} email**")
-          .Append(oneDay ? " del " + (items[0].Sent ?? items[0].Received).ToString("dd/MM/yyyy", Italian) : string.Empty).Append("\n\n");
-        sb.Append("| Ora | Da | Oggetto | Sintesi |\n|---|---|---|---|\n");
+        sb.Append(items.Count == 1 ? "**1 email**" : L.T($"**{items.Count} email**", $"**{items.Count} emails**"))
+          .Append(oneDay ? L.T(" del ", " of ") + (items[0].Sent ?? items[0].Received).ToString("dd/MM/yyyy", L.Culture) : string.Empty).Append("\n\n");
+        sb.Append(L.T("| Ora | Da | Oggetto | Sintesi |\n|---|---|---|---|\n", "| Time | From | Subject | Summary |\n|---|---|---|---|\n"));
         foreach (var item in items)
         {
-            sb.Append("| ").Append((item.Sent ?? item.Received).ToString(oneDay ? "HH:mm" : "dd/MM HH:mm", Italian))
+            sb.Append("| ").Append((item.Sent ?? item.Received).ToString(oneDay ? "HH:mm" : "dd/MM HH:mm", L.Culture))
               .Append(" | ").Append(Cell(item.Sender))
-              .Append(" | ").Append(Cell(item.Subject.Length > 0 ? item.Subject : "(senza oggetto)") + (item.HasAttachments ? " (con allegati)" : string.Empty) + (item.OutsideFilters ? " (correlata fuori filtro)" : string.Empty))
+              .Append(" | ").Append(Cell(item.Subject.Length > 0 ? item.Subject : L.T("(senza oggetto)", "(no subject)")) + (item.HasAttachments ? L.T(" (con allegati)", " (with attachments)") : string.Empty) + (item.OutsideFilters ? L.T(" (correlata fuori filtro)", " (related, outside the filter)") : string.Empty))
               .Append(" | ").Append(Cell(Summary(item)))
               .Append(" |\n");
         }
-        if (more > 0) sb.Append('\n').Append(more == 1 ? "Un'altra email non è in elenco." : $"Altre {more} email non sono in elenco.").Append('\n');
+        if (more > 0) sb.Append('\n').Append(more == 1 ? L.T("Un'altra email non è in elenco.", "One more email is not in the list.") : L.T($"Altre {more} email non sono in elenco.", $"{more} more emails are not in the list.")).Append('\n');
         return sb.ToString();
     }
 

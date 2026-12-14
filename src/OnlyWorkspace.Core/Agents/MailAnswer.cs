@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using OnlyWorkspace.Core.Archive;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Agents;
 
@@ -255,13 +256,13 @@ public static class MailAnswerVerifier
         foreach (var item in items)
         {
             item.Unverified.Clear();
-            if (item.Source < 1 || item.Source > pack.Count) { item.Unverified.Add("email di origine non indicata"); continue; }
-            if (item.DateText.Length == 0) { item.Unverified.Add("data non citata dall'email"); continue; }
+            if (item.Source < 1 || item.Source > pack.Count) { item.Unverified.Add(L.T("email di origine non indicata", "source email not indicated")); continue; }
+            if (item.DateText.Length == 0) { item.Unverified.Add(L.T("data non citata dall'email", "date not quoted from the email")); continue; }
             if (!cache.TryGetValue(item.Source, out var tokens)) cache[item.Source] = tokens = new SourceTokens(pack.Note(item.Source - 1, includeDetails));
-            if (!tokens.Contains(item.DateText)) { item.Unverified.Add($"«{item.DateText}» non trovata nell'email citata"); continue; }
+            if (!tokens.Contains(item.DateText)) { item.Unverified.Add(L.T($"«{item.DateText}» non trovata nell'email citata", $"«{item.DateText}» not found in the cited email")); continue; }
             var written = Dates.Matches(item.DateText).Cast<Match>().Select(m => ArchiveFactExtractor.NormalizeDate(m.Value)).OfType<string>().ToList();
             var carried = new[] { item.Start, item.End, item.Due }.Where(d => d.HasValue).Select(d => d!.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ToList();
-            if (written.Count > 0 && !written.Any(carried.Contains)) item.Unverified.Add($"data diversa da «{item.DateText}»");
+            if (written.Count > 0 && !written.Any(carried.Contains)) item.Unverified.Add(L.T($"data diversa da «{item.DateText}»", $"date different from «{item.DateText}»"));
         }
     }
 
@@ -374,10 +375,10 @@ public static class MailAnswerRenderer
         if (answer.Gaps.Count > 0)
         {
             if (sb.Length > 0) sb.Append('\n');
-            sb.Append("**Limiti e punti non chiariti**\n\n");
+            sb.Append(L.T("**Limiti e punti non chiariti**\n\n", "**Limits and unclear points**\n\n"));
             foreach (var g in answer.Gaps) sb.Append("- ").Append(g).Append('\n');
         }
-        return sb.Length == 0 ? "Le email trovate non contengono informazioni per questa richiesta." : sb.ToString().TrimEnd();
+        return sb.Length == 0 ? L.T("Le email trovate non contengono informazioni per questa richiesta.", "The emails found contain no information for this request.") : sb.ToString().TrimEnd();
     }
 
     public static string Point(MailAnswerPoint p)
@@ -385,8 +386,8 @@ public static class MailAnswerRenderer
         var valid = p.Sources.Where(s => !p.InvalidSources.Contains(s)).OrderBy(s => s).ToList();
         var cited = valid.Select(s => $"[M{s}]").Concat(p.WebSources.OrderBy(s => s).Select(s => $"[W{s}]")).ToList();
         var text = p.Text + (cited.Count > 0 ? " " + string.Concat(cited) : string.Empty);
-        if (cited.Count == 0) text += " — ⚠ *senza fonte tra le email lette*";
-        if (p.Unverified.Count > 0) text += " — ⚠ *non verificato nelle email citate: " + string.Join("; ", p.Unverified) + "*";
+        if (cited.Count == 0) text += L.T(" — ⚠ *senza fonte tra le email lette*", " — ⚠ *no source among the emails read*");
+        if (p.Unverified.Count > 0) text += L.T(" — ⚠ *non verificato nelle email citate: ", " — ⚠ *not verified in the cited emails: ") + string.Join("; ", p.Unverified) + "*";
         return text;
     }
 
@@ -397,30 +398,30 @@ public static class MailAnswerRenderer
     {
         var cited = answer.Points.SelectMany(p => p.Sources.Where(s => !p.InvalidSources.Contains(s))).Distinct().Count();
         int unverified = UnverifiedCount(answer);
-        return $"Copertura: {Read(pack)}, {cited} citate nella risposta. " +
-               (unverified == 0 ? "Importi, date e riferimenti citati trovati nelle email indicate." : unverified == 1 ? "1 punto non verificato nelle email indicate." : $"{unverified} punti non verificati nelle email indicate.");
+        return L.T($"Copertura: {Read(pack)}, {cited} citate nella risposta. ", $"Coverage: {Read(pack)}, {cited} cited in the answer. ") +
+               (unverified == 0 ? L.T("Importi, date e riferimenti citati trovati nelle email indicate.", "Amounts, dates and references cited found in the indicated emails.") : unverified == 1 ? L.T("1 punto non verificato nelle email indicate.", "1 point not verified in the indicated emails.") : L.T($"{unverified} punti non verificati nelle email indicate.", $"{unverified} points not verified in the indicated emails."));
     }
 
     public static string Coverage(MailEvidencePack pack, MailTable table)
     {
         int unverified = table.Rows.Count(r => r.Unverified.Count > 0 || r.Source < 1 || r.Source > pack.Count);
-        return $"Copertura: {Read(pack)}. " +
-               (unverified == 0 ? "Valori delle righe trovati nelle email indicate." : unverified == 1 ? "1 riga con valori non verificati nell'email indicata." : $"{unverified} righe con valori non verificati nelle email indicate.");
+        return L.T($"Copertura: {Read(pack)}. ", $"Coverage: {Read(pack)}. ") +
+               (unverified == 0 ? L.T("Valori delle righe trovati nelle email indicate.", "Row values found in the indicated emails.") : unverified == 1 ? L.T("1 riga con valori non verificati nell'email indicata.", "1 row with values not verified in the indicated email.") : L.T($"{unverified} righe con valori non verificati nelle email indicate.", $"{unverified} rows with values not verified in the indicated emails."));
     }
 
     // An original not available was not read: it is declared apart, never as local facts.
     private static string Read(MailEvidencePack pack) =>
-        $"{pack.Count - pack.Missing} email lette in ordine cronologico ({pack.Whole} per intero, {pack.Facts} dai fatti locali)" +
-        (pack.Missing == 0 ? string.Empty : pack.Missing == 1 ? ", 1 originale non disponibile" : $", {pack.Missing} originali non disponibili");
+        L.T($"{pack.Count - pack.Missing} email lette in ordine cronologico ({pack.Whole} per intero, {pack.Facts} dai fatti locali)", $"{pack.Count - pack.Missing} emails read in chronological order ({pack.Whole} in full, {pack.Facts} from local facts)") +
+        (pack.Missing == 0 ? string.Empty : pack.Missing == 1 ? L.T(", 1 originale non disponibile", ", 1 original not available") : L.T($", {pack.Missing} originali non disponibili", $", {pack.Missing} originals not available"));
 
     /// <summary>Table rows with the email of each row, plus a marker on the rows not verified.</summary>
     public static List<string[]> TableRows(MailTable table, MailEvidencePack pack) =>
         table.Rows.Select(r =>
         {
             var mail = r.Source >= 1 && r.Source <= pack.Count ? pack.Items[r.Source - 1].Mail : null;
-            var email = mail == null ? "⚠ email non indicata"
+            var email = mail == null ? L.T("⚠ email non indicata", "⚠ email not indicated")
                 : $"[M{r.Source}] {(mail.Sent ?? mail.Received):dd/MM/yyyy} · {(mail.Subject.Length > 60 ? mail.Subject.Substring(0, 60) : mail.Subject)}";
-            if (r.Unverified.Count > 0) email += " · ⚠ non verificato: " + string.Join("; ", r.Unverified);
+            if (r.Unverified.Count > 0) email += L.T(" · ⚠ non verificato: ", " · ⚠ not verified: ") + string.Join("; ", r.Unverified);
             return r.Cells.Concat(new[] { email }).ToArray();
         }).ToList();
 }

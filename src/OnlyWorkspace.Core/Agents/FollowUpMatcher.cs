@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using OnlyWorkspace.Core.Archive;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Agents;
 
@@ -49,10 +50,10 @@ public static class FollowUpMatcher
         bool sameReference = references.Any(reference =>
             (candidateSubject ?? string.Empty).IndexOf(reference, StringComparison.OrdinalIgnoreCase) >= 0 ||
             (candidatePreview ?? string.Empty).IndexOf(reference, StringComparison.OrdinalIgnoreCase) >= 0);
-        if (sameSubject && sameParty) return "Stessa controparte e oggetto";
-        if (sameReference && sameParty) return "Stessa controparte e riferimento";
-        if (sameReference) return "Riferimento condiviso (da verificare)";
-        if (sameSubject) return "Stesso oggetto (da verificare)";
+        if (sameSubject && sameParty) return L.T("Stessa controparte e oggetto", "Same counterparty and subject");
+        if (sameReference && sameParty) return L.T("Stessa controparte e riferimento", "Same counterparty and reference");
+        if (sameReference) return L.T("Riferimento condiviso (da verificare)", "Shared reference (to check)");
+        if (sameSubject) return L.T("Stesso oggetto (da verificare)", "Same subject (to check)");
         return null;
     }
 }

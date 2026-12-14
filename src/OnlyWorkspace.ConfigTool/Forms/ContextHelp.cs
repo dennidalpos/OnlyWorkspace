@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Windows.Forms;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -16,7 +17,7 @@ internal static class ContextHelp
             MinimumSize = Metrics.HelpButtonMin,
             Margin = new Padding(4, 2, 4, 2)
         };
-        tips.SetToolTip(button, "Apre la descrizione di «" + title + "».");
+        tips.SetToolTip(button, L.T("Apre la descrizione di «", "Opens the description of «") + title + "».");
         button.Click += (_, _) =>
         {
             Show(owner, title, text());
@@ -46,7 +47,7 @@ internal static class ContextHelp
             Dock = DockStyle.Fill,
             AccessibleName = title
         };
-        var close = new FlatButton { Text = "Chiudi", DialogResult = DialogResult.Cancel, Dock = DockStyle.Bottom, Height = 36 };
+        var close = new FlatButton { Text = L.T("Chiudi", "Close"), DialogResult = DialogResult.Cancel, Dock = DockStyle.Bottom, Height = 36 };
         dialog.Controls.Add(content); dialog.Controls.Add(close);
         dialog.CancelButton = close;
         Ui.ScaleFromDesignDpi(dialog);

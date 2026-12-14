@@ -71,6 +71,19 @@ public class RibbonXmlTests
         Assert.DoesNotContain(doc.Descendants(), e => (string?)e.Attribute("onAction") == "OnReplyCustomClicked");
     }
 
+    [Theory]
+    [InlineData("Microsoft.Outlook.Explorer")]
+    [InlineData("Microsoft.Outlook.Mail.Read")]
+    [InlineData("Microsoft.Outlook.Mail.Compose")]
+    public void English_TranslatesEveryVisibleTextAndStillParses(string ribbonId)
+    {
+        string italian = RibbonXml.ItalianMarkup(ribbonId);
+        Assert.Empty(RibbonXml.VisibleTexts(italian).Where(t => !RibbonXml.English.ContainsKey(t)).Distinct());
+        var doc = XDocument.Parse(RibbonXml.Localize(italian, english: true));
+        Assert.DoesNotContain(doc.Descendants(), e => (string?)e.Attribute("label") is "Sintesi" or "Stato" or "Riquadro");
+        Assert.Equal(XDocument.Parse(italian).Descendants().Count(), doc.Descendants().Count());
+    }
+
     private static string SourceOf(string file)
     {
         return Path.Combine(TestBuildPaths.RepositoryRoot, "src", "OnlyWorkspace.Outlook", file);

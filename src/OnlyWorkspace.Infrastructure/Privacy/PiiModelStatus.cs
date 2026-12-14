@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using OnlyWorkspace.Core.Privacy;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Privacy;
 
@@ -29,12 +30,12 @@ public sealed class PiiModelStatus
     public static PiiModelStatus Check(string directory, PiiModelSource? source)
     {
         if (!Directory.Exists(directory) || !File.Exists(Path.Combine(directory, PiiModelPackage.ManifestFileName)))
-            return new PiiModelStatus(PiiModelState.Missing, "modello non installato");
+            return new PiiModelStatus(PiiModelState.Missing, L.T("modello non installato", "model not installed"));
         PiiModelPackage package;
         try { package = PiiModelPackage.Verify(directory); }
         catch (DataEgressBlockedException ex) { return new PiiModelStatus(PiiModelState.Corrupt, Reason(ex.Message)); }
         if (source != null && !Matches(package, source))
-            return new PiiModelStatus(PiiModelState.Different, $"installato «{package.Revision}», atteso «{source.DisplayName}»");
+            return new PiiModelStatus(PiiModelState.Different, L.T($"installato «{package.Revision}», atteso «{source.DisplayName}»", $"installed «{package.Revision}», expected «{source.DisplayName}»"));
         return new PiiModelStatus(PiiModelState.Ready, package.Revision);
     }
 
@@ -50,8 +51,8 @@ public sealed class PiiModelStatus
     }
 
     private static string Reason(string message) =>
-        message.IndexOf("hash diverso", StringComparison.Ordinal) >= 0 ? "un file non corrisponde all'impronta attesa"
-        : message.IndexOf("assente", StringComparison.Ordinal) >= 0 ? "manca un file del modello"
-        : message.IndexOf("non leggibile", StringComparison.Ordinal) >= 0 ? "un file del modello non è leggibile"
-        : "manifesto del modello non valido";
+        message.IndexOf("hash diverso", StringComparison.Ordinal) >= 0 ? L.T("un file non corrisponde all'impronta attesa", "a file does not match the expected fingerprint")
+        : message.IndexOf("assente", StringComparison.Ordinal) >= 0 ? L.T("manca un file del modello", "a model file is missing")
+        : message.IndexOf(L.T("non leggibile", "not readable"), StringComparison.Ordinal) >= 0 ? L.T("un file del modello non è leggibile", "a model file is not readable")
+        : L.T("manifesto del modello non valido", "model manifest not valid");
 }

@@ -12,6 +12,7 @@ using OnlyWorkspace.Core.Security;
 using OnlyWorkspace.Core.Utils;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Outlook.UI;
+using OnlyWorkspace.Core.Localization;
 using MSOutlook = Microsoft.Office.Interop.Outlook;
 using MSWord = Microsoft.Office.Interop.Word;
 
@@ -247,7 +248,7 @@ public sealed partial class OutlookDataService
             mail.Save();
             return Done;
         });
-        if (applied == null) throw new InvalidOperationException("L'email non è più disponibile (spostata o eliminata).");
+        if (applied == null) throw new InvalidOperationException(L.T("L'email non è più disponibile (spostata o eliminata).", "The email is no longer available (moved or deleted)."));
     }
 
     private const string PropSmtpAddress = "http://schemas.microsoft.com/mapi/proptag/0x39FE001F"; // PR_SMTP_ADDRESS
@@ -425,7 +426,7 @@ public sealed partial class OutlookDataService
     {
         EnsureUiThread();
         if (WithMailById(entryId, storeId, sentMail => OpenFollowUp(sentMail, draftMarkdown)) == null)
-            throw new InvalidOperationException("L'email inviata non è più disponibile (spostata o eliminata).");
+            throw new InvalidOperationException(L.T("L'email inviata non è più disponibile (spostata o eliminata).", "The sent email is no longer available (moved or deleted)."));
     }
 
     private static object OpenFollowUp(MSOutlook.MailItem sentMail, string draftMarkdown)
@@ -506,11 +507,11 @@ public sealed partial class OutlookDataService
     {
         EnsureUiThread();
         if (string.IsNullOrEmpty(item.SourceEntryId) || string.IsNullOrEmpty(item.SourceStoreId))
-            throw new InvalidOperationException("Fonte completa non disponibile: ripeti l'estrazione prima di salvare.");
+            throw new InvalidOperationException(L.T("Fonte completa non disponibile: ripeti l'estrazione prima di salvare.", "Full source not available: run the extraction again before saving."));
         var completeBody = WithMailById(item.SourceEntryId, item.SourceStoreId, mail =>
             ActionItemBody.Compose(item.Notes, mail.Subject ?? "", mail.SenderName ?? "", mail.ReceivedTime,
                 mail.Body ?? "", mail.BodyFormat == MSOutlook.OlBodyFormat.olFormatHTML ? mail.HTMLBody ?? "" : ""))
-            ?? throw new InvalidOperationException("Email originale non disponibile: riprova quando la fonte è accessibile.");
+            ?? throw new InvalidOperationException(L.T("Email originale non disponibile: riprova quando la fonte è accessibile.", "Original email not available: try again when the source is accessible."));
         object? created = null;
         try
         {
@@ -777,7 +778,7 @@ public sealed partial class OutlookDataService
         catch
         {
             html = string.Empty;
-            readLimitations.Add("HTML non disponibile: controllati solo i link nel corpo di testo leggibile.");
+            readLimitations.Add(L.T("HTML non disponibile: controllati solo i link nel corpo di testo leggibile.", "HTML not available: only the links in the readable text body were checked."));
         }
 
         var scanDirectory = NewScanDirectory();
@@ -803,7 +804,7 @@ public sealed partial class OutlookDataService
         };
         input.ReadLimitations.AddRange(readLimitations);
         if (string.IsNullOrWhiteSpace(info.Body))
-            input.ReadLimitations.Add("Corpo di testo vuoto o non disponibile: analisi IA limitata agli altri dati leggibili.");
+            input.ReadLimitations.Add(L.T("Corpo di testo vuoto o non disponibile: analisi IA limitata agli altri dati leggibili.", "Text body empty or not available: AI analysis limited to the other readable data."));
         return new EmailSecurityData(info, input, scanDirectory, saved);
     }
 
@@ -886,7 +887,7 @@ public sealed partial class OutlookDataService
             await slice.NextAsync(uiThread, ct);
             using (UiThreadWatch.Activity("attachment copy: check mail version"))
                 if (mail.LastModificationTime != modified || attachments.Count != count)
-                    throw new InvalidOperationException("L'email è cambiata durante la lettura degli allegati; riprovare.");
+                    throw new InvalidOperationException(L.T("L'email è cambiata durante la lettura degli allegati; riprovare.", "The email changed while its attachments were being read; try again."));
             return new AttachmentCopies(directory, all, saved);
         }
         catch
@@ -988,7 +989,7 @@ public sealed partial class OutlookDataService
         }
         catch (Exception ex)
         {
-            readLimitations?.Add("Elenco degli allegati non letto integralmente: controlli limitati agli elementi disponibili.");
+            readLimitations?.Add(L.T("Elenco degli allegati non letto integralmente: controlli limitati agli elementi disponibili.", "List of attachments not read in full: checks limited to the available items."));
             OnlyWorkspaceLog.Logger.Debug(ex, "Failed to enumerate attachments");
         }
         finally
@@ -1012,7 +1013,7 @@ public sealed partial class OutlookDataService
             try { name = attachment.FileName; } catch { name = attachment.DisplayName; }
             if (string.IsNullOrWhiteSpace(name))
             {
-                readLimitations?.Add("Allegato " + index + ": nome non disponibile, controlli non eseguiti.");
+                readLimitations?.Add(L.T("Allegato ", "Attachment ") + index + L.T(": nome non disponibile, controlli non eseguiti.", ": name not available, checks not run."));
                 return null;
             }
 
@@ -1021,7 +1022,7 @@ public sealed partial class OutlookDataService
             bool savable = type == MSOutlook.OlAttachmentType.olByValue || type == MSOutlook.OlAttachmentType.olEmbeddeditem;
             if (!savable || facts.Size > AttachmentFacts.MaxCopyBytes || !shouldSave(facts))
             {
-                facts.ScanDetail = !savable ? "tipo di allegato non copiabile" : facts.Size > AttachmentFacts.MaxCopyBytes ? "oltre il limite di 30 MB" : "contenuto non richiesto";
+                facts.ScanDetail = !savable ? L.T("tipo di allegato non copiabile", "attachment type cannot be copied") : facts.Size > AttachmentFacts.MaxCopyBytes ? L.T("oltre il limite di 30 MB", "over the 30 MB limit") : L.T("contenuto non richiesto", "content not requested");
                 return facts;
             }
             if (copyInThisPass?.Invoke(index) == false) return facts;
@@ -1041,9 +1042,9 @@ public sealed partial class OutlookDataService
             if (facts != null)
             {
                 facts.ScanStatus = AttachmentScanStatus.Failed;
-                facts.ScanDetail = "lettura o copia locale non riuscita";
+                facts.ScanDetail = L.T("lettura o copia locale non riuscita", "local reading or copy failed");
             }
-            else readLimitations?.Add("Allegato " + index + ": metadati non leggibili, controlli non eseguiti.");
+            else readLimitations?.Add(L.T("Allegato ", "Attachment ") + index + L.T(": metadati non leggibili, controlli non eseguiti.", ": metadata not readable, checks not run."));
             OnlyWorkspaceLog.Logger.Debug(ex, "Failed to read attachment {Index}", index);
         }
         finally { ComObjects.Release(attachment); }
@@ -1167,12 +1168,12 @@ public sealed partial class OutlookDataService
         if (!string.IsNullOrEmpty(entryId))
         {
             if (WithMailById(entryId!, storeId, mail => OpenReply(mail, draftMarkdown, replyAll)) == null)
-                throw new InvalidOperationException("L'email originale non è più disponibile (spostata o eliminata).");
+                throw new InvalidOperationException(L.T("L'email originale non è più disponibile (spostata o eliminata).", "The original email is no longer available (moved or deleted)."));
             return false;
         }
 
         if (WithSelectedMail(window, mail => OpenReply(mail, draftMarkdown, replyAll)) == null)
-            throw new InvalidOperationException("Seleziona un messaggio email per inserire la bozza di risposta.");
+            throw new InvalidOperationException(L.T("Seleziona un messaggio email per inserire la bozza di risposta.", "Select an email message to insert the reply draft."));
         return false;
     }
 

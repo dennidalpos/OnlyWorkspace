@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using OnlyWorkspace.Core.Archive;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -24,11 +25,11 @@ internal static class MailboxExclusion
     /// <param name="emails">Emails in the archive per excluded mailbox; null when the count could not be read.</param>
     public static string Question(IReadOnlyList<(string Name, int? Emails)> emails)
     {
-        var it = CultureInfo.GetCultureInfo("it-IT");
+        var it = L.Culture;
         string list = string.Join("\n", emails.Select(e => "• «" + e.Name + "»: " +
-            (e.Emails is { } n ? n.ToString("N0", it) + " email" : "numero di email non leggibile")));
-        return "Escludere queste cassette dall'archivio?\n\n" + list +
-            "\n\nLe email, i fatti, gli allegati letti e le scelte di queste cassette saranno eliminati dall'archivio di questo PC. " +
-            "Non si possono recuperare; le email restano in Outlook e, se riattivi la cassetta, vengono archiviate di nuovo.";
+            (e.Emails is { } n ? n.ToString("N0", it) + L.T(" email", " emails") : L.T("numero di email non leggibile", "number of emails not readable"))));
+        return L.T("Escludere queste cassette dall'archivio?\n\n", "Exclude these mailboxes from the archive?\n\n") + list +
+            L.T("\n\nLe email, i fatti, gli allegati letti e le scelte di queste cassette saranno eliminati dall'archivio di questo PC. ", "\n\nThe emails, facts, attachments read and choices of these mailboxes will be deleted from this PC's archive. ") +
+            L.T("Non si possono recuperare; le email restano in Outlook e, se riattivi la cassetta, vengono archiviate di nuovo.", "They cannot be recovered; the emails stay in Outlook and, if you turn the mailbox on again, they are archived again.");
     }
 }

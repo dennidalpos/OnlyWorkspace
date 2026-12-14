@@ -10,6 +10,7 @@ using OnlyWorkspace.Core.Archive;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Utils;
 using OnlyWorkspace.Infrastructure.Logging;
+using OnlyWorkspace.Core.Localization;
 using MSOutlook = Microsoft.Office.Interop.Outlook;
 
 namespace OnlyWorkspace.Outlook.Services;
@@ -455,7 +456,7 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
             catch (Exception ex)
             {
                 OnlyWorkspaceLog.Logger.Warning(ex, "Archive: failed to list the folders of a store");
-                _failures[root.StoreId] = "Cassetta non disponibile per l'elenco cartelle.";
+                _failures[root.StoreId] = L.T("Cassetta non disponibile per l'elenco cartelle.", "Mailbox not available for the folder list.");
                 return;
             }
             try
@@ -531,8 +532,8 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
             _result.AddRange(_storeFolders);
             if (_storeComplete) _complete.Add(_store!);
             else _failures[_store!] = _storeFolders.Count >= MaxArchiveFolders
-                ? $"Elenco cartelle incompleto: superato il limite di {MaxArchiveFolders} cartelle per cassetta."
-                : $"Elenco cartelle incompleto: cartelle non leggibili o oltre {MaxArchiveFolderDepth} livelli.";
+                ? L.T($"Elenco cartelle incompleto: superato il limite di {MaxArchiveFolders} cartelle per cassetta.", $"Folder list incomplete: over the limit of {MaxArchiveFolders} folders per mailbox.")
+                : L.T($"Elenco cartelle incompleto: cartelle non leggibili o oltre {MaxArchiveFolderDepth} livelli.", $"Folder list incomplete: folders not readable or deeper than {MaxArchiveFolderDepth} levels.");
             _store = null;
         }
 
@@ -541,7 +542,7 @@ public sealed partial class OutlookDataService : IArchiveMailSource, IOutlookDat
             if (_storeIds != null)
                 foreach (var store in _storeIds)
                     if (!_complete.Contains(store, StringComparer.OrdinalIgnoreCase) && !_failures.ContainsKey(store))
-                        _failures[store] = "Cassetta selezionata non raggiungibile per l'inventario.";
+                        _failures[store] = L.T("Cassetta selezionata non raggiungibile per l'inventario.", "Selected mailbox not reachable for the inventory.");
             _finished = true;
             Release();
         }

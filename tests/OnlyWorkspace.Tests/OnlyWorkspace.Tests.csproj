@@ -47,6 +47,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\OnlyWorkspace.Outlook\UI\EmbeddedPageBoundary.cs" Link="EmbeddedPageBoundary.cs" />
     <Compile Include="..\..\src\OnlyWorkspace.Outlook\UI\PageContentSecurity.cs" Link="Outlook\PageContentSecurity.cs" />
+    <Compile Include="..\..\src\OnlyWorkspace.Outlook\UI\PaneLanguage.cs" Link="Outlook\PaneLanguage.cs" />
     <Compile Include="..\..\src\OnlyWorkspace.Outlook\Ribbon\RibbonXml.cs" Link="Outlook\RibbonXml.cs" />
     <!-- COM-free indexer and its seam: ArchiveIndexerInterruptionTests stand in for Outlook. -->
     <Compile Include="..\..\src\OnlyWorkspace.Outlook\Services\ArchiveIndexer.cs" Link="Outlook\ArchiveIndexer.cs" />

@@ -136,6 +136,34 @@ public sealed class DataEgressTests
     }
 
     [Fact]
+    public void EnglishNotice_IsTheSameVersionWithItsOwnHash()
+    {
+        Assert.Equal(DataEgressNotice.ItalianText, DataEgressNotice.Text);
+        Assert.Equal(DataEgressNotice.ItalianHash, DataEgressNotice.Hash);
+        Assert.Equal(DataEgressNotice.ItalianText.Split(new[] { "\r\n\r\n" }, StringSplitOptions.None).Length,
+            DataEgressNotice.EnglishText.Split(new[] { "\r\n\r\n" }, StringSplitOptions.None).Length);
+        Assert.Equal(DataEgressNotice.EnglishHash, DataEgressNotice.HashOf(DataEgressNotice.EnglishText));
+        Assert.NotEqual(DataEgressNotice.ItalianHash, DataEgressNotice.EnglishHash);
+        Assert.Contains("not 100% protection", DataEgressNotice.EnglishText);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Acceptance_OfEitherLanguageIsCurrent(bool english)
+    {
+        var consent = Accept(Config(Cloud("qwen", "https://cloud.example/v1")));
+        consent.NoticeHash = english ? DataEgressNotice.EnglishHash : DataEgressNotice.ItalianHash;
+        consent.NoticeText = english ? DataEgressNotice.EnglishText : DataEgressNotice.ItalianText;
+        Assert.True(DataEgress.Current(consent));
+        consent.NoticeHash = DataEgressNotice.HashOf("another text");
+        Assert.False(DataEgress.Current(consent));
+        consent.NoticeHash = DataEgressNotice.EnglishHash;
+        consent.NoticeVersion = DataEgressNotice.Version - 1;
+        Assert.False(DataEgress.Current(consent));
+    }
+
+    [Fact]
     public void NewAuthorizationUsesAutomaticDestinationWithoutCompanyDeclarations()
     {
         var config = Config(Cloud("qwen", "https://cloud.example/v1"));

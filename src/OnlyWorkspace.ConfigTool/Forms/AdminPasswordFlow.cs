@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using OnlyWorkspace.ConfigTool.Services;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -58,7 +59,7 @@ internal sealed class AdminPasswordFlow
         var caption = new SelectableLabel { Text = label, AutoSize = true, MaximumSize = new Size(Metrics.TextWidthCaption, 0), Margin = new Padding(0, 0, 0, 6) };
         var input = new ThemedTextBox { Width = 360, UseSystemPasswordChar = true };
         var ok = Metrics.DialogButton(new FlatButton { Text = "OK", Kind = ButtonKind.Primary, DialogResult = DialogResult.OK });
-        var cancel = Metrics.DialogButton(new FlatButton { Text = "Annulla", DialogResult = DialogResult.Cancel });
+        var cancel = Metrics.DialogButton(new FlatButton { Text = L.T("Annulla", "Cancel"), DialogResult = DialogResult.Cancel });
         cancel.Margin = Padding.Empty;
         var actions = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0, 12, 0, 0) };
         actions.Controls.AddRange(new Control[] { ok, cancel });
@@ -80,31 +81,31 @@ internal sealed class AdminPasswordFlow
 
     public void Unlock()
     {
-        var password = _host.AskPassword("Sblocca configurazione", "Password amministrativa:");
+        var password = _host.AskPassword(L.T("Sblocca configurazione", "Unlock configuration"), L.T("Password amministrativa:", "Administrative password:"));
         if (password == null) return;
         if (!_service.Verify(password))
         {
-            _host.Warn("Password non corretta.", "Configurazione bloccata");
+            _host.Warn(L.T("Password non corretta.", "Incorrect password."), L.T("Configurazione bloccata", "Configuration locked"));
             return;
         }
         _host.SetLocked(false);
-        _host.SetStatus("Configurazione sbloccata per questa finestra.", Tone.Success);
+        _host.SetStatus(L.T("Configurazione sbloccata per questa finestra.", "Configuration unlocked for this window."), Tone.Success);
     }
 
     private string? AskNewPassword()
     {
-        var next = _host.AskPassword("Password amministrativa", "Nuova password (vuota per disattivarla, minimo 8 caratteri):");
+        var next = _host.AskPassword(L.T("Password amministrativa", "Administrative password"), L.T("Nuova password (vuota per disattivarla, minimo 8 caratteri):", "New password (empty to turn it off, at least 8 characters):"));
         if (next == null) return null;
         if (next.Length > 0 && next.Length < AdminPasswordService.MinLength)
         {
-            _host.Warn("La password deve contenere almeno " + AdminPasswordService.MinLength + " caratteri.", "Password");
+            _host.Warn(L.T("La password deve contenere almeno ", "The password must contain at least ") + AdminPasswordService.MinLength + " caratteri.", "Password");
             return null;
         }
-        var confirm = _host.AskPassword("Conferma password", "Ripeti la nuova password:");
+        var confirm = _host.AskPassword(L.T("Conferma password", "Confirm password"), L.T("Ripeti la nuova password:", "Repeat the new password:"));
         if (confirm == null) return null;
         if (next != confirm)
         {
-            _host.Warn("Le password non coincidono.", "Password");
+            _host.Warn(L.T("Le password non coincidono.", "The passwords do not match."), "Password");
             return null;
         }
         return next;
@@ -115,11 +116,11 @@ internal sealed class AdminPasswordFlow
         if (_host.IsLocked) return;
         if (_service.Enabled)
         {
-            var current = _host.AskPassword("Modifica password", "Password amministrativa corrente:");
+            var current = _host.AskPassword(L.T("Modifica password", "Change password"), L.T("Password amministrativa corrente:", "Current administrative password:"));
             if (current == null) return;
             if (!_service.Verify(current))
             {
-                _host.Warn("Password non corretta.", "Password");
+                _host.Warn(L.T("Password non corretta.", "Incorrect password."), "Password");
                 return;
             }
         }
@@ -153,19 +154,19 @@ internal sealed class AdminPasswordFlow
                     "admin-password-apply " + ElevatedConfigWriter.Quote(staging) + " " + ElevatedConfigWriter.Quote(_host.ConfigDirectory), staging);
                 if (applied.Cancelled)
                 {
-                    _host.SetStatus("Password non modificata: autorizzazione amministratore non concessa.", Tone.Warning);
-                    _host.LogActivity("Password amministrativa non applicata: autorizzazione annullata dall'utente (UAC).");
+                    _host.SetStatus(L.T("Password non modificata: autorizzazione amministratore non concessa.", "Password not changed: administrator authorization not granted."), Tone.Warning);
+                    _host.LogActivity(L.T("Password amministrativa non applicata: autorizzazione annullata dall'utente (UAC).", "Administrative password not applied: authorization cancelled by the user (UAC)."));
                     return;
                 }
                 if (!applied.Success) throw new InvalidOperationException(applied.Message);
             }
             _host.SetLocked(false);
-            _host.SetStatus(_service.Enabled ? "Password amministrativa aggiornata." : "Password amministrativa disattivata.", Tone.Success);
+            _host.SetStatus(_service.Enabled ? L.T("Password amministrativa aggiornata.", "Administrative password updated.") : L.T("Password amministrativa disattivata.", "Administrative password turned off."), Tone.Success);
         }
         catch (Exception ex)
         {
-            _host.LogActivity("Password amministrativa non applicata: " + ex.Message);
-            _host.ShowError(ErrorText.For(ex), "Password amministrativa");
+            _host.LogActivity(L.T("Password amministrativa non applicata: ", "Administrative password not applied: ") + ex.Message);
+            _host.ShowError(ErrorText.For(ex), L.T("Password amministrativa", "Administrative password"));
         }
         finally { ElevatedConfigWriter.DeleteStagingDirectory(staging); }
     }

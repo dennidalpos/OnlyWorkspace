@@ -5,6 +5,7 @@ using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Infrastructure.Logging;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -71,7 +72,7 @@ internal sealed class HistoryPanePresenter
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Warning(ex, "Failed to list conversation history");
-            _host.Post(new { type = "history_list", items = Array.Empty<object>(), enabled = _host.HistoryEnabled, error = "Impossibile leggere lo storico.", requestId, deleted });
+            _host.Post(new { type = "history_list", items = Array.Empty<object>(), enabled = _host.HistoryEnabled, error = L.T("Impossibile leggere lo storico.", "Cannot read the history."), requestId, deleted });
         }
     }
 
@@ -114,7 +115,7 @@ internal sealed class HistoryPanePresenter
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Warning(ex, "Failed to load conversation {Id}", id);
-            _host.Toast("Impossibile aprire la conversazione.", "error");
+            _host.Toast(L.T("Impossibile aprire la conversazione.", "Cannot open the conversation."), "error");
         }
     }
 
@@ -135,7 +136,7 @@ internal sealed class HistoryPanePresenter
         {
             OnlyWorkspaceLog.Logger.Warning(ex, "Failed to delete conversation {Id}", id);
             _host.Post(new { type = "history_delete_failed", requestId });
-            _host.Toast("Eliminazione non riuscita.", "error");
+            _host.Toast(L.T("Eliminazione non riuscita.", "Deletion failed."), "error");
         }
     }
 
@@ -151,7 +152,7 @@ internal sealed class HistoryPanePresenter
         {
             OnlyWorkspaceLog.Logger.Warning(ex, "Failed to delete all history");
             _host.Post(new { type = "history_delete_failed", requestId });
-            _host.Toast("Eliminazione non riuscita.", "error");
+            _host.Toast(L.T("Eliminazione non riuscita.", "Deletion failed."), "error");
         }
     }
 
@@ -166,7 +167,7 @@ internal sealed class HistoryPanePresenter
             {
                 _host.StartNewChat();
                 _host.Post(new { type = "history_changed" });
-                _host.Toast("Conversazione rimossa: usava un'email eliminata dall'archivio.", "info");
+                _host.Toast(L.T("Conversazione rimossa: usava un'email eliminata dall'archivio.", "Conversation removed: it used an email deleted from the archive."), "info");
             }
         }
         catch (Exception ex) { OnlyWorkspaceLog.Logger.Warning("History invalidation check failed: {Kind}", ex.GetType().Name); }

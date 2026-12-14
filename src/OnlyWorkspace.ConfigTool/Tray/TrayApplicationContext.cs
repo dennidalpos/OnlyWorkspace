@@ -16,6 +16,7 @@ using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Infrastructure.Archive;
 using OnlyWorkspace.Core.Archive;
 using System.Linq;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Tray;
 
@@ -74,27 +75,27 @@ public sealed class TrayApplicationContext : ApplicationContext
         _contextMenu = new ContextMenuStrip();
         _contextMenu.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
 
-        var itemConfig = new ToolStripMenuItem("Configurazione OnlyWorkspace…", null, (s, e) => ShowConfigForm())
+        var itemConfig = new ToolStripMenuItem(L.T("Configurazione OnlyWorkspace…", "OnlyWorkspace Configuration…"), null, (s, e) => ShowConfigForm())
         {
             Font = new Font("Segoe UI", 9F, FontStyle.Bold)
         };
-        var archiveMenu = new ToolStripMenuItem("Archivio");
+        var archiveMenu = new ToolStripMenuItem(L.T("Archivio", "Archive"));
         archiveMenu.DropDownItems.Add(_itemArchiveStatus);
-        archiveMenu.DropDownItems.Add(new ToolStripMenuItem("Ricerca e stato archivio…", null, (_, _) => ShowArchiveForm()));
+        archiveMenu.DropDownItems.Add(new ToolStripMenuItem(L.T("Ricerca e stato archivio…", "Archive search and status…"), null, (_, _) => ShowArchiveForm()));
         _contextMenu.Items.Add(archiveMenu);
 
         var aiMenu = new ToolStripMenuItem("IA");
-        _itemStatus = new ToolStripMenuItem("IA: non verificata") { Enabled = false };
+        _itemStatus = new ToolStripMenuItem(L.T("IA: non verificata", "AI: not verified")) { Enabled = false };
         aiMenu.DropDownItems.Add(_itemStatus);
-        aiMenu.DropDownItems.Add(new ToolStripMenuItem("Verifica / annulla connessione del profilo predefinito", null, async (_, _) => await CheckConnectivityAsync()));
+        aiMenu.DropDownItems.Add(new ToolStripMenuItem(L.T("Verifica / annulla connessione del profilo predefinito", "Check / cancel connection of the default profile"), null, async (_, _) => await CheckConnectivityAsync()));
         _contextMenu.Items.Add(aiMenu);
 
-        var configurationMenu = new ToolStripMenuItem("Configurazione");
+        var configurationMenu = new ToolStripMenuItem(L.T("Configurazione", "Configuration"));
         configurationMenu.DropDownItems.Add(itemConfig);
-        configurationMenu.DropDownItems.Add(new ToolStripMenuItem("Configurazione guidata…", null, (_, _) => { ShowConfigForm(); _mainForm?.RunSetupWizard(); }));
-        configurationMenu.DropDownItems.Add(new ToolStripMenuItem("Apri cartella configurazione", null, (_, _) => OpenDataDirectory()));
-        configurationMenu.DropDownItems.Add(new ToolStripMenuItem("Apri cartella log", null, (_, _) => OpenLogDirectory()));
-        _itemAutostart = new ToolStripMenuItem("Avvia con Windows", null, (_, _) => ToggleAutostart())
+        configurationMenu.DropDownItems.Add(new ToolStripMenuItem(L.T("Configurazione guidata…", "Guided setup…"), null, (_, _) => { ShowConfigForm(); _mainForm?.RunSetupWizard(); }));
+        configurationMenu.DropDownItems.Add(new ToolStripMenuItem(L.T("Apri cartella configurazione", "Open configuration folder"), null, (_, _) => OpenDataDirectory()));
+        configurationMenu.DropDownItems.Add(new ToolStripMenuItem(L.T("Apri cartella log", "Open log folder"), null, (_, _) => OpenLogDirectory()));
+        _itemAutostart = new ToolStripMenuItem(L.T("Avvia con Windows", "Start with Windows"), null, (_, _) => ToggleAutostart())
         {
             CheckOnClick = true,
             Checked = StartupManager.IsRunAtStartupEnabled()
@@ -104,7 +105,7 @@ public sealed class TrayApplicationContext : ApplicationContext
 
         _contextMenu.Items.Add(new ToolStripSeparator());
 
-        var itemExit = new ToolStripMenuItem("Esci da OnlyWorkspace", null, (s, e) => ExitApplication());
+        var itemExit = new ToolStripMenuItem(L.T("Esci da OnlyWorkspace", "Exit OnlyWorkspace"), null, (s, e) => ExitApplication());
         _contextMenu.Items.Add(itemExit);
         _contextMenu.Opening += (_, _) => _itemAutostart.Checked = StartupManager.IsRunAtStartupEnabled();
 
@@ -112,7 +113,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         {
             Icon = AppIconHelper.GetTrayIcon(),
             ContextMenuStrip = _contextMenu,
-            Text = "OnlyWorkspace · clic: archivio, tasto destro: menu",
+            Text = L.T("OnlyWorkspace · clic: archivio, tasto destro: menu", "OnlyWorkspace · click: archive, right-click: menu"),
             Visible = true
         };
 
@@ -139,7 +140,7 @@ public sealed class TrayApplicationContext : ApplicationContext
             _notifyIcon.ShowBalloonTip(
                 2500,
                 "OnlyWorkspace",
-                "Attivo nell'area di notifica: l'archivio si aggiorna con Outlook aperto. Clic sull'icona per cercare nell'archivio, tasto destro per la configurazione.",
+                L.T("Attivo nell'area di notifica: l'archivio si aggiorna con Outlook aperto. Clic sull'icona per cercare nell'archivio, tasto destro per la configurazione.", "Active in the notification area: the archive updates with Outlook open. Click the icon to search the archive, right-click for the configuration."),
                 ToolTipIcon.Info);
         }
         bool showPending;
@@ -190,7 +191,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Error(ex, "Archive engine listener could not start");
-            if (!_isExiting) SetArchiveStatus(StatusLight.Error, "Archivio non disponibile: " + ErrorText.For(ex));
+            if (!_isExiting) SetArchiveStatus(StatusLight.Error, L.T("Archivio non disponibile: ", "Archive not available: ") + ErrorText.For(ex));
         }
     }
 
@@ -212,7 +213,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         {
             if (_configService.LoadConfiguration().Archive?.Enabled != true)
             {
-                SetArchiveStatus(StatusLight.Off, "Archivio non abilitato");
+                SetArchiveStatus(StatusLight.Off, L.T("Archivio non abilitato", "Archive not enabled"));
                 _lastDiskState = null;
                 return;
             }
@@ -220,25 +221,25 @@ public sealed class TrayApplicationContext : ApplicationContext
             if (_isExiting) return;
             var diskState = states.Count == 0 ? ArchiveCapacityState.Available : states.Max(s => s.Stats.DiskState);
             if (_lastDiskState != diskState && diskState != ArchiveCapacityState.Available)
-                _notifyIcon.ShowBalloonTip(5000, "Spazio archivio OnlyWorkspace", ArchiveCapacity.Message(diskState), diskState == ArchiveCapacityState.Full ? ToolTipIcon.Warning : ToolTipIcon.Info);
+                _notifyIcon.ShowBalloonTip(5000, L.T("Spazio archivio OnlyWorkspace", "OnlyWorkspace archive space"), ArchiveCapacity.Message(diskState), diskState == ArchiveCapacityState.Full ? ToolTipIcon.Warning : ToolTipIcon.Info);
             _lastDiskState = diskState;
             int failed = states.Count(s => s.Error != null || s.Stats.FoldersFailed > 0);
             var light = StatusLights.Worst(states.Select(s => StatusLights.Archive(true, true, s.Paused, s.Phase, s.Error,
                 s.Stats.FoldersFailed, s.Stats.BodiesPending, System.Math.Max(0, s.Stats.Folders - s.Stats.FoldersDone))));
-            string status = states.Count == 0 ? "nessun archivio" : StatusLights.Label(light);
+            string status = states.Count == 0 ? L.T("nessun archivio", "no archive") : StatusLights.Label(light);
             // Red always says why: the first archive with a reason (indexer error, space limit, unreadable folders).
             string? reason = light == StatusLight.Error
                 ? states.Select(s => StatusLights.ArchiveReason(s.Phase, s.Error, s.Stats.FoldersFailed)).FirstOrDefault(r => r != null)
                 : null;
-            SetArchiveStatus(light, $"Archivio: {status} · {states.Sum(s => s.Stats.Emails):N0} email" + (reason != null ? $" · {reason}" : string.Empty));
-            string tooltip = $"OnlyWorkspace · archivio {status}" + (failed > 0 ? $" · {failed} con errori" : string.Empty);
+            SetArchiveStatus(light, L.T($"Archivio: {status} · {states.Sum(s => s.Stats.Emails):N0} email", $"Archive: {status} · {states.Sum(s => s.Stats.Emails):N0} emails") + (reason != null ? $" · {reason}" : string.Empty));
+            string tooltip = L.T($"OnlyWorkspace · archivio {status}", $"OnlyWorkspace · archive {status}") + (failed > 0 ? L.T($" · {failed} con errori", $" · {failed} with errors") : string.Empty);
             _notifyIcon.Text = tooltip.Length > 63 ? tooltip.Substring(0, 60) + "…" : tooltip;
         }
         catch (OperationCanceledException) when (_isExiting) { }
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Warning("Archive tray status failed: {Kind}", ex.GetType().Name);
-            if (!_isExiting) SetArchiveStatus(StatusLight.Error, "Archivio non disponibile: " + ErrorText.For(ex));
+            if (!_isExiting) SetArchiveStatus(StatusLight.Error, L.T("Archivio non disponibile: ", "Archive not available: ") + ErrorText.For(ex));
             if (!_isExiting && _archiveEngine == null && (ex is IOException || ex is TimeoutException)) StartArchiveEngine();
         }
         finally { _archiveRefreshRunning = false; }
@@ -306,7 +307,7 @@ public sealed class TrayApplicationContext : ApplicationContext
             _notifyIcon.ShowBalloonTip(
                 3000,
                 "OnlyWorkspace",
-                "La finestra è nascosta nell'area di notifica. Tasto destro sull'icona → Configurazione per riaprirla; clic per cercare nell'archivio.",
+                L.T("La finestra è nascosta nell'area di notifica. Tasto destro sull'icona → Configurazione per riaprirla; clic per cercare nell'archivio.", "The window is hidden in the notification area. Right-click the icon → Configuration to open it again; click to search the archive."),
                 ToolTipIcon.Info);
         }
     }
@@ -319,9 +320,9 @@ public sealed class TrayApplicationContext : ApplicationContext
         {
             var config = _configService.LoadConfiguration();
             var profile = config.Profiles.Find(p => string.Equals(p.Id, config.DefaultProfile, StringComparison.OrdinalIgnoreCase));
-            SetAiStatus(StatusLight.Off, profile == null ? "IA: nessun profilo predefinito" : $"IA: non verificata · {profile.DisplayName} ({profile.Model})");
+            SetAiStatus(StatusLight.Off, profile == null ? L.T("IA: nessun profilo predefinito", "AI: no default profile") : L.T($"IA: non verificata · {profile.DisplayName} ({profile.Model})", $"AI: not verified · {profile.DisplayName} ({profile.Model})"));
         }
-        catch { SetAiStatus(StatusLight.Error, "IA: configurazione non leggibile"); }
+        catch { SetAiStatus(StatusLight.Error, L.T("IA: configurazione non leggibile", "AI: configuration not readable")); }
     }
 
     private void SetAiStatus(StatusLight light, string text)
@@ -376,12 +377,12 @@ public sealed class TrayApplicationContext : ApplicationContext
         using var run = new InteractiveRequest();
         _connectionCheck = run;
         int version = _profileVersion;
-        SetAiStatus(StatusLight.Working, "IA: verifica della connessione in corso…");
+        SetAiStatus(StatusLight.Working, L.T("IA: verifica della connessione in corso…", "AI: checking the connection…"));
         try
         {
             var config = _configService.LoadConfiguration();
             var profile = config.Profiles.Find(p => string.Equals(p.Id, config.DefaultProfile, StringComparison.OrdinalIgnoreCase));
-            if (profile == null) { SetAiStatus(StatusLight.Off, "IA: nessun profilo predefinito"); return; }
+            if (profile == null) { SetAiStatus(StatusLight.Off, L.T("IA: nessun profilo predefinito", "AI: no default profile")); return; }
             string? secret = _configService.ResolveSecret(profile.SecretRef);
             var client = LlmClientFactory.CreateClient(profile, secret: secret);
             OnlyWorkspace.Core.Models.LlmHealthResult health;
@@ -390,12 +391,12 @@ public sealed class TrayApplicationContext : ApplicationContext
             if (_isExiting || version != _profileVersion) return;
             SetAiStatus(health.IsHealthy ? StatusLight.Ok : StatusLight.Error, health.IsHealthy
                 ? $"IA: connessione verificata · {profile.DisplayName} ({profile.Model})"
-                : "IA: connessione non riuscita · " + health.ErrorMessage);
+                : L.T("IA: connessione non riuscita · ", "AI: connection failed · ") + health.ErrorMessage);
             _notifyIcon.ShowBalloonTip(3500, "OnlyWorkspace - Connessione IA", _itemStatus.Text ?? "IA", health.IsHealthy ? ToolTipIcon.Info : ToolTipIcon.Warning);
         }
         catch (OperationCanceledException)
         {
-            if (!_isExiting && version == _profileVersion) SetAiStatus(StatusLight.Waiting, run.TimedOut ? "IA: tempo massimo di 10 secondi superato." : "IA: verifica annullata.");
+            if (!_isExiting && version == _profileVersion) SetAiStatus(StatusLight.Waiting, run.TimedOut ? L.T("IA: tempo massimo di 10 secondi superato.", "AI: maximum time of 10 seconds exceeded.") : "IA: verifica annullata.");
         }
         catch (Exception ex)
         {
@@ -412,8 +413,8 @@ public sealed class TrayApplicationContext : ApplicationContext
             // control of the shared config.json. The setup and the elevated writer create it with its ACL.
             if (!Directory.Exists(_configDir))
             {
-                CopyableMessageBox.Show("La cartella di configurazione non esiste ancora: la creano il setup o il primo salvataggio della configurazione.",
-                    "Cartella dati", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                CopyableMessageBox.Show(L.T("La cartella di configurazione non esiste ancora: la creano il setup o il primo salvataggio della configurazione.", "The configuration folder does not exist yet: setup or the first configuration save creates it."),
+                    L.T("Cartella dati", "Data folder"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             Process.Start(new ProcessStartInfo
@@ -424,7 +425,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex)
         {
-            CopyableMessageBox.Show("Impossibile aprire la cartella dati: " + ErrorText.For(ex), "Cartella dati", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            CopyableMessageBox.Show(L.T("Impossibile aprire la cartella dati: ", "Cannot open the data folder: ") + ErrorText.For(ex), L.T("Cartella dati", "Data folder"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -449,7 +450,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex)
         {
-            CopyableMessageBox.Show("Impossibile aprire la cartella dei log: " + ErrorText.For(ex), "Cartella dei log", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            CopyableMessageBox.Show(L.T("Impossibile aprire la cartella dei log: ", "Cannot open the logs folder: ") + ErrorText.For(ex), L.T("Cartella dei log", "Logs folder"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -460,7 +461,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         if (!success)
         {
             _itemAutostart.Checked = !targetState;
-            CopyableMessageBox.Show("Impossibile modificare l'avvio automatico di Windows.", "Attenzione", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            CopyableMessageBox.Show(L.T("Impossibile modificare l'avvio automatico di Windows.", "Cannot change Windows automatic start."), L.T("Attenzione", "Warning"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 

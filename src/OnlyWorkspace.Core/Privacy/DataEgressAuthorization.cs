@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Privacy;
 
@@ -87,7 +88,7 @@ public static partial class DataEgress
             PolicyKey = AuthorizationPolicyKey(profile),
             CredentialSalt = salt,
             CredentialFingerprint = CredentialFingerprint(profile, salt, resolveSecret)
-                ?? throw new InvalidOperationException("Impossibile autorizzare il profilo: una chiave configurata non è disponibile.")
+                ?? throw new InvalidOperationException(L.T("Impossibile autorizzare il profilo: una chiave configurata non è disponibile.", "Cannot authorize the profile: a configured key is not available."))
         };
     }
 
@@ -151,11 +152,11 @@ public static partial class DataEgress
         var lines = new List<string> { $"{ProviderCatalog.Get(first.Type).DisplayName} — {Endpoint(first.BaseUrl)}" };
         foreach (var profile in profiles)
         {
-            string data = !profile.IsExternal ? "elaborazione locale con pseudonimizzazione; le query web non verificabili non vengono inviate."
+            string data = !profile.IsExternal ? L.T("elaborazione locale con pseudonimizzazione; le query web non verificabili non vengono inviate.", "local processing with pseudonymization; web queries that cannot be verified are not sent.")
                 : ExposurePolicy.Of(profile).MaskedText
-                    ? "email e testo libero mascherati con segnaposto, importi e date sempre sostituiti; dati sensibili non riconosciuti non anonimizzati."
-                    : "solo fatti strutturati protetti, importi e date sempre sostituiti; testo libero bloccato.";
-            string level = profile.IsExternal ? $"«{ExposurePolicy.Label(profile.Exposure)}», area del servizio: {ServiceRegions.Label(profile.ServiceRegion)}; " : string.Empty;
+                    ? L.T("email e testo libero mascherati con segnaposto, importi e date sempre sostituiti; dati sensibili non riconosciuti non anonimizzati.", "email and free text masked with placeholders, amounts and dates always replaced; sensitive data not recognized is not anonymized.")
+                    : L.T("solo fatti strutturati protetti, importi e date sempre sostituiti; testo libero bloccato.", "only protected structured facts, amounts and dates always replaced; free text blocked.");
+            string level = profile.IsExternal ? L.T($"«{ExposurePolicy.Label(profile.Exposure)}», area del servizio: {ServiceRegions.Label(profile.ServiceRegion)}; ", $"«{ExposurePolicy.Label(profile.Exposure)}», service area: {ServiceRegions.Label(profile.ServiceRegion)}; ") : string.Empty;
             lines.Add($"• {Name(profile)}: {level}{data}");
         }
         return string.Join("\r\n", lines);

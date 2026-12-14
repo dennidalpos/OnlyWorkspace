@@ -23,6 +23,7 @@ using OnlyWorkspace.Infrastructure.Llm;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Infrastructure.Security;
 using OnlyWorkspace.Outlook.Services;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -86,7 +87,7 @@ public partial class TaskPaneCoordinator : IDisposable
 
         _control.ControlReady += OnControlReady;
         _control.MessageReceived += OnMessageReceived;
-        _jobId = PaneJobs.Register(contextWindow is Microsoft.Office.Interop.Outlook.Inspector ? "finestra di un'email" : "finestra principale",
+        _jobId = PaneJobs.Register(contextWindow is Microsoft.Office.Interop.Outlook.Inspector ? L.T("finestra di un'email", "window of an email") : L.T("finestra principale", "main window"),
             () => _replay, StopActiveTask);
         PaneJobs.Changed += PostOtherJobs;
         _modelStatus.Changed += PostModelStatus;
@@ -111,7 +112,7 @@ public partial class TaskPaneCoordinator : IDisposable
             // OnControlReady loads again and shows the error in the page.
             _config = null;
             OnlyWorkspaceLog.Logger.Warning(ex, "Configuration not loaded at pane creation");
-            _modelStatus.Configure(null, null, "Configurazione non valida o assente.");
+            _modelStatus.Configure(null, null, L.T("Configurazione non valida o assente.", "Configuration invalid or missing."));
         }
     }
 
@@ -178,11 +179,11 @@ public partial class TaskPaneCoordinator : IDisposable
                 _config = null;
                 InvalidatePolicyOperations();
                 OnlyWorkspaceLog.Logger.Error(ex, "Failed to load configuration");
-                _modelStatus.Configure(null, null, "Configurazione non valida o assente.");
+                _modelStatus.Configure(null, null, L.T("Configurazione non valida o assente.", "Configuration invalid or missing."));
                 _control.PostMessage(new
                 {
                     type = "config_error",
-                    message = "Configurazione non valida o assente: apri la Configurazione per verificarla."
+                    message = L.T("Configurazione non valida o assente: apri la Configurazione per verificarla.", "Configuration invalid or missing: open the Configuration to check it.")
                 });
                 return;
             }
@@ -293,7 +294,7 @@ public partial class TaskPaneCoordinator : IDisposable
         if (_config == null) return null;
         if (_config.Profiles == null || _config.Profiles.Count == 0)
         {
-            _modelStatus.Configure(null, null, "Nessun profilo IA configurato.");
+            _modelStatus.Configure(null, null, L.T("Nessun profilo IA configurato.", "No AI profile configured."));
             return null;
         }
 
@@ -313,7 +314,7 @@ public partial class TaskPaneCoordinator : IDisposable
             _control.PostMessage(new
             {
                 type = "config_error",
-                message = "Nessun profilo IA configurato. Configura almeno un profilo per usare OnlyWorkspace."
+                message = L.T("Nessun profilo IA configurato. Configura almeno un profilo per usare OnlyWorkspace.", "No AI profile configured. Configure at least one profile to use OnlyWorkspace.")
             });
             return;
         }
@@ -411,7 +412,7 @@ public partial class TaskPaneCoordinator : IDisposable
             case "mail_analysis":
                 var analysisRequest = AnalysisRequest.Parse(message, out var analysisRaw);
                 if (analysisRequest != null) _ = ExecuteMailAnalysisAsync(analysisRequest, analysisRaw, IsRetry(message));
-                else Toast("Richiesta non valida. Nei fatti usa riferimenti espliciti, importi con valuta e scadenze in formato AAAA-MM-GG.", "info");
+                else Toast(L.T("Richiesta non valida. Nei fatti usa riferimenti espliciti, importi con valuta e scadenze in formato AAAA-MM-GG.", "Invalid request. In facts use explicit references, amounts with currency and deadlines in YYYY-MM-DD format."), "info");
                 break;
             case "analysis_question":
                 var analysisQuestion = GetString(message, "question");
@@ -463,7 +464,7 @@ public partial class TaskPaneCoordinator : IDisposable
         // "to" travels in the op so Rigenera keeps the recipients.
         var followUpTo = GetString(message, "to") ?? string.Empty;
         var followUpOp = new Dictionary<string, string?> { ["type"] = "followup_draft", ["to"] = followUpTo };
-        _ = ExecutePromptStreamAsync(followUpOp, followUpRef, "Risposta · Sollecito", body => PromptCatalog.CreateFollowUpPrompt(body, followUpTo));
+        _ = ExecutePromptStreamAsync(followUpOp, followUpRef, L.T("Risposta · Sollecito", "Reply · Reminder"), body => PromptCatalog.CreateFollowUpPrompt(body, followUpTo));
     }
 
     private void StartCustomReply(JsonElement message)
@@ -541,7 +542,7 @@ public partial class TaskPaneCoordinator : IDisposable
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Warning(ex, "Failed to open source");
-            Toast("Impossibile aprire la fonte. Verifica che sia ancora disponibile e riprova.", "error");
+            Toast(L.T("Impossibile aprire la fonte. Verifica che sia ancora disponibile e riprova.", "Cannot open the source. Check that it is still available and try again."), "error");
         }
     }
 
@@ -589,7 +590,7 @@ public partial class TaskPaneCoordinator : IDisposable
     private Task ExecuteSummaryAsync(EmailRef? target)
     {
         var op = new Dictionary<string, string?> { ["type"] = "summary" };
-        return ExecutePromptStreamAsync(op, target, "Sintesi", body => PromptCatalog.CreateSummaryPrompt(body));
+        return ExecutePromptStreamAsync(op, target, L.T("Sintesi", "Summary"), body => PromptCatalog.CreateSummaryPrompt(body));
     }
 
     public Task ExecuteReplyAsync(string? mode) => WithWebAction("reply", () => ExecuteReplyAsync(mode, null));
@@ -598,14 +599,14 @@ public partial class TaskPaneCoordinator : IDisposable
     {
         var op = new Dictionary<string, string?> { ["type"] = "reply", ["mode"] = mode };
         return string.Equals(mode, "decline", StringComparison.OrdinalIgnoreCase)
-            ? ExecutePromptStreamAsync(op, target, "Risposta · Rifiuta con alternativa", body => PromptCatalog.CreateDeclineReplyPrompt(body))
-            : ExecutePromptStreamAsync(op, target, "Risposta · Accetta", body => PromptCatalog.CreateAcceptReplyPrompt(body));
+            ? ExecutePromptStreamAsync(op, target, L.T("Risposta · Rifiuta con alternativa", "Reply · Decline with alternative"), body => PromptCatalog.CreateDeclineReplyPrompt(body))
+            : ExecutePromptStreamAsync(op, target, L.T("Risposta · Accetta", "Reply · Accept"), body => PromptCatalog.CreateAcceptReplyPrompt(body));
     }
 
     private Task ExecuteCustomReplyAsync(string instruction, EmailRef? target)
     {
         var op = new Dictionary<string, string?> { ["type"] = "custom_reply", ["instruction"] = instruction };
-        return ExecutePromptStreamAsync(op, target, "Risposta · " + Truncate(instruction, 60), body => PromptCatalog.CreateCustomReplyPrompt(body, instruction), instruction);
+        return ExecutePromptStreamAsync(op, target, L.T("Risposta · ", "Reply · ") + Truncate(instruction, 60), body => PromptCatalog.CreateCustomReplyPrompt(body, instruction), instruction);
     }
 
     /// <summary>New version of an existing draft; the op carries draft and instruction so Rigenera repeats the same step.</summary>
@@ -618,7 +619,7 @@ public partial class TaskPaneCoordinator : IDisposable
             ["draft"] = draft,
             ["followUp"] = followUp ? "1" : null
         };
-        return ExecutePromptStreamAsync(op, target, "Risposta · " + Truncate(instruction, 60), body => PromptCatalog.CreateRefineReplyPrompt(body, draft, instruction), instruction);
+        return ExecutePromptStreamAsync(op, target, L.T("Risposta · ", "Reply · ") + Truncate(instruction, 60), body => PromptCatalog.CreateRefineReplyPrompt(body, draft, instruction), instruction);
     }
 
     // op: the UI message that re-runs this turn (Rigenera/Riprova); gets the email ids once resolved.
@@ -645,8 +646,8 @@ public partial class TaskPaneCoordinator : IDisposable
             if (email == null)
             {
                 var error = target != null
-                    ? "L'email originale non è più disponibile (spostata o eliminata)."
-                    : "Seleziona o apri un'email, poi riprova.";
+                    ? L.T("L'email originale non è più disponibile (spostata o eliminata).", "The original email is no longer available (moved or deleted).")
+                    : L.T("Seleziona o apri un'email, poi riprova.", "Select or open an email, then try again.");
                 PostStream(turn, new { type = "stream_error", message = error, retryable = target == null, op });
                 return;
             }
@@ -670,7 +671,7 @@ public partial class TaskPaneCoordinator : IDisposable
 
             // A conversation cut to its most recent messages: the model and the reader are told.
             string conversationNotice = isThread ? ConversationNotice(email) : string.Empty;
-            if (isThread) PostPhase(turn, $"Lettura del thread ({email.ThreadMessages!.Count} messaggi)…");
+            if (isThread) PostPhase(turn, L.T($"Lettura del thread ({email.ThreadMessages!.Count} messaggi)…", $"Reading the thread ({email.ThreadMessages!.Count} messages)…"));
             string cleanedBody = CleanBodyOf(email, isThread, conversationNotice);
 
             // The web search runs on subject and body while the attachments are read (#45); it does not see their text.
@@ -694,7 +695,7 @@ public partial class TaskPaneCoordinator : IDisposable
             // A reminder can be written from subject and sender alone (sent email with attachments only).
             if (string.IsNullOrWhiteSpace(cleanedBody) && !followUp)
             {
-                PostStream(turn, new { type = "stream_error", message = "Il corpo dell'email è vuoto o protetto: non c'è testo da elaborare.", retryable = false });
+                PostStream(turn, new { type = "stream_error", message = L.T("Il corpo dell'email è vuoto o protetto: non c'è testo da elaborare.", "The email body is empty or protected: there is no text to process."), retryable = false });
                 return;
             }
 
@@ -707,7 +708,7 @@ public partial class TaskPaneCoordinator : IDisposable
             client = CreateLlmClient(activeProfile);
 
             OnlyWorkspaceLog.Logger.Information("Starting {Op} with model {Model} on {BaseUrl}", logOp, activeProfile.Model, activeProfile.BaseUrl);
-            PostPhase(turn, "Generazione in corso…");
+            PostPhase(turn, L.T("Generazione in corso…", "Generating…"));
 
             var response = new StringBuilder();
             var timings = new PhaseTimings();
@@ -810,7 +811,7 @@ public partial class TaskPaneCoordinator : IDisposable
             var sb = new StringBuilder();
             var documents = new List<DocumentOutcome>();
             ct.ThrowIfCancellationRequested();
-            if (copies.Saved.Count > 0) PostPhase(turn, $"Lettura allegati ({copies.Saved.Count})…");
+            if (copies.Saved.Count > 0) PostPhase(turn, L.T($"Lettura allegati ({copies.Saved.Count})…", $"Reading attachments ({copies.Saved.Count})…"));
             foreach (var attachment in copies.All.Where(a => !a.IsInline && !a.IsPecReceiptData))
             {
                 var outcome = new DocumentOutcome { Name = attachment.Name, SourceId = (copies.All.ToList().IndexOf(attachment) + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) };
@@ -881,7 +882,7 @@ public partial class TaskPaneCoordinator : IDisposable
 
     /// <summary>Structured extraction of tasks/appointments; the pane offers each as an unsaved Outlook draft.</summary>
     private Task ExecuteActionItemsAsync(EmailRef? target) =>
-        ExecuteStructuredEmailAsync("action_items", target, "Attività e appuntamenti", "Ricerca di attività e appuntamenti…",
+        ExecuteStructuredEmailAsync("action_items", target, L.T("Attività e appuntamenti", "Tasks and appointments"), L.T("Ricerca di attività e appuntamenti…", "Looking for tasks and appointments…"),
             (body, email) => PromptCatalog.CreateActionItemsPrompt(body, ReferenceDateOf(email.ReceivedTime)), PromptCatalog.ActionItemsJsonSchema, RenderActionItems);
 
     private static (string Text, object? Extra) RenderActionItems(string json, SelectedEmailInfo email) =>
@@ -924,8 +925,8 @@ public partial class TaskPaneCoordinator : IDisposable
             if (email == null)
             {
                 var error = target != null
-                    ? "L'email originale non è più disponibile (spostata o eliminata)."
-                    : "Seleziona o apri un'email, poi riprova.";
+                    ? L.T("L'email originale non è più disponibile (spostata o eliminata).", "The original email is no longer available (moved or deleted).")
+                    : L.T("Seleziona o apri un'email, poi riprova.", "Select or open an email, then try again.");
                 PostStream(turn, new { type = "stream_error", message = error, retryable = target == null, op });
                 return;
             }
@@ -985,7 +986,7 @@ public partial class TaskPaneCoordinator : IDisposable
                 // PEC: the message to work on is the attached original (with its documents), not the envelope.
                 if (attachmentsAllowed && PecMessage.IsEnvelope(email.Subject))
                 {
-                    PostPhase(turn, "Lettura del messaggio originale della PEC…");
+                    PostPhase(turn, L.T("Lettura del messaggio originale della PEC…", "Reading the original message of the certified email (PEC)…"));
                     pecOriginal = await ReadPecMessageAsync(email.EntryId, email.StoreId, ct);
                 }
                 // The invoice or the order is usually the attached document, not the email text.
@@ -1065,12 +1066,12 @@ public partial class TaskPaneCoordinator : IDisposable
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, $"OnlyWorkspace_dati_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
             File.WriteAllText(path, csv, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true)); // BOM: Excel opens UTF-8 correctly
-            Toast("CSV salvato in " + path, "success");
+            Toast(L.T("CSV salvato in ", "CSV saved to ") + path, "success");
         }
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Error(ex, "Failed to save CSV");
-            Toast("Salvataggio CSV non riuscito. Verifica la cartella di destinazione e riprova.", "error");
+            Toast(L.T("Salvataggio CSV non riuscito. Verifica la cartella di destinazione e riprova.", "Saving the CSV failed. Check the destination folder and try again."), "error");
         }
     }
 
@@ -1085,7 +1086,7 @@ public partial class TaskPaneCoordinator : IDisposable
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Error(ex, "Failed to open action item draft");
-            Toast("Bozza non aperta: fonte completa o risultato non disponibile. Riprova l'estrazione.", "error");
+            Toast(L.T("Bozza non aperta: fonte completa o risultato non disponibile. Riprova l'estrazione.", "Draft not opened: full source or result not available. Run the extraction again."), "error");
         }
     }
 
@@ -1107,7 +1108,7 @@ public partial class TaskPaneCoordinator : IDisposable
             // The origin comes from the pack, never from the model's words.
             if (item.Source < 1 || item.Source > pack.Count) continue;
             var m = pack.Items[item.Source - 1].Mail;
-            var source = $"Da email «{m.Subject}» di {m.SenderName} del {m.Received:dd/MM/yyyy}.";
+            var source = L.T($"Da email «{m.Subject}» di {m.SenderName} del {m.Received:dd/MM/yyyy}.", $"From the email «{m.Subject}» by {m.SenderName} of {m.Received:dd/MM/yyyy}.");
             item.Notes = string.IsNullOrWhiteSpace(item.Notes) ? source : item.Notes + "\n\n" + source;
         }
         return items;
@@ -1156,12 +1157,12 @@ public partial class TaskPaneCoordinator : IDisposable
             // Only categories that exist in the master list (the pane message is not trusted blindly).
             if (!_dataService.GetCategoryNames().Contains(category!, StringComparer.OrdinalIgnoreCase)) return;
             _dataService.ApplyCategory(entryId!, GetString(message, "storeId"), category!);
-            Toast($"Categoria «{category}» applicata.", "success");
+            Toast(L.T($"Categoria «{category}» applicata.", $"Category «{category}» applied."), "success");
         }
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Error(ex, "Failed to apply category");
-            Toast("Impossibile applicare la categoria. Verifica che l'email sia disponibile e riprova.", "error");
+            Toast(L.T("Impossibile applicare la categoria. Verifica che l'email sia disponibile e riprova.", "Cannot apply the category. Check that the email is available and try again."), "error");
         }
     }
 
@@ -1192,7 +1193,7 @@ public partial class TaskPaneCoordinator : IDisposable
         EmailSecurityReport? report = null;
         string webText = string.Empty;
         var sw = Stopwatch.StartNew();
-        PostStream(turn, new { type = "stream_start", kind = "action", action = "Verifica sicurezza", prompt = (string?)null });
+        PostStream(turn, new { type = "stream_start", kind = "action", action = L.T("Verifica sicurezza", "Security check"), prompt = (string?)null });
 
         SecurityReportData PostReport(SecurityCheckState state, string model)
         {
@@ -1212,7 +1213,7 @@ public partial class TaskPaneCoordinator : IDisposable
             data = _dataService.GetEmailSecurityData(_contextWindow, target?.EntryId, target?.StoreId);
             if (data == null)
             {
-                var error = target != null ? "L'email originale non è più disponibile (spostata o eliminata)." : "Seleziona o apri un'email, poi riprova.";
+                var error = target != null ? L.T("L'email originale non è più disponibile (spostata o eliminata).", "The original email is no longer available (moved or deleted).") : L.T("Seleziona o apri un'email, poi riprova.", "Select or open an email, then try again.");
                 PostStream(turn, new { type = "stream_error", message = error, retryable = target == null, op });
                 return;
             }
@@ -1229,7 +1230,7 @@ public partial class TaskPaneCoordinator : IDisposable
 
             if (data.SavedAttachments.Count > 0)
             {
-                PostPhase(turn, "Scansione allegati con Microsoft Defender…");
+                PostPhase(turn, L.T("Scansione allegati con Microsoft Defender…", "Scanning attachments with Microsoft Defender…"));
                 foreach (var saved in data.SavedAttachments)
                 {
                     var scan = await DefenderScanner.ScanFileAsync(saved.Value, TimeSpan.FromSeconds(60), ct);
@@ -1238,13 +1239,13 @@ public partial class TaskPaneCoordinator : IDisposable
                 }
                 // Static reading of the copies Defender did not block; images shown in the body are not documents.
                 var readable = data.SavedAttachments.Where(s => s.Key.ScanStatus is AttachmentScanStatus.Clean or AttachmentScanStatus.Failed && !s.Key.IsInline).ToList();
-                if (readable.Count > 0) PostPhase(turn, "Lettura statica di allegati, script e link…");
+                if (readable.Count > 0) PostPhase(turn, L.T("Lettura statica di allegati, script e link…", "Static reading of attachments, scripts and links…"));
                 foreach (var saved in readable)
                 {
                     var inspection = await AttachmentTextExtractor.InspectAsync(saved.Value, AnalysisExtractorTimeout, ct);
                     saved.Key.Inspection = inspection;
                     saved.Key.HasMacros = inspection.HasMacros;
-                    if (inspection.Error != null) saved.Key.InspectionDetail = "lettura statica non completata (" + inspection.Error + ").";
+                    if (inspection.Error != null) saved.Key.InspectionDetail = L.T("lettura statica non completata (", "static reading not completed (") + inspection.Error + ").";
                 }
             }
 
@@ -1253,14 +1254,14 @@ public partial class TaskPaneCoordinator : IDisposable
                 string.Join(",", report.Observations.Select(o => o.Code).Distinct()), report.Limits.Count);
             if (activeProfile == null)
             {
-                await FinishAsync(SecurityCheckState.Done, "Lettura IA del contenuto non eseguita: nessun profilo disponibile.", "Lettura IA del contenuto non eseguita.",
+                await FinishAsync(SecurityCheckState.Done, L.T("Lettura IA del contenuto non eseguita: nessun profilo disponibile.", "AI reading of the content not run: no profile available."), L.T("Lettura IA del contenuto non eseguita.", "AI reading of the content not run."),
                     new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = false, op });
             }
             else if (!ExposurePolicy.Of(activeProfile).WholeEmails)
             {
                 // The local checks are the answer: the level sends no email text.
-                await FinishAsync(SecurityCheckState.Done, "Lettura IA del contenuto non eseguita. " + WholeEmailsRefused(activeProfile),
-                    "Lettura IA del contenuto non eseguita per il livello di esposizione del profilo.",
+                await FinishAsync(SecurityCheckState.Done, L.T("Lettura IA del contenuto non eseguita. ", "AI reading of the content not run. ") + WholeEmailsRefused(activeProfile),
+                    L.T("Lettura IA del contenuto non eseguita per il livello di esposizione del profilo.", "AI reading of the content not run because of the profile's exposure level."),
                     new { type = "stream_end", latencyMs = sw.ElapsedMilliseconds, truncated = false, op });
             }
             else
@@ -1274,7 +1275,7 @@ public partial class TaskPaneCoordinator : IDisposable
                     report.CloudContextText(),
                     () =>
                     {
-                        PostPhase(turn, "Lettura del contenuto e riscontro delle citazioni…");
+                        PostPhase(turn, L.T("Lettura del contenuto e riscontro delle citazioni…", "Reading the content and matching the quotes…"));
                         return CreateLlmClient(activeProfile);
                     }, ct);
                 review.Assessment.AddTo(report);
@@ -1286,19 +1287,19 @@ public partial class TaskPaneCoordinator : IDisposable
         }
         catch (OperationCanceledException ex) when (PaneCancellation.IsPreviewDeclined(ex) && !ct.IsCancellationRequested)
         {
-            await FinishAsync(SecurityCheckState.Stopped, "Lettura IA annullata: contenuto non inviato.", "Lettura IA annullata nell'anteprima del mascheramento.",
-                PaneCancellation.Terminal(ex, "Security check", declined: "Lettura IA annullata: conservati i controlli locali, nessun dato inviato.",
-                    afterCloud: "Lettura IA annullata: conservati i controlli locali, questa richiesta non è stata inviata."));
+            await FinishAsync(SecurityCheckState.Stopped, L.T("Lettura IA annullata: contenuto non inviato.", "AI reading cancelled: content not sent."), L.T("Lettura IA annullata nell'anteprima del mascheramento.", "AI reading cancelled in the masking preview."),
+                PaneCancellation.Terminal(ex, "Security check", declined: L.T("Lettura IA annullata: conservati i controlli locali, nessun dato inviato.", "AI reading cancelled: local checks kept, no data sent."),
+                    afterCloud: L.T("Lettura IA annullata: conservati i controlli locali, questa richiesta non è stata inviata.", "AI reading cancelled: local checks kept, this request was not sent.")));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            await FinishAsync(SecurityCheckState.Stopped, "Verifica interrotta: lettura IA non completata.", "Verifica interrotta prima della fine.",
-                new { type = "stream_cancelled", message = "Verifica interrotta: conservati i controlli già eseguiti." });
+            await FinishAsync(SecurityCheckState.Stopped, L.T("Verifica interrotta: lettura IA non completata.", "Check stopped: AI reading not completed."), L.T("Verifica interrotta prima della fine.", "Check stopped before the end."),
+                new { type = "stream_cancelled", message = L.T("Verifica interrotta: conservati i controlli già eseguiti.", "Check stopped: the checks already run are kept.") });
         }
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Warning("Security check incomplete: {ErrorType}", ex.GetType().Name);
-            await FinishAsync(SecurityCheckState.Done, "Lettura IA del contenuto non completata.", "Controlli locali o lettura IA non completati.",
+            await FinishAsync(SecurityCheckState.Done, L.T("Lettura IA del contenuto non completata.", "AI reading of the content not completed."), L.T("Controlli locali o lettura IA non completati.", "Local checks or AI reading not completed."),
                 new { type = "stream_error", message = LlmErrorText.Describe(ex, activeProfile), retryable = Retryable(ex), op });
         }
         finally
@@ -1320,8 +1321,8 @@ public partial class TaskPaneCoordinator : IDisposable
             var view = SecurityReportView.From(report, state, model);
             PostStream(turn, new { type = "security_report", report = view });
             if (profile == null) return;
-            await RecordActionInHistoryAsync(profile, "Verifica sicurezza: " + data.Email.Subject,
-                SecurityReportView.ToMarkdown(view) + webText, _operations.ResultToken(cts), HistoryRefOf(data.Email), "Verifica sicurezza", view);
+            await RecordActionInHistoryAsync(profile, L.T("Verifica sicurezza: ", "Security check: ") + data.Email.Subject,
+                SecurityReportView.ToMarkdown(view) + webText, _operations.ResultToken(cts), HistoryRefOf(data.Email), L.T("Verifica sicurezza", "Security check"), view);
         }
         catch (OperationCanceledException)
         {
@@ -1332,7 +1333,7 @@ public partial class TaskPaneCoordinator : IDisposable
             OnlyWorkspaceLog.Logger.Warning(ex, "Failed to finalize security check");
             if (report != null)
             {
-                report.Limit("Risultato non conservato nello Storico.", partial: false);
+                report.Limit(L.T("Risultato non conservato nello Storico.", "Result not kept in History."), partial: false);
                 PostStream(turn, new { type = "security_report", report = SecurityReportView.From(report, state, model) });
             }
             // Stop remains Stop; a successful check whose finalization failed must expose the failure.
@@ -1340,7 +1341,7 @@ public partial class TaskPaneCoordinator : IDisposable
                 terminal = new
                 {
                     type = "stream_error",
-                    message = "Impossibile completare la verifica sicurezza. I controlli disponibili restano visibili.",
+                    message = L.T("Impossibile completare la verifica sicurezza. I controlli disponibili restano visibili.", "Cannot complete the security check. The available checks stay visible."),
                     retryable = true,
                     op = new { type = "security", entryId = data?.Email.EntryId, storeId = data?.Email.StoreId }
                 };
@@ -1365,7 +1366,7 @@ public partial class TaskPaneCoordinator : IDisposable
             var (excluded, forbidden) = SecurityAttachmentPolicy.BeforeReading(profile, facts, saved.Key != null);
             if (excluded == null)
             {
-                PostPhase(turn, "Lettura dell’allegato per la verifica sicurezza…");
+                PostPhase(turn, L.T("Lettura dell’allegato per la verifica sicurezza…", "Reading the attachment for the security check…"));
                 var extraction = await AttachmentTextExtractor.ExtractAsync(saved.Value, AttachmentTextExtractor.WholeDocumentChars, AnalysisExtractorTimeout, ct, OcrEnabled);
                 excluded = SecurityAttachmentPolicy.AfterReading(extraction);
                 if (excluded == null) sources.Add(SecuritySource.Attachment(i, facts.Name, extraction.Text));
@@ -1495,7 +1496,7 @@ public partial class TaskPaneCoordinator : IDisposable
         // The action goes on from Outlook data, as after any failed search, and says why. SearchAsync blocks every
         // query except the masked ones of an Esteso cloud profile; the notice is checked first so the reason names the host.
         if (!DataEgress.AllowsWeb(_config, profile, _configService.ResolveSecret))
-            throw new DataEgressBlockedException("ricerca web verso " + string.Join(", ", DataEgress.WebHosts(profile)) + " non autorizzata dall'informativa sull'uscita dei dati (Configurazione, Privacy e dati).");
+            throw new DataEgressBlockedException(L.T("ricerca web verso ", "web search to ") + string.Join(", ", DataEgress.WebHosts(profile)) + L.T(" non autorizzata dall'informativa sull'uscita dei dati (Configurazione, Privacy e dati).", " not authorized by the notice on data leaving Outlook (Configuration, Privacy and data)."));
         var secret = string.IsNullOrEmpty(profile.SecretRef) ? null : _configService.ResolveSecret(profile.SecretRef);
         var webSecret = string.IsNullOrEmpty(profile.WebSearchSecretRef) ? null : _configService.ResolveSecret(profile.WebSearchSecretRef);
         UiSync.Ensure();
@@ -1504,14 +1505,14 @@ public partial class TaskPaneCoordinator : IDisposable
             externalRequestStarting: () =>
             {
                 if (_configService.HasConfigurationChanged())
-                    throw new OperationCanceledException("La policy del profilo è cambiata.");
+                    throw new OperationCanceledException(L.T("La policy del profilo è cambiata.", "The profile's policy changed."));
                 EnsureProfileCurrent(profile);
                 if (secret != _configService.ResolveSecret(profile.SecretRef) || webSecret != _configService.ResolveSecret(profile.WebSearchSecretRef) ||
                     !DataEgress.AllowsWeb(_config, profile, _configService.ResolveSecret))
                     throw new DataEgressBlockedException(DataEgress.BlockedMessageFor(profile));
                 ui.Send(_ => PostStream(turn, new { type = "cloud_used" }), null);
             });
-        PostPhase(turn, "Ricerca web in corso…");
+        PostPhase(turn, L.T("Ricerca web in corso…", "Searching the web…"));
         // Esteso: the request text leaves only through a pseudonymization map built for this search.
         OnlyWorkspace.Core.Privacy.Pseudonymizer? mask = WebSearchService.AllowsMaskedSearch(profile)
             ? new OnlyWorkspace.Core.Privacy.Pseudonymizer(await ReadPrivacyEntitiesOnUiAsync(ui, ct), true, true,
@@ -1596,7 +1597,7 @@ public partial class TaskPaneCoordinator : IDisposable
         _control.PostMessage(new
         {
             type = "config_error",
-            message = "OnlyWorkspace non è ancora configurato: crea un profilo IA nella Configurazione."
+            message = L.T("OnlyWorkspace non è ancora configurato: crea un profilo IA nella Configurazione.", "OnlyWorkspace is not configured yet: create an AI profile in the Configuration.")
         });
     }
 
@@ -1731,14 +1732,14 @@ public partial class TaskPaneCoordinator : IDisposable
             if (followUp && source != null)
             {
                 _dataService.OpenFollowUpDraft(source.EntryId, source.StoreId, text);
-                Toast("Sollecito aperto in Outlook, indirizzato ai destinatari originali. Rivedilo prima di inviare.", "success");
+                Toast(L.T("Sollecito aperto in Outlook, indirizzato ai destinatari originali. Rivedilo prima di inviare.", "Reminder opened in Outlook, addressed to the original recipients. Review it before sending."), "success");
                 return;
             }
             var atCursor = _dataService.InsertReplyDraft(text, _contextWindow, replyAll, source?.EntryId, source?.StoreId);
-            Toast(replyAll && !atCursor ? "Bozza «Rispondi a tutti» aperta in Outlook."
+            Toast(replyAll && !atCursor ? L.T("Bozza «Rispondi a tutti» aperta in Outlook.", "«Reply all» draft opened in Outlook.")
                 // #58: «A tutti» cannot change the recipients of a message already being written.
-                : replyAll ? "Bozza inserita nel messaggio aperto: i destinatari restano quelli scelti lì, controlla «A tutti» prima di inviare."
-                : "Bozza inserita in Outlook. Rivedila prima di inviare.", "success");
+                : replyAll ? L.T("Bozza inserita nel messaggio aperto: i destinatari restano quelli scelti lì, controlla «A tutti» prima di inviare.", "Draft inserted in the open message: the recipients stay those chosen there; check «Reply all» before sending.")
+                : L.T("Bozza inserita in Outlook. Rivedila prima di inviare.", "Draft inserted in Outlook. Review it before sending."), "success");
             OnlyWorkspaceLog.Logger.Information("Draft inserted into Outlook (replyAll={ReplyAll}, atCursor={AtCursor})", replyAll, atCursor);
         }
         catch (ReplyTargetMismatchException ex)
@@ -1748,7 +1749,7 @@ public partial class TaskPaneCoordinator : IDisposable
         }
         catch (Exception ex)
         {
-            Toast("Inserimento bozza non riuscito. Verifica che Outlook sia disponibile e riprova.", "error");
+            Toast(L.T("Inserimento bozza non riuscito. Verifica che Outlook sia disponibile e riprova.", "Inserting the draft failed. Check that Outlook is available and try again."), "error");
             OnlyWorkspaceLog.Logger.Error(ex, "Failed to insert reply draft");
         }
     }
@@ -1762,7 +1763,7 @@ public partial class TaskPaneCoordinator : IDisposable
             {
                 type = "connection_info",
                 isValid = false,
-                errorMessage = "Nessun profilo IA configurato o configurazione non valida.",
+                errorMessage = L.T("Nessun profilo IA configurato o configurazione non valida.", "No AI profile configured or invalid configuration."),
                 outlookVersion = _dataService.GetOutlookVersion(),
                 outlookBitness = _dataService.GetOutlookBitness(),
                 productVersion = ProductInfo.Version
@@ -1820,12 +1821,12 @@ public partial class TaskPaneCoordinator : IDisposable
         }
     }
 
-    public const string ConfigUnavailableText = "Strumento di configurazione non trovato. Contatta l'amministratore.";
+    public static string ConfigUnavailableText => L.T("Strumento di configurazione non trovato. Contatta l'amministratore.", "Configuration tool not found. Contact the administrator.");
 
     public void ShowConfigUnavailable() => Toast(ConfigUnavailableText, "error");
 
     /// <summary>Context menu on an item that is not an email (meeting, report): nothing to act on.</summary>
-    public void ShowNotAnEmail() => Toast("L'elemento scelto non è un'email: questa azione funziona sui messaggi di posta.", "error");
+    public void ShowNotAnEmail() => Toast(L.T("L'elemento scelto non è un'email: questa azione funziona sui messaggi di posta.", "The chosen item is not an email: this action works on mail messages."), "error");
 
     /// <summary>toggle: a second click on a pane already on screen closes the screen instead of reopening it.</summary>
     public void ShowHistoryDrawer(bool toggle = false)
@@ -1854,12 +1855,12 @@ public partial class TaskPaneCoordinator : IDisposable
                 outlookVersion: _dataService.GetOutlookVersion(),
                 outlookBitness: _dataService.GetOutlookBitness());
             _lastDiagnosticsPath = zipPath;
-            Toast("Diagnostica salvata: " + Path.GetFileName(zipPath), "success", "open_diagnostics_folder");
+            Toast(L.T("Diagnostica salvata: ", "Diagnostics saved: ") + Path.GetFileName(zipPath), "success", "open_diagnostics_folder");
             OnlyWorkspaceLog.Logger.Information("Diagnostics ZIP exported to {ZipPath}", zipPath);
         }
         catch (Exception ex)
         {
-            Toast("Esportazione diagnostica non riuscita. Verifica la cartella di destinazione e riprova.", "error");
+            Toast(L.T("Esportazione diagnostica non riuscita. Verifica la cartella di destinazione e riprova.", "Diagnostics export failed. Check the destination folder and try again."), "error");
             OnlyWorkspaceLog.Logger.Error(ex, "Diagnostics export failed");
         }
     }
@@ -1910,11 +1911,11 @@ public partial class TaskPaneCoordinator : IDisposable
     {
         var current = GetActiveProfile();
         if (current == null || ConversationPolicy.Key(current) != ConversationPolicy.Key(profile))
-            throw new OperationCanceledException("La policy del profilo è cambiata.");
+            throw new OperationCanceledException(L.T("La policy del profilo è cambiata.", "The profile's policy changed."));
     }
 
     // Only Minimo sends typed facts alone; Standard and Esteso send masked text, so raising the level unlocks the action.
-    public const string FactsOnlyMessage = PaneWording.FactsOnly;
+    public static string FactsOnlyMessage => PaneWording.FactsOnly;
 
     /// <summary>The action sends whole emails, appointments or contacts: refused at a cards-only exposure level, before any request.</summary>
     private static void EnsureWholeEmails(LlmProfileConfig profile)
@@ -1928,7 +1929,7 @@ public partial class TaskPaneCoordinator : IDisposable
         UiSync.Ensure();
         var dispatchUi = System.Threading.SynchronizationContext.Current!;
         if (profile.IsExternal && _configService.HasConfigurationChanged())
-            throw new OperationCanceledException("La policy del profilo è cambiata.");
+            throw new OperationCanceledException(L.T("La policy del profilo è cambiata.", "The profile's policy changed."));
         // Nothing leaves the PC towards a server the administrator's notice does not cover. Checked first: with no notice
         // the level is not the reason, and naming it sent users to raise a level that would still be blocked.
         if (!DataEgress.AllowsModel(_config, profile, _configService.ResolveSecret)) throw new DataEgressBlockedException(DataEgress.BlockedMessageFor(profile));
@@ -1948,10 +1949,10 @@ public partial class TaskPaneCoordinator : IDisposable
         return new LlmRequestDispatcher(LlmClientFactory.CreateClient(profile, secret), profile, () =>
         {
             if (profile.IsExternal && _configService.HasConfigurationChanged())
-                throw new OperationCanceledException("La policy del profilo è cambiata.");
+                throw new OperationCanceledException(L.T("La policy del profilo è cambiata.", "The profile's policy changed."));
             if (epoch != System.Threading.Volatile.Read(ref _policyEpoch) || secret != _configService.ResolveSecret(profile.SecretRef) ||
                 webSecret != _configService.ResolveSecret(profile.WebSearchSecretRef))
-                throw new OperationCanceledException("La policy del profilo è cambiata.");
+                throw new OperationCanceledException(L.T("La policy del profilo è cambiata.", "The profile's policy changed."));
             if (!DataEgress.AllowsModel(_config, profile, _configService.ResolveSecret)) throw new DataEgressBlockedException(DataEgress.BlockedMessageFor(profile));
         }, status, () => dispatchUi.Send(_ =>
         {

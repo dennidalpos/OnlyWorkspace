@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Agents;
 
@@ -16,7 +17,7 @@ public sealed class ExtractionDiagnostics
             _discarded[pair.Key] = (_discarded.TryGetValue(pair.Key, out int count) ? count : 0) + pair.Value;
     }
     public string Describe() => !IsPartial ? string.Empty :
-        "Risultato parziale: " + DiscardedCount + " voci non valide scartate (" +
+        L.T("Risultato parziale: ", "Partial result: ") + DiscardedCount + L.T(" voci non valide scartate (", " invalid items discarded (") +
         string.Join("; ", _discarded.Select(p => p.Key + ": " + p.Value)) + ").";
 }
 

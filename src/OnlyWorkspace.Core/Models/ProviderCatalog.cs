@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Models;
 
@@ -47,8 +48,8 @@ public sealed class ProviderCapabilities
     public string LiveProvenOn { get; }
 
     /// <summary>Words shown beside a connector that has no real-service proof.</summary>
-    public const string UntestedLabel = "non provato";
-    public const string UntestedNote = "Non provato con un servizio reale: il collegamento è verificato solo con risposte simulate. Usa «Verifica connessione» con il tuo account prima di affidargli dati.";
+    public static string UntestedLabel => L.T("non provato", "not tested");
+    public static string UntestedNote => L.T("Non provato con un servizio reale: il collegamento è verificato solo con risposte simulate. Usa «Verifica connessione» con il tuo account prima di affidargli dati.", "Not tested with a real service: the connection is verified only with simulated answers. Use «Check connection» with your account before trusting it with data.");
     /// <summary>Official API reference, shown as tooltip.</summary>
     public string DocsUrl { get; }
 
@@ -133,7 +134,7 @@ public static class ProviderCatalog
         new ProviderCapabilities("qwen", "QwenCloud", ApiFamily.OpenAI, "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1", true, Bearer,
             "https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope", webSearch: WebSearchMode.BasicResponses,
             thinkToggle: true, forcesWebTool: true, liveProven: true, liveProvenOn: "2026-11-11"),
-        new ProviderCapabilities(OpenAICompatible, "Compatibile OpenAI", ApiFamily.OpenAI, "", false, None,
+        new ProviderCapabilities(OpenAICompatible, L.T("Compatibile OpenAI", "OpenAI compatible"), ApiFamily.OpenAI, "", false, None,
             "https://developers.openai.com/api/reference")
     };
 
@@ -144,8 +145,8 @@ public static class ProviderCatalog
     {
         var sizes = new (int Window, int Output)[] { (8192, 1024), (16384, 2048), (32768, 4096), (65536, 4096), (131072, 4096), (262144, 4096) };
         var list = sizes.Select(s => new ContextPreset("ctx-" + s.Window / 1024 + "k",
-            $"{Tokens(s.Window)} · risposta {Tokens(s.Output)} · prompt {Tokens(ComputeBudget(s.Window, s.Output))}", s.Window, s.Output)).ToList();
-        list.Add(new ContextPreset("custom", "Personalizzato", 0, 0));
+            L.T($"{Tokens(s.Window)} · risposta {Tokens(s.Output)} · prompt {Tokens(ComputeBudget(s.Window, s.Output))}", $"{Tokens(s.Window)} · answer {Tokens(s.Output)} · prompt {Tokens(ComputeBudget(s.Window, s.Output))}"), s.Window, s.Output)).ToList();
+        list.Add(new ContextPreset("custom", L.T("Personalizzato", "Custom"), 0, 0));
         return list;
     }
 
@@ -170,7 +171,7 @@ public static class ProviderCatalog
         int maximum = ComputeBudget(profile.NumCtx, profile.MaxOutputTokens);
         if (profile.NumCtx <= 0 || profile.MaxOutputTokens <= 0 || profile.ContextBudgetTokens <= 0 ||
             maximum <= 0 || profile.ContextBudgetTokens > maximum)
-            throw new InvalidOperationException($"Profilo '{profile.Id}': budget Ollama non coerente con NumCtx e output (massimo {maximum}).");
+            throw new InvalidOperationException(L.T($"Profilo '{profile.Id}': budget Ollama non coerente con NumCtx e output (massimo {maximum}).", $"Profile '{profile.Id}': Ollama budget not consistent with NumCtx and output (maximum {maximum})."));
         return profile.ContextBudgetTokens;
     }
 

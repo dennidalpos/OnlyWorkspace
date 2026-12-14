@@ -8,6 +8,7 @@ using OnlyWorkspace.Core.Archive;
 using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Infrastructure.Llm;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -61,7 +62,7 @@ internal sealed class ProbeFlow
         if (_host.IsLoading || _host.Diagnosis.ProbeRunning) return;
         if (string.IsNullOrWhiteSpace(p.Model) || string.IsNullOrWhiteSpace(p.BaseUrl))
         {
-            _host.SetStatus("Inserisci indirizzo e modello prima della diagnosi.", Tone.Warning);
+            _host.SetStatus(L.T("Inserisci indirizzo e modello prima della diagnosi.", "Enter address and model before the diagnostics."), Tone.Warning);
             return;
         }
 
@@ -84,7 +85,7 @@ internal sealed class ProbeFlow
             _host.RecordResult(p, result);
             if (result.Kind == ProbeKind.Web) _host.ShowWebSupport(p, result.Outcome, result.Detail);
             // Posted: a callback may land after the run ended, and must not overwrite its final status.
-            if (_host.Diagnosis.IsProbe(run)) _host.SetStatus($"Prova {done} di {kinds.Count}: {ProbeName(result.Kind)} {OutcomeWord(result.Outcome)}.", Tone.Warning, StatusLight.Working);
+            if (_host.Diagnosis.IsProbe(run)) _host.SetStatus(L.T($"Prova {done} di {kinds.Count}: {ProbeName(result.Kind)} {OutcomeWord(result.Outcome)}.", $"Test {done} of {kinds.Count}: {ProbeName(result.Kind)} {OutcomeWord(result.Outcome)}."), Tone.Warning, StatusLight.Working);
         });
 
         var plain = Probing(p, reasoning: false);
@@ -94,22 +95,22 @@ internal sealed class ProbeFlow
         {
             client = _createClient(plain, secret);
             reasoningClient = _createClient(thinking, secret);
-            _host.SetStatus($"Prove in corso (0 di {kinds.Count})…", Tone.Warning, StatusLight.Working);
+            _host.SetStatus(L.T($"Prove in corso (0 di {kinds.Count})…", $"Tests in progress (0 of {kinds.Count})…"), Tone.Warning, StatusLight.Working);
             Func<CancellationToken, Task<(bool?, string)>>? web = webAvailable ? ct => _webProbe(p, secret, webSecret, ct) : null;
             await _run(client, reasoningClient, kinds, web, progress, run.Token);
             if (Current())
             {
-                _host.SetStatus("Diagnosi completata. Gli esiti si salvano con Salva.", Tone.Success);
-                _host.LogActivity($"[CAPACITÀ] Profilo '{p.Id}', modello '{p.Model}': diagnosi completata.");
+                _host.SetStatus(L.T("Diagnosi completata. Gli esiti si salvano con Salva.", "Diagnostics completed. The outcomes are saved with Save."), Tone.Success);
+                _host.LogActivity(L.T($"[CAPACITÀ] Profilo '{p.Id}', modello '{p.Model}': diagnosi completata.", $"[CAPABILITIES] Profile '{p.Id}', model '{p.Model}': diagnostics completed."));
             }
         }
         catch (OperationCanceledException)
         {
-            if (Current()) _host.SetStatus($"Diagnosi interrotta: {done} di {kinds.Count} esiti conservati.", Tone.Warning);
+            if (Current()) _host.SetStatus(L.T($"Diagnosi interrotta: {done} di {kinds.Count} esiti conservati.", $"Diagnostics stopped: {done} of {kinds.Count} outcomes kept."), Tone.Warning);
         }
         catch (Exception ex)
         {
-            if (Current()) _host.SetStatus("Diagnosi non avviata: " + ErrorText.For(ex), Tone.Danger);
+            if (Current()) _host.SetStatus(L.T("Diagnosi non avviata: ", "Diagnostics not started: ") + ErrorText.For(ex), Tone.Danger);
         }
         finally
         {
@@ -122,17 +123,17 @@ internal sealed class ProbeFlow
 
     internal static string ProbeName(ProbeKind kind) => kind switch
     {
-        ProbeKind.Text => "risposta testuale",
-        ProbeKind.Json => "JSON strutturato",
-        ProbeKind.Reasoning => "ragionamento",
-        _ => "Ricerca web"
+        ProbeKind.Text => L.T("risposta testuale", "text answer"),
+        ProbeKind.Json => L.T("JSON strutturato", "structured JSON"),
+        ProbeKind.Reasoning => L.T("ragionamento", "reasoning"),
+        _ => L.T("Ricerca web", "Web search")
     };
 
     internal static string OutcomeWord(ProbeOutcome outcome) => outcome switch
     {
-        ProbeOutcome.Supported => "riuscita",
-        ProbeOutcome.Unsupported => "non supportata",
-        _ => "inconcludente"
+        ProbeOutcome.Supported => L.T("riuscita", "succeeded"),
+        ProbeOutcome.Unsupported => L.T("non supportata", "not supported"),
+        _ => L.T("inconcludente", "inconclusive")
     };
 
     /// <summary>
@@ -164,9 +165,9 @@ internal sealed class ProbeFlow
         var support = await search.CheckSupportAsync(cancellationToken);
         return support switch
         {
-            WebSearchSupport.Supported => (true, "Ricerca di prova eseguita dal servizio."),
-            WebSearchSupport.Unsupported => (false, "Il modello ha risposto senza cercare sul web."),
-            _ => (null, "Verifica non conclusa: " + (search.LastCheckError ?? "nessuna ricerca eseguita"))
+            WebSearchSupport.Supported => (true, L.T("Ricerca di prova eseguita dal servizio.", "Test search run by the service.")),
+            WebSearchSupport.Unsupported => (false, L.T("Il modello ha risposto senza cercare sul web.", "The model answered without searching the web.")),
+            _ => (null, L.T("Verifica non conclusa: ", "Check not concluded: ") + (search.LastCheckError ?? L.T("nessuna ricerca eseguita", "no search run")))
         };
     }
 }

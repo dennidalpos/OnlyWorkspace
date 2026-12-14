@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Agents;
 
@@ -63,10 +64,10 @@ public static class CalendarScanSummary
     public static string Request(int candidates, bool requested, bool stopped)
     {
         string sent = candidates == 1 ? "1 inviata" : candidates + " inviate";
-        if (requested && stopped) return $"{sent} al modello in una sola richiesta, interrotta prima della risposta: nessuna voce ricevuta. ";
-        if (requested) return $"{sent} al modello in una sola richiesta perché parlano di incontri o scadenze. ";
-        if (candidates > 0) return (candidates == 1 ? "1 email candidata" : $"{candidates} email candidate") + ", nessuna richiesta inviata al modello. ";
-        return "nessuna parla di incontri o scadenze. ";
+        if (requested && stopped) return L.T($"{sent} al modello in una sola richiesta, interrotta prima della risposta: nessuna voce ricevuta. ", $"{sent} to the model in a single request, stopped before the answer: no item received. ");
+        if (requested) return L.T($"{sent} al modello in una sola richiesta perché parlano di incontri o scadenze. ", $"{sent} to the model in a single request because they talk about meetings or deadlines. ");
+        if (candidates > 0) return (candidates == 1 ? L.T("1 email candidata", "1 candidate email") : L.T($"{candidates} email candidate", $"{candidates} candidate emails")) + L.T(", nessuna richiesta inviata al modello. ", ", no request sent to the model. ");
+        return L.T("nessuna parla di incontri o scadenze. ", "none talks about meetings or deadlines. ");
     }
 }
 

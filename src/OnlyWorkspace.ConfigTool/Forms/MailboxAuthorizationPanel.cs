@@ -11,6 +11,7 @@ using OnlyWorkspace.Core.Archive;
 using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Infrastructure.Archive;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -28,8 +29,8 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
     private readonly CancellationToken _lifetime;
     private readonly ThemedComboBox _profiles = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 240, Anchor = AnchorStyles.Left };
     // GrowAndShrink like the other buttons: GrowOnly keeps the size of an intermediate DPI layout (twice as tall at 150%).
-    private readonly FlatButton _refresh = Metrics.CommandButton(new FlatButton { Text = "Aggiorna" });
-    private readonly ThemedCheckBox _mine = new() { Text = "Archivio attivo per me", AutoSize = true, Margin = new Padding(3, 6, 3, 6) };
+    private readonly FlatButton _refresh = Metrics.CommandButton(new FlatButton { Text = L.T("Aggiorna", "Refresh") });
+    private readonly ThemedCheckBox _mine = new() { Text = L.T("Archivio attivo per me", "Archive on for me"), AutoSize = true, Margin = new Padding(3, 6, 3, 6) };
     private readonly TableLayoutPanel _grid = new() { AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 4, 0, 4) };
     private readonly SelectableLabel _status = new() { AutoSize = true, MaximumSize = new Size(Metrics.TextWidthPage, 0), Margin = new Padding(3, 4, 3, 0) };
     private readonly Dictionary<string, CheckBox> _rows = new(StringComparer.Ordinal);
@@ -97,7 +98,7 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
         Dock = DockStyle.Fill;
 
         var top = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = Padding.Empty };
-        top.Controls.Add(new SelectableLabel { Text = "Profilo Outlook:", AutoSize = true, Margin = new Padding(0, 8, 6, 3) });
+        top.Controls.Add(new SelectableLabel { Text = L.T("Profilo Outlook:", "Outlook profile:"), AutoSize = true, Margin = new Padding(0, 8, 6, 3) });
         top.Controls.Add(_profiles);
         top.Controls.Add(_refresh);
         Controls.Add(top);
@@ -106,9 +107,9 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
         Controls.Add(_status);
         for (int i = 0; i < 2; i++) _grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-        _tips.SetToolTip(_profiles, "Ogni profilo di Outlook ha un proprio archivio. Le cassette compaiono dopo il primo avvio di Outlook con l'archivio attivo.");
-        _tips.SetToolTip(_mine, "Vale solo per il tuo utente Windows. Spento: Outlook non crea né aggiorna il tuo archivio; quello esistente resta finché non lo elimini.");
-        _tips.SetToolTip(_refresh, "Rilegge cassette e scelte dall'archivio.");
+        _tips.SetToolTip(_profiles, L.T("Ogni profilo di Outlook ha un proprio archivio. Le cassette compaiono dopo il primo avvio di Outlook con l'archivio attivo.", "Each Outlook profile has its own archive. The mailboxes appear after the first Outlook start with the archive on."));
+        _tips.SetToolTip(_mine, L.T("Vale solo per il tuo utente Windows. Spento: Outlook non crea né aggiorna il tuo archivio; quello esistente resta finché non lo elimini.", "Applies only to your Windows user. Off: Outlook neither creates nor updates your archive; the existing one stays until you delete it."));
+        _tips.SetToolTip(_refresh, L.T("Rilegge cassette e scelte dall'archivio.", "Reads mailboxes and choices from the archive again."));
 
         RefreshUserPreference();
         _mine.CheckStateChanged += (_, _) =>
@@ -118,13 +119,13 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
             {
                 _config.SetUserFlag(ArchiveScope.UserOffFlag, !_mine.Checked);
                 RefreshUserPreference();
-                SetStatus(_mine.Checked ? "Archivio attivo: Outlook lo aggiorna quando il PC è inattivo." : "Archivio spento per il tuo utente.", Tone.Success);
+                SetStatus(_mine.Checked ? L.T("Archivio attivo: Outlook lo aggiorna quando il PC è inattivo.", "Archive on: Outlook updates it when the PC is idle.") : L.T("Archivio spento per il tuo utente.", "Archive off for your user."), Tone.Success);
             }
             catch (Exception ex)
             {
                 RefreshUserPreference();
                 OnlyWorkspace.Infrastructure.Logging.OnlyWorkspaceLog.Logger.Warning(ex, "Archive preference save failed");
-                SetStatus("Scelta non salvata: " + ErrorText.For(ex), Tone.Danger);
+                SetStatus(L.T("Scelta non salvata: ", "Choice not saved: ") + ErrorText.For(ex), Tone.Danger);
             }
             _grid.Enabled = _mine.CheckState == CheckState.Checked && !_scopeUnknown && _busy == 0;
         };
@@ -158,7 +159,7 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
         {
             _mine.CheckState = CheckState.Indeterminate;
             OnlyWorkspace.Infrastructure.Logging.OnlyWorkspaceLog.Logger.Warning(ex, "Archive preference read failed");
-            _preferenceError = "Scelta archivio non leggibile; raccolta sospesa: " + ErrorText.For(ex);
+            _preferenceError = L.T("Scelta archivio non leggibile; raccolta sospesa: ", "Archive choice not readable; collection paused: ") + ErrorText.For(ex);
         }
         finally { _building = building; }
         _grid.Enabled = _mine.CheckState == CheckState.Checked && !_scopeUnknown && _busy == 0;
@@ -184,8 +185,8 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
     // The last reading listed the mailboxes: no polling, and a quick return to the page keeps it.
     private bool _complete;
 
-    internal const string ArchiveDisabled = "L'archivio non è abilitato su questo PC: l'amministratore lo attiva qui sopra con «Archivio locale delle email» e Salva.";
-    internal const string ArchiveNotCreated = "Archivio non ancora creato: apri Outlook, le cassette compaiono qui da sole.";
+    internal static string ArchiveDisabled => L.T("L'archivio non è abilitato su questo PC: l'amministratore lo attiva qui sopra con «Archivio locale delle email» e Salva.", "The archive is not enabled on this PC: the administrator turns it on above with «Local email archive» and Save.");
+    internal static string ArchiveNotCreated => L.T("Archivio non ancora creato: apri Outlook, le cassette compaiono qui da sole.", "Archive not created yet: open Outlook, the mailboxes appear here by themselves.");
 
     /// <summary>
     /// The page is shown again: read the archive only when nothing runs and the last reading, with its mailboxes, is recent,
@@ -241,7 +242,7 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
             if (!Closing)
             {
                 if (_profiles.Items.Count == 0) ShowOutlookProfile(null, Tone.Warning);
-                SetStatus("Motore dell'archivio non raggiungibile: " + ErrorText.For(ex), Tone.Warning);
+                SetStatus(L.T("Motore dell'archivio non raggiungibile: ", "Archive engine not reachable: ") + ErrorText.For(ex), Tone.Warning);
             }
         }
         finally
@@ -309,14 +310,14 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
             var own = StoreOwnAddresses.Parse(await client.GetMetaAsync(StoreOwnAddresses.MetaKey, _lifetime));
             BuildGrid(stores, chosen, own, closed.Select(c => c.StoreId).ToList());
             _complete = stores.Count > 0;
-            SetStatus(stores.Count == 0 ? "Cassette non ancora rilevate: apri Outlook, compaiono qui da sole." : string.Empty, Tone.Muted);
+            SetStatus(stores.Count == 0 ? L.T("Cassette non ancora rilevate: apri Outlook, compaiono qui da sole.", "Mailboxes not detected yet: open Outlook, they appear here by themselves.") : string.Empty, Tone.Muted);
         }
         catch (Exception ex)
         {
             if (!Closing)
             {
                 MarkStoresUnknown();
-                SetStatus("Archivio non leggibile: " + ErrorText.For(ex) + " Premi Aggiorna prima di modificare le scelte.", Tone.Warning);
+                SetStatus(L.T("Archivio non leggibile: ", "Archive not readable: ") + ErrorText.For(ex) + L.T(" Premi Aggiorna prima di modificare le scelte.", " Press Refresh before changing the choices."), Tone.Warning);
             }
         }
     }
@@ -329,13 +330,13 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
         {
             _grid.SuspendLayout();
             ClearGrid();
-            AddRow(Ui.SetFont(new SelectableLabel { Text = "Cassetta", AutoSize = true }, 9F, FontStyle.Bold),
-                Header("Archivio", "Le email della cassetta entrano nell'archivio locale cifrato di questo PC."));
+            AddRow(Ui.SetFont(new SelectableLabel { Text = L.T("Cassetta", "Mailbox"), AutoSize = true }, 9F, FontStyle.Bold),
+                Header(L.T("Archivio", "Archive"), L.T("Le email della cassetta entrano nell'archivio locale cifrato di questo PC.", "The mailbox's emails go into the encrypted local archive of this PC.")));
 
             _scopeUnknown = false;
             _persistedStores = chosen;
             bool allArchive = chosen.IsAll;
-            AddStore(AllRowId, "Tutte le cassette, anche future", true, allArchive, null);
+            AddStore(AllRowId, L.T("Tutte le cassette, anche future", "Every mailbox, future ones too"), true, allArchive, null);
             foreach (var store in stores)
             {
                 bool archived = chosen.Allows(store.Id);
@@ -376,8 +377,8 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
         Control label = new SelectableLabel { Text = name, AutoSize = true, Margin = new Padding(3, 6, 3, 3) };
         if (removableName != null)
         {
-            var remove = Metrics.CompactButton(new FlatButton { Text = "Togli dall'archivio", AccessibleName = "Togli dall'archivio: " + name });
-            _tips.SetToolTip(remove, "Elimina dall'archivio di questo PC le email della cassetta chiusa, con dati e scelte. Non si possono recuperare.");
+            var remove = Metrics.CompactButton(new FlatButton { Text = L.T("Togli dall'archivio", "Remove from the archive"), AccessibleName = L.T("Togli dall'archivio: ", "Remove from the archive: ") + name });
+            _tips.SetToolTip(remove, L.T("Elimina dall'archivio di questo PC le email della cassetta chiusa, con dati e scelte. Non si possono recuperare.", "Deletes from this PC's archive the emails of the closed mailbox, with data and choices. They cannot be recovered."));
             remove.Click += async (_, _) => await RemoveClosedAsync(id, removableName);
             var line = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
             line.Controls.Add(label);
@@ -385,7 +386,7 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
             label = line;
         }
         AddRow(label, archive);
-        _tips.SetToolTip(archive, "Sceglie se conservare le email nell’archivio locale. Con Tutte le cassette attivo le singole scelte sono bloccate; le cassette chiuse si modificano riaprendole in Outlook.");
+        _tips.SetToolTip(archive, L.T("Sceglie se conservare le email nell’archivio locale. Con Tutte le cassette attivo le singole scelte sono bloccate; le cassette chiuse si modificano riaprendole in Outlook.", "Chooses whether to keep the emails in the local archive. With Every mailbox on, the single choices are locked; closed mailboxes are changed by opening them again in Outlook."));
         _rows[id] = archive;
         _names[id] = name;
         if (open) _open.Add(id);
@@ -398,18 +399,18 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
     /// </summary>
     private void AddOwnAddresses(ArchiveOpenStore store, StoreOwnEntry? entry)
     {
-        var box = new ThemedTextBox { Width = 360, Text = string.Join("; ", entry?.Effective ?? Array.Empty<string>()), AccessibleName = "Indirizzi miei: " + store.Name };
-        var save = Metrics.CompactButton(new FlatButton { Text = "Salva", AccessibleName = "Salva gli indirizzi miei: " + store.Name });
+        var box = new ThemedTextBox { Width = 360, Text = string.Join("; ", entry?.Effective ?? Array.Empty<string>()), AccessibleName = L.T("Indirizzi miei: ", "My addresses: ") + store.Name };
+        var save = Metrics.CompactButton(new FlatButton { Text = L.T("Salva", "Save"), AccessibleName = L.T("Salva gli indirizzi miei: ", "Save my addresses: ") + store.Name });
         // Its own Save, unlike the ticks that apply at once: said where the user looks.
-        _tips.SetToolTip(save, "Salva subito questi indirizzi per il tuo archivio (non serve il Salva della finestra).");
+        _tips.SetToolTip(save, L.T("Salva subito questi indirizzi per il tuo archivio (non serve il Salva della finestra).", "Saves these addresses for your archive now (the window's Save is not needed)."));
         var line = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(18, 0, 0, 6) };
-        line.Controls.Add(new SelectableLabel { Text = "Indirizzi miei:", AutoSize = true, Margin = new Padding(3, 7, 3, 3) });
+        line.Controls.Add(new SelectableLabel { Text = L.T("Indirizzi miei:", "My addresses:"), AutoSize = true, Margin = new Padding(3, 7, 3, 3) });
         line.Controls.Add(new InputFrame(box));
         line.Controls.Add(save);
         Ui.ScaleDynamic(line, _grid);
         _tips.SetToolTip(box, entry == null
-            ? "Outlook non ha ancora letto la Posta inviata di questo file. Separa più indirizzi con «;»."
-            : "Ipotesi dalla Posta inviata del file, modificabile: aggiungi o togli indirizzi separati da «;». Non diventano mai controparti.");
+            ? L.T("Outlook non ha ancora letto la Posta inviata di questo file. Separa più indirizzi con «;».", "Outlook has not read the Sent Items of this file yet. Separate several addresses with «;».")
+            : L.T("Ipotesi dalla Posta inviata del file, modificabile: aggiungi o togli indirizzi separati da «;». Non diventano mai controparti.", "Guess from the file's Sent Items, editable: add or remove addresses separated by «;». They never become counterparties."));
         int row = _grid.RowCount++;
         _grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _grid.Controls.Add(line, 0, row);
@@ -424,7 +425,7 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
         var invalid = mine.Where(a => CounterpartyResolver.Normalize(a).IndexOf('@') <= 0).ToList();
         if (invalid.Count > 0)
         {
-            SetStatus("Indirizzo non valido: " + invalid[0], Tone.Warning);
+            SetStatus(L.T("Indirizzo non valido: ", "Invalid address: ") + invalid[0], Tone.Warning);
             return;
         }
         _busy++;
@@ -433,11 +434,11 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
             // Read again: Outlook may have written a new guess meanwhile.
             var json = await client.GetMetaAsync(StoreOwnAddresses.MetaKey, _lifetime);
             await client.SetMetaAsync(StoreOwnAddresses.MetaKey, StoreOwnAddresses.WithChoice(json, storeId, mine), _lifetime);
-            SetStatus("Indirizzi salvati: Outlook li applica al prossimo passaggio.", Tone.Success);
+            SetStatus(L.T("Indirizzi salvati: Outlook li applica al prossimo passaggio.", "Addresses saved: Outlook applies them at the next pass."), Tone.Success);
         }
         catch (Exception ex)
         {
-            if (!Closing) SetStatus("Indirizzi non salvati: " + ErrorText.For(ex), Tone.Danger);
+            if (!Closing) SetStatus(L.T("Indirizzi non salvati: ", "Addresses not saved: ") + ErrorText.For(ex), Tone.Danger);
         }
         finally { _busy--; }
     }
@@ -449,9 +450,9 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
     private async Task RemoveClosedAsync(string storeId, string name)
     {
         if (Client is not { } client) return;
-        if (CopyableMessageBox.Show(FindForm(), $"Togliere dall'archivio di questo PC le email di «{name}», con i dati e le scelte sulla cassetta?\n\n" +
-                "Non si possono recuperare. La cassetta esce anche dalle cassette selezionate: se la riapri in Outlook viene archiviata di nuovo con «Tutte le cassette», altrimenti solo se la selezioni.",
-                "Togli dall'archivio", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, "Togli", "Annulla") != DialogResult.Yes) return;
+        if (CopyableMessageBox.Show(FindForm(), L.T($"Togliere dall'archivio di questo PC le email di «{name}», con i dati e le scelte sulla cassetta?\n\n", $"Remove from this PC's archive the emails of «{name}», with the data and choices on the mailbox?\n\n") +
+                L.T("Non si possono recuperare. La cassetta esce anche dalle cassette selezionate: se la riapri in Outlook viene archiviata di nuovo con «Tutte le cassette», altrimenti solo se la selezioni.", "They cannot be recovered. The mailbox also leaves the selected mailboxes: if you open it again in Outlook it is archived again with «Every mailbox», otherwise only if you select it."),
+                L.T("Togli dall'archivio", "Remove from the archive"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, L.T("Togli", "Remove"), L.T("Annulla", "Cancel")) != DialogResult.Yes) return;
         _grid.Enabled = false;
         _refresh.Enabled = false;
         _busy++;
@@ -461,17 +462,17 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
             do
             {
                 total += removed = await client.RemoveClosedStoreAsync(storeId, 500, _lifetime);
-                SetStatus($"Rimozione di «{name}»: {total} elementi tolti…", Tone.Muted);
+                SetStatus(L.T($"Rimozione di «{name}»: {total} elementi tolti…", $"Removing «{name}»: {total} items removed…"), Tone.Muted);
             }
             while (removed > 0);
             _busy--;
             await LoadSelectedAsync();
             _busy++;
-            SetStatus($"«{name}» tolta dall'archivio.", Tone.Success);
+            SetStatus(L.T($"«{name}» tolta dall'archivio.", $"«{name}» removed from the archive."), Tone.Success);
         }
         catch (Exception ex)
         {
-            if (!Closing) SetStatus("Rimozione non riuscita: " + ErrorText.For(ex), Tone.Danger);
+            if (!Closing) SetStatus(L.T("Rimozione non riuscita: ", "Removal failed: ") + ErrorText.For(ex), Tone.Danger);
         }
         finally
         {
@@ -492,7 +493,7 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
         {
             if (all.Checked) row.Value.Checked = true;
             row.Value.Enabled = !all.Checked && _open.Contains(row.Key);
-            _tips.SetToolTip(row.Value, all.Checked ? "Tutte le cassette è attivo: cambia prima questa riga per scegliere le singole cassette." : !_open.Contains(row.Key) ? "Cassetta chiusa in Outlook: riaprila per cambiarne la scelta." : "Sceglie se conservare le email di questa cassetta nell’archivio locale.");
+            _tips.SetToolTip(row.Value, all.Checked ? L.T("Tutte le cassette è attivo: cambia prima questa riga per scegliere le singole cassette.", "Every mailbox is on: change this row first to choose single mailboxes.") : !_open.Contains(row.Key) ? L.T("Cassetta chiusa in Outlook: riaprila per cambiarne la scelta.", "Mailbox closed in Outlook: open it again to change its choice.") : L.T("Sceglie se conservare le email di questa cassetta nell’archivio locale.", "Chooses whether to keep this mailbox's emails in the local archive."));
         }
     }
 
@@ -520,7 +521,7 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
         string question = MailboxExclusion.Question(asked);
         return ConfirmExclusion != null
             ? ConfirmExclusion(question)
-            : CopyableMessageBox.Show(FindForm(), question, "Escludi dall'archivio", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, "Escludi", "Annulla") == DialogResult.Yes;
+            : CopyableMessageBox.Show(FindForm(), question, L.T("Escludi dall'archivio", "Exclude from the archive"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, L.T("Escludi", "Exclude"), L.T("Annulla", "Cancel")) == DialogResult.Yes;
     }
 
     private async Task ApplyAsync()
@@ -536,13 +537,13 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
         if (!all.Checked && archived.Count == 0)
         {
             ApplySavedStores(_persistedStores);
-            SetStatus("Scegli almeno una cassetta oppure spegni l'archivio per il tuo utente.", Tone.Warning);
+            SetStatus(L.T("Scegli almeno una cassetta oppure spegni l'archivio per il tuo utente.", "Choose at least one mailbox or turn the archive off for your user."), Tone.Warning);
             return;
         }
         if (!await ConfirmExclusionAsync(client, stores.Select(r => r.Key).ToList(), all.Checked, archived))
         {
             ApplySavedStores(_persistedStores);
-            SetStatus("Scelta annullata: cassette e dati dell'archivio invariati.", Tone.Muted);
+            SetStatus(L.T("Scelta annullata: cassette e dati dell'archivio invariati.", "Choice cancelled: mailboxes and archive data unchanged."), Tone.Muted);
             return;
         }
         _busy++;
@@ -554,7 +555,7 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
             else await client.SetMetaAsync(ArchiveScope.StoresKey, json, _lifetime);
             if (Closing) return;
             ApplySavedStores(ParseSavedStores(json));
-            SetStatus("Salvato: Outlook applica la scelta al prossimo passaggio.", Tone.Success);
+            SetStatus(L.T("Salvato: Outlook applica la scelta al prossimo passaggio.", "Saved: Outlook applies the choice at the next pass."), Tone.Success);
         }
         catch (Exception ex)
         {
@@ -564,13 +565,13 @@ internal sealed class MailboxAuthorizationPanel : TableLayoutPanel
                 string? saved = ReadStores != null ? await ReadStores(client, _lifetime) : await client.GetMetaAsync(ArchiveScope.StoresKey, _lifetime);
                 if (Closing) return;
                 ApplySavedStores(ParseSavedStores(saved));
-                SetStatus("Salvataggio non confermato: " + ErrorText.For(ex) + " Sono mostrate le scelte rilette dall'archivio.", Tone.Danger);
+                SetStatus(L.T("Salvataggio non confermato: ", "Saving not confirmed: ") + ErrorText.For(ex) + L.T(" Sono mostrate le scelte rilette dall'archivio.", " The choices read again from the archive are shown."), Tone.Danger);
             }
             catch (Exception readError)
             {
                 if (Closing) return;
                 MarkStoresUnknown();
-                SetStatus("Stato delle cassette non verificabile: " + ErrorText.For(readError) + " Premi Aggiorna prima di modificare le scelte.", Tone.Danger);
+                SetStatus(L.T("Stato delle cassette non verificabile: ", "Mailbox status cannot be verified: ") + ErrorText.For(readError) + L.T(" Premi Aggiorna prima di modificare le scelte.", " Press Refresh before changing the choices."), Tone.Danger);
             }
         }
         finally

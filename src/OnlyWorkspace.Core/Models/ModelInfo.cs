@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Serialization;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Models;
 
@@ -131,19 +132,19 @@ public sealed class CapabilityRow
 
     public string OutcomeText => Origin switch
     {
-        CapabilityOrigin.NotAvailable => "non disponibile",
-        CapabilityOrigin.NotVerifiable => "non verificabile",
-        CapabilityOrigin.NotDeclared => "non dichiarata",
-        _ => State == CapabilityState.Supported ? "sì" : State == CapabilityState.Unsupported ? "no" : "non verificabile"
+        CapabilityOrigin.NotAvailable => L.T("non disponibile", "not available"),
+        CapabilityOrigin.NotVerifiable => L.T("non verificabile", "not verifiable"),
+        CapabilityOrigin.NotDeclared => L.T("non dichiarata", "not declared"),
+        _ => State == CapabilityState.Supported ? L.T("sì", "yes") : State == CapabilityState.Unsupported ? "no" : L.T("non verificabile", "not verifiable")
     };
 
     public string OriginText => Origin switch
     {
-        CapabilityOrigin.Verified => "verificata dall'app",
-        CapabilityOrigin.Declared => "dichiarata dal servizio",
-        CapabilityOrigin.NotVerifiable => "prova inconcludente",
-        CapabilityOrigin.NotAvailable => "connettore",
-        _ => "nessuna dichiarazione né prova"
+        CapabilityOrigin.Verified => L.T("verificata dall'app", "verified by the app"),
+        CapabilityOrigin.Declared => L.T("dichiarata dal servizio", "declared by the service"),
+        CapabilityOrigin.NotVerifiable => L.T("prova inconcludente", "inconclusive test"),
+        CapabilityOrigin.NotAvailable => L.T("connettore", "connector"),
+        _ => L.T("nessuna dichiarazione né prova", "no declaration or test")
     };
 }
 
@@ -165,7 +166,7 @@ public static class CapabilityReport
             // An inconclusive probe does not hide what the service declares.
             if (probe is { Outcome: ProbeOutcome.Inconclusive } && declaredState != CapabilityState.Unknown)
                 return new CapabilityRow(name, declaredState, CapabilityOrigin.Declared,
-                    (source.Length > 0 ? source + ". " : string.Empty) + "Prova inconcludente: " + probe.Detail, declaredUtc);
+                    (source.Length > 0 ? source + ". " : string.Empty) + L.T("Prova inconcludente: ", "Inconclusive test: ") + probe.Detail, declaredUtc);
             if (probe != null)
             {
                 return probe.Outcome == ProbeOutcome.Inconclusive
@@ -181,19 +182,19 @@ public static class CapabilityReport
         CapabilityRow Declared(string name, CapabilityState state) =>
             state != CapabilityState.Unknown
                 ? new CapabilityRow(name, state, CapabilityOrigin.Declared, source, declaredUtc)
-                : new CapabilityRow(name, CapabilityState.Unknown, CapabilityOrigin.NotDeclared, "Il servizio non la dichiara e l'app non la prova.", null);
+                : new CapabilityRow(name, CapabilityState.Unknown, CapabilityOrigin.NotDeclared, L.T("Il servizio non la dichiara e l'app non la prova.", "The service does not declare it and the app does not test it."), null);
 
-        const string Untested = "Da provare con «Diagnosi».";
+        string Untested = L.T("Da provare con «Diagnosi».", "To test with «Diagnostics».");
         var rows = new List<CapabilityRow>
         {
-            Probed("Risposta testuale", ProbeKind.Text, CapabilityState.Unknown, Untested),
-            Probed("JSON strutturato", ProbeKind.Json, declared?.StructuredOutput ?? CapabilityState.Unknown, Untested),
-            Probed("Ragionamento", ProbeKind.Reasoning, declared?.Reasoning ?? CapabilityState.Unknown, Untested),
+            Probed(L.T("Risposta testuale", "Text answer"), ProbeKind.Text, CapabilityState.Unknown, Untested),
+            Probed(L.T("JSON strutturato", "Structured JSON"), ProbeKind.Json, declared?.StructuredOutput ?? CapabilityState.Unknown, Untested),
+            Probed(L.T("Ragionamento", "Reasoning"), ProbeKind.Reasoning, declared?.Reasoning ?? CapabilityState.Unknown, Untested),
             webAvailable
-                ? Probed("Ricerca web", ProbeKind.Web, declared?.WebSearch ?? CapabilityState.Unknown, "Da provare con «Diagnosi».")
-                : new CapabilityRow("Ricerca web", CapabilityState.Unsupported, CapabilityOrigin.NotAvailable, "Il connettore non offre Ricerca web.", null),
-            Declared("Strumenti", declared?.Tools ?? CapabilityState.Unknown),
-            Declared("Visione", declared?.Vision ?? CapabilityState.Unknown)
+                ? Probed(L.T("Ricerca web", "Web search"), ProbeKind.Web, declared?.WebSearch ?? CapabilityState.Unknown, L.T("Da provare con «Diagnosi».", "To test with «Diagnostics»."))
+                : new CapabilityRow(L.T("Ricerca web", "Web search"), CapabilityState.Unsupported, CapabilityOrigin.NotAvailable, L.T("Il connettore non offre Ricerca web.", "The connector does not offer Web search."), null),
+            Declared(L.T("Strumenti", "Tools"), declared?.Tools ?? CapabilityState.Unknown),
+            Declared(L.T("Visione", "Vision"), declared?.Vision ?? CapabilityState.Unknown)
         };
         return rows;
     }

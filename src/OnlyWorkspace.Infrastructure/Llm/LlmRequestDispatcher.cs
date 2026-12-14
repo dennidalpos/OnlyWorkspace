@@ -8,6 +8,7 @@ using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Infrastructure.Security;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Llm;
 
@@ -169,7 +170,7 @@ public sealed class LlmRequestDispatcher : ILlmClient, IDisposable
         {
             Logging.OnlyWorkspaceLog.Logger.Warning(ex, "Masking map could not be created");
             WriteRecord(new PseudonymizationAudit { Outcome = "blocked" });
-            throw new DataEgressBlockedException("Dizionario o strategie di pseudonimizzazione non disponibili: nessun dato inviato.", ex);
+            throw new DataEgressBlockedException(L.T("Dizionario o strategie di pseudonimizzazione non disponibili: nessun dato inviato.", "Pseudonymization dictionary or strategies not available: no data sent."), ex);
         }
     }
 
@@ -188,7 +189,7 @@ public sealed class LlmRequestDispatcher : ILlmClient, IDisposable
         // Schema keywords, property names and required/enum contracts must stay exact. Refuse a schema
         // containing detectable personal data rather than sending it outside the masking boundary.
         if (schema != null && masked[masked.Count - 1].Content != schema)
-            throw new DataEgressBlockedException("Lo schema contiene dati personali riconosciuti: la richiesta non è stata inviata.");
+            throw new DataEgressBlockedException(L.T("Lo schema contiene dati personali riconosciuti: la richiesta non è stata inviata.", "The schema contains recognized personal data: the request was not sent."));
         IReadOnlyList<ChatMessage> outgoing = schema == null ? masked : new List<ChatMessage>(System.Linq.Enumerable.Take(masked, prepared.Count));
         if (_profile.IsExternal)
         {
@@ -200,7 +201,7 @@ public sealed class LlmRequestDispatcher : ILlmClient, IDisposable
             {
                 // No preview hook, no request: marked attachment text never leaves unseen.
                 if (_preview == null)
-                    throw new DataEgressBlockedException("Anteprima del mascheramento non disponibile: la richiesta con il testo degli allegati non è stata inviata.");
+                    throw new DataEgressBlockedException(L.T("Anteprima del mascheramento non disponibile: la richiesta con il testo degli allegati non è stata inviata.", "Masking preview not available: the request with the attachment text was not sent."));
                 var decision = await _preview(mask.BuildPreview(outgoing, attachmentMessages), ct) ?? MaskPreviewDecision.Cancel();
                 ct.ThrowIfCancellationRequested();
                 if (!decision.Confirmed) throw new MaskPreviewCancelledException();
@@ -247,7 +248,7 @@ public sealed class LlmRequestDispatcher : ILlmClient, IDisposable
     {
         try { _audit.Write(record); }
         catch (Exception ex) when (ex is not OutOfMemoryException)
-        { throw new DataEgressBlockedException("Registro della pseudonimizzazione non disponibile. Nessun nuovo invio consentito; un invio già avviato potrebbe essere stato ricevuto."); }
+        { throw new DataEgressBlockedException(L.T("Registro della pseudonimizzazione non disponibile. Nessun nuovo invio consentito; un invio già avviato potrebbe essere stato ricevuto.", "Pseudonymization log not available. No new request allowed; a request already started may have been received.")); }
     }
 
     public void Dispose() => (_client as IDisposable)?.Dispose();

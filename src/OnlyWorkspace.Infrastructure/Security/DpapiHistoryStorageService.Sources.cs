@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using OnlyWorkspace.Core.Archive;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Security;
 
@@ -26,7 +27,7 @@ public sealed partial class DpapiHistoryStorageService
         @"Global\OnlyWorkspace_History_" + Hash(Path.GetFullPath(_storageDirectory).ToUpperInvariant()).Replace('/', '_').Replace('+', '-');
 
     private T WithHistoryLock<T>(Func<T> action) =>
-        TryWithHistoryLock(action, TimeSpan.FromSeconds(30), out var result) ? result : throw new TimeoutException("Lo storico è occupato: riprovare.");
+        TryWithHistoryLock(action, TimeSpan.FromSeconds(30), out var result) ? result : throw new TimeoutException(L.T("Lo storico è occupato: riprovare.", "The history is busy: try again."));
 
     private bool TryWithHistoryLock<T>(Func<T> action, TimeSpan wait, out T result)
     {
@@ -127,5 +128,5 @@ internal sealed class HistoryCleanupIncompleteException : IOException
 {
     internal IReadOnlyList<string> Files { get; }
     internal HistoryCleanupIncompleteException(IReadOnlyList<string> files)
-        : base("Bonifica storico incompleta; file conservati, da verificare o ripristinare: " + string.Join(", ", files)) => Files = files;
+        : base(L.T("Bonifica storico incompleta; file conservati, da verificare o ripristinare: ", "History cleanup incomplete; files kept, to check or restore: ") + string.Join(", ", files)) => Files = files;
 }

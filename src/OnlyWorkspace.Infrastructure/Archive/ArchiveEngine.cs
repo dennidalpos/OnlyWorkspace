@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using OnlyWorkspace.Core.Archive;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Infrastructure.Security;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Archive;
 
@@ -36,7 +37,7 @@ public sealed partial class ArchiveEngine : IDisposable
     // Profiles being compacted or optimized outside _gate; their database lock is held for minutes.
     private readonly HashSet<string> _maintenance = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ArchiveProfileStatus> _lastStatus = new(StringComparer.Ordinal);
-    private const string MaintenanceText = "Manutenzione dell'archivio in corso: riprovare tra qualche minuto.";
+    private static string MaintenanceText => L.T("Manutenzione dell'archivio in corso: riprovare tra qualche minuto.", "Archive maintenance in progress: try again in a few minutes.");
     /// <summary>Test seam: runs inside maintenance, outside _gate.</summary>
     internal Action<string>? MaintenanceProbe;
     private readonly Task _listener;
@@ -219,7 +220,7 @@ public sealed partial class ArchiveEngine : IDisposable
     private ArchiveDb Store(string profile, bool create = false, CancellationToken ct = default)
     {
         if (_archives.TryGetValue(profile, out var db)) { db.ConfigureStorage(_indexAttachmentText(), _attachmentOcr(), _ocrLanguage()); return db; }
-        if (!create && !ArchiveDb.Exists(_directory, profile)) throw new InvalidOperationException("L'archivio del profilo non è attivo.");
+        if (!create && !ArchiveDb.Exists(_directory, profile)) throw new InvalidOperationException(L.T("L'archivio del profilo non è attivo.", "The profile's archive is not active."));
         db = ArchiveDb.Open(_directory, profile, ct.CanBeCanceled ? ct : _stop.Token);
         try
         {
@@ -239,7 +240,7 @@ public sealed partial class ArchiveEngine : IDisposable
     private object? Execute(ArchivePipeRequest request, CancellationToken ct)
     {
         var args = request.Arguments;
-        if (!_enabled()) throw new InvalidOperationException("L'archivio non è abilitato nella configurazione amministrativa.");
+        if (!_enabled()) throw new InvalidOperationException(L.T("L'archivio non è abilitato nella configurazione amministrativa.", "The archive is not enabled in the administrative configuration."));
         if (_maintenance.Count > 0 && MaintenanceAnswer(request, out var answer)) return answer;
         string Text(int index) => args[index].GetString() ?? string.Empty;
         if (request.Operation == "Profiles")
@@ -273,7 +274,7 @@ public sealed partial class ArchiveEngine : IDisposable
                 state.Error = args[1].ValueKind == JsonValueKind.Null ? null : Text(1);
                 return null;
             case "RequestOriginal":
-                if (!Status(request.Profile).OutlookConnected) throw new InvalidOperationException("Outlook non è disponibile: la ricerca sull'indice resta utilizzabile.");
+                if (!Status(request.Profile).OutlookConnected) throw new InvalidOperationException(L.T("Outlook non è disponibile: la ricerca sull'indice resta utilizzabile.", "Outlook is not available: search on the index stays usable."));
                 var work = new OriginalWork
                 {
                     Profile = request.Profile,
@@ -293,7 +294,7 @@ public sealed partial class ArchiveEngine : IDisposable
             case "OriginalResult":
                 ExpireOriginals();
                 if (!_originals.TryGetValue(Text(0), out var result) || result.Profile != request.Profile)
-                    throw new InvalidOperationException("Richiesta del testo scaduta o annullata.");
+                    throw new InvalidOperationException(L.T("Richiesta del testo scaduta o annullata.", "Text request expired or cancelled."));
                 if (result.Result.Ready) _originals.Remove(Text(0));
                 return result.Result;
             case "CancelOriginal":
@@ -356,7 +357,7 @@ public sealed partial class ArchiveEngine : IDisposable
     /// <summary>Under _gate. Nothing is persisted: an interrupted compaction leaves no pause behind.</summary>
     private ArchiveDb BeginMaintenance(ArchivePipeRequest request, CancellationToken ct)
     {
-        if (!_enabled()) throw new InvalidOperationException("L'archivio non è abilitato nella configurazione amministrativa.");
+        if (!_enabled()) throw new InvalidOperationException(L.T("L'archivio non è abilitato nella configurazione amministrativa.", "The archive is not enabled in the administrative configuration."));
         if (_maintenance.Contains(request.Profile)) throw new InvalidOperationException(MaintenanceText);
         var db = Store(request.Profile, ct: ct);
         _lastStatus[request.Profile] = Status(request.Profile);
@@ -414,7 +415,7 @@ public sealed partial class ArchiveEngine : IDisposable
             LastOutlookUtc = current.LastOutlookUtc,
             Phase = paused ? "paused" : connected ? current.Phase : "waiting",
             Stats = db.GetStats(),
-            Error = db.GetMeta("folder_issues") != null ? "Elenco cartelle incompleto; alcune sorgenti non sono state verificate." : current.Error,
+            Error = db.GetMeta("folder_issues") != null ? L.T("Elenco cartelle incompleto; alcune sorgenti non sono state verificate.", "Folder list incomplete; some sources were not verified.") : current.Error,
             LastCheckUtc = long.TryParse(db.GetMeta("last_verified"), out long time) ? DateTimeOffset.FromUnixTimeSeconds(time).UtcDateTime : null
         };
     }
@@ -423,7 +424,7 @@ public sealed partial class ArchiveEngine : IDisposable
     {
         if (!Guid.TryParseExact(request.Peer, "N", out _)) throw new InvalidDataException("Invalid archive collector identity.");
         if (_collectors.TryGetValue(request.Profile, out var owner) && owner.Key != request.Peer && DateTime.UtcNow - owner.Value < TimeSpan.FromSeconds(45))
-            throw new ArchiveCollectorBusyException("Un'altra istanza di Outlook sta acquisendo questo profilo; la ricerca resta disponibile.");
+            throw new ArchiveCollectorBusyException(L.T("Un'altra istanza di Outlook sta acquisendo questo profilo; la ricerca resta disponibile.", "Another Outlook instance is acquiring this profile; search stays available."));
         _collectors[request.Profile] = new KeyValuePair<string, DateTime>(request.Peer, DateTime.UtcNow);
     }
 
@@ -443,7 +444,7 @@ public sealed partial class ArchiveEngine : IDisposable
             }
             catch (Exception ex) when (ex is ArchiveUnreadableException || ex is Microsoft.Data.Sqlite.SqliteException || ex is IOException || ex is InvalidDataException)
             {
-                _unreadable[path] = new ArchiveProfileStatus { Profile = "Archivio da ripristinare", Phase = "error", Error = ex.Message };
+                _unreadable[path] = new ArchiveProfileStatus { Profile = L.T("Archivio da ripristinare", "Archive to restore"), Phase = "error", Error = ex.Message };
             }
         }
     }

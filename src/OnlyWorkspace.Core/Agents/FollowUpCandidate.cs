@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Agents;
 
@@ -16,8 +17,8 @@ public sealed class FollowUpCandidate
 
     public string WhenLabel(DateTime now)
     {
-        var it = CultureInfo.GetCultureInfo("it-IT");
+        var it = L.Culture;
         int days = DaysWaiting(now);
-        return $"Inviata {SentOn.ToString("ddd d MMM", it)} a {Recipients} · {days} {(days == 1 ? "giorno" : "giorni")} senza risposta";
+        return L.T($"Inviata {SentOn.ToString("ddd d MMM", it)} a {Recipients} · {days} {(days == 1 ? "giorno" : "giorni")} senza risposta", $"Sent {SentOn.ToString("ddd d MMM", it)} to {Recipients} · {days} {(days == 1 ? "day" : "days")} without a reply");
     }
 }

@@ -11,6 +11,7 @@ using System.Windows.Forms;
 using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Infrastructure.Llm;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -28,13 +29,13 @@ public sealed partial class MainConfigForm
     private IEnumerable<Control> CapabilityOriginCells() =>
         _capabilityTable.Controls.Cast<Control>().Where(c => _capabilityTable.GetColumn(c) == 2);
 
-    internal const string ProbeCost =
-        "«Diagnosi» controlla indirizzo, chiave e modello, rilegge le capacità dichiarate dal servizio e invia brevi richieste con dati inventati " +
-        "(nessun dato di Outlook): risposta testuale, JSON strutturato, ragionamento e, se il servizio la offre, Ricerca web. Una alla volta, " +
-        "al massimo 60 secondi ciascuna e senza ripetizioni. Con un servizio a pagamento consuma pochi token; la ricerca web è una vera ricerca " +
-        "che il fornitore può addebitare.";
+    internal static string ProbeCost =>
+        L.T("«Diagnosi» controlla indirizzo, chiave e modello, rilegge le capacità dichiarate dal servizio e invia brevi richieste con dati inventati ", "«Diagnostics» checks address, key and model, reads again the capabilities the service declares and sends short requests with made-up data ") +
+        L.T("(nessun dato di Outlook): risposta testuale, JSON strutturato, ragionamento e, se il servizio la offre, Ricerca web. Una alla volta, ", "(no Outlook data): text answer, structured JSON, reasoning and, if the service offers it, Web search. One at a time, ") +
+        L.T("al massimo 60 secondi ciascuna e senza ripetizioni. Con un servizio a pagamento consuma pochi token; la ricerca web è una vera ricerca ", "at most 60 seconds each and with no repeats. With a paid service it uses a few tokens; the web search is a real search ") +
+        L.T("che il fornitore può addebitare.", "that the supplier may charge for.");
 
-    private const string ProbeIdle = "Diagnosi non ancora eseguita per questo profilo.";
+    private static string ProbeIdle => L.T("Diagnosi non ancora eseguita per questo profilo.", "Diagnostics not run yet for this profile.");
 
     private void BuildCapabilityRows(TableLayoutPanel grid)
     {
@@ -43,25 +44,25 @@ public sealed partial class MainConfigForm
             AutoSize = true,
             MaximumSize = new Size(Metrics.TextWidthNarrow, 0),
             Margin = new Padding(3, 6, 3, 8),
-            Text = "«Scegli modello…» elenca i modelli senza provare nulla. «Diagnosi» controlla la connessione, rilegge ciò che il servizio dichiara " +
-                   "e verifica davvero le funzioni usate dall'app."
+            Text = L.T("«Scegli modello…» elenca i modelli senza provare nulla. «Diagnosi» controlla la connessione, rilegge ciò che il servizio dichiara ", "«Choose model…» lists the models without testing anything. «Diagnostics» checks the connection, reads again what the service declares ") +
+                   L.T("e verifica davvero le funzioni usate dall'app.", "and really tests the functions the app uses.")
         };
         Theme.SetTone(intro, Tone.Muted);
-        AddWide(grid, intro, "Differenza fra i comandi del profilo.",
-            lead: "Cosa fanno Scegli modello e Diagnosi.");
+        AddWide(grid, intro, L.T("Differenza fra i comandi del profilo.", "Difference between the profile commands."),
+            lead: L.T("Cosa fanno Scegli modello e Diagnosi.", "What Choose model and Diagnostics do."));
 
         _capabilityTable = new TableLayoutPanel { AutoSize = true, ColumnCount = 3, Margin = new Padding(3, 0, 3, 6) };
         for (int i = 0; i < 3; i++) _capabilityTable.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         AddWide(grid, _capabilityTable,
-            "Per ogni funzione: esito (sì, no, non dichiarata, non verificabile) e origine (dichiarata dal servizio, verificata con una prova o prova inconcludente). " +
-            "Visione e Strumenti sono solo dichiarati: l'app non li usa né li prova.");
+            L.T("Per ogni funzione: esito (sì, no, non dichiarata, non verificabile) e origine (dichiarata dal servizio, verificata con una prova o prova inconcludente). ", "For each function: outcome (yes, no, not declared, not verifiable) and origin (declared by the service, verified with a test or inconclusive test). ") +
+            L.T("Visione e Strumenti sono solo dichiarati: l'app non li usa né li prova.", "Vision and Tools are only declared: the app neither uses nor tests them."));
 
         // One test command: «Diagnosi» sits under the sections; its progress shows here, short, with the cost note behind a «?».
         int statusIndex = grid.RowCount++;
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _lblProbeStatus = new OperationalStatusLabel { AutoSize = true, MaximumSize = new Size(Metrics.TextWidthNarrow, 0), Margin = new Padding(3, 4, 3, 6), Text = ProbeIdle };
-        Tip(_lblProbeStatus, "Avanzamento ed esito della diagnosi; i risultati si salvano con Salva.");
-        var statusRow = Inline(_lblProbeStatus, ContextHelp.Button(this, "Costo della diagnosi", () => ProbeCost, _tips));
+        Tip(_lblProbeStatus, L.T("Avanzamento ed esito della diagnosi; i risultati si salvano con Salva.", "Progress and outcome of the diagnostics; the results are saved with Save."));
+        var statusRow = Inline(_lblProbeStatus, ContextHelp.Button(this, L.T("Costo della diagnosi", "Cost of the diagnostics"), () => ProbeCost, _tips));
         grid.Controls.Add(statusRow, 0, statusIndex);
         grid.SetColumnSpan(statusRow, grid.ColumnCount);
         Theme.SetTone(_lblProbeStatus, Tone.Muted);
@@ -102,7 +103,7 @@ public sealed partial class MainConfigForm
             _capabilityTable.Controls.Clear();
             _capabilityTable.RowStyles.Clear();
             _capabilityTable.RowCount = 0;
-            AddCapabilityCells("Funzione", "Esito", "Provenienza e data", null, header: true);
+            AddCapabilityCells(L.T("Funzione", "Function"), L.T("Esito", "Outcome"), L.T("Provenienza e data", "Origin and date"), null, header: true);
             foreach (var row in rows)
             {
                 string when = row.CheckedUtc.HasValue ? " · " + row.CheckedUtc.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm") : string.Empty;

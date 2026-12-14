@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using OnlyWorkspace.Core.Security;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Security;
 
@@ -63,7 +64,7 @@ public static class DefenderScanner
         if (!File.Exists(filePath)) return new DefenderScanResult(AttachmentScanStatus.Removed);
 
         var exe = findScanner();
-        if (exe == null) return new DefenderScanResult(AttachmentScanStatus.Failed, "Microsoft Defender non installato");
+        if (exe == null) return new DefenderScanResult(AttachmentScanStatus.Failed, L.T("Microsoft Defender non installato", "Microsoft Defender not installed"));
 
         ProcessResult? scan;
         try
@@ -93,7 +94,7 @@ public static class DefenderScanner
         if (exitCode == 0) return new DefenderScanResult(AttachmentScanStatus.Clean);
 
         var hr = Regex.Match(output, @"hr\s*=\s*(0x[0-9A-Fa-f]{8})");
-        return new DefenderScanResult(AttachmentScanStatus.Failed, hr.Success ? "errore " + hr.Groups[1].Value : $"codice {exitCode}");
+        return new DefenderScanResult(AttachmentScanStatus.Failed, hr.Success ? L.T("errore ", "error ") + hr.Groups[1].Value : L.T($"codice {exitCode}", $"code {exitCode}"));
     }
 
     private static Version ParseVersion(string folderName)

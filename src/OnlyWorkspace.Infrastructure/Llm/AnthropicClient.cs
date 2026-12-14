@@ -12,13 +12,14 @@ using OnlyWorkspace.Core.Context;
 using OnlyWorkspace.Core.Agents;
 using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Llm;
 
 public sealed class AnthropicClient : ILlmClient, IDisposable
 {
     private const string DefaultAnthropicVersion = "2023-06-01";
-    private const string RefusalMessage = "Anthropic ha rifiutato la richiesta (filtro di sicurezza del provider).";
+    private static string RefusalMessage => L.T("Anthropic ha rifiutato la richiesta (filtro di sicurezza del provider).", "Anthropic refused the request (the provider's safety filter).");
     private readonly HttpClient _httpClient;
     private readonly LlmProfileConfig _profile;
     private readonly bool _disposeClient;
@@ -62,7 +63,7 @@ public sealed class AnthropicClient : ILlmClient, IDisposable
 
             if (!hasModel && models.Count > 0 && !string.IsNullOrWhiteSpace(_profile.Model))
             {
-                return LlmHealthResult.ModelMissing("anthropic", models, $"Anthropic raggiungibile, ma il modello configurato '{_profile.Model}' non è tra i modelli disponibili.");
+                return LlmHealthResult.ModelMissing("anthropic", models, L.T($"Anthropic raggiungibile, ma il modello configurato '{_profile.Model}' non è tra i modelli disponibili.", $"Anthropic reachable, but the configured model '{_profile.Model}' is not among the available models."));
             }
 
             return LlmHealthResult.Success("anthropic", models);
@@ -222,8 +223,8 @@ public sealed class AnthropicClient : ILlmClient, IDisposable
         }
         if (stopReason == "refusal" && (!anyText || plain != null)) throw new HttpRequestException(RefusalMessage);
         // Without message_stop the stream was cut: its text must not pass for a whole answer.
-        if (streamed && !completed) throw new HttpRequestException("Anthropic ha interrotto il flusso prima della conferma di completamento.");
-        if (!streamed && plain == null) throw new HttpRequestException("Anthropic non ha restituito un flusso di risposta.");
+        if (streamed && !completed) throw new HttpRequestException(L.T("Anthropic ha interrotto il flusso prima della conferma di completamento.", "Anthropic stopped the stream before confirming completion."));
+        if (!streamed && plain == null) throw new HttpRequestException(L.T("Anthropic non ha restituito un flusso di risposta.", "Anthropic did not return a response stream."));
     }
 
     public async Task<string> CompleteStructuredAsync(
@@ -240,7 +241,7 @@ public sealed class AnthropicClient : ILlmClient, IDisposable
         await foreach (var chunk in ReadDeltasAsync(reader, plain, cancellationToken).ConfigureAwait(false)) { text.Append(chunk); StructuredProgress.Report(chunk); }
         if (plain.Length == 0)
         {
-            if (text.Length == 0) throw new HttpRequestException("Anthropic non ha restituito una risposta strutturata.");
+            if (text.Length == 0) throw new HttpRequestException(L.T("Anthropic non ha restituito una risposta strutturata.", "Anthropic did not return a structured answer."));
             return LlmHttp.StripCodeFence(text.ToString());
         }
 
@@ -265,7 +266,7 @@ public sealed class AnthropicClient : ILlmClient, IDisposable
             }
         }
 
-        if (text.Length == 0) throw new HttpRequestException("Anthropic non ha restituito una risposta strutturata.");
+        if (text.Length == 0) throw new HttpRequestException(L.T("Anthropic non ha restituito una risposta strutturata.", "Anthropic did not return a structured answer."));
         return LlmHttp.StripCodeFence(text.ToString());
     }
 

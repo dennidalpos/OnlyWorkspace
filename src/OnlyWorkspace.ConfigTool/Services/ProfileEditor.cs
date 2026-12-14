@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Services;
 
@@ -46,7 +47,7 @@ public sealed class ProfileEditor
         while (config.Profiles.Any(p => string.Equals(p.Id, "profile-" + n, StringComparison.OrdinalIgnoreCase))) n++;
         string id = "profile-" + n;
         // LlmProfileConfig defaults = local Ollama from ProviderCatalog.
-        var profile = new LlmProfileConfig { Id = id, DisplayName = "Nuovo Profilo (" + id + ")" };
+        var profile = new LlmProfileConfig { Id = id, DisplayName = L.T("Nuovo Profilo (", "New Profile (") + id + ")" };
         config.Profiles.Add(profile);
         return profile;
     }

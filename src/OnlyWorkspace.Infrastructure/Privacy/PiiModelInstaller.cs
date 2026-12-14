@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using OnlyWorkspace.Core.Privacy;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Privacy;
 
@@ -41,7 +42,7 @@ public static class PiiModelInstaller
             using var request = new HttpRequestMessage(HttpMethod.Get, source.UrlOf(file));
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
-            if (response.RequestMessage?.RequestUri?.Scheme != Uri.UriSchemeHttps) throw new InvalidDataException("Download non protetto da HTTPS.");
+            if (response.RequestMessage?.RequestUri?.Scheme != Uri.UriSchemeHttps) throw new InvalidDataException(L.T("Download non protetto da HTTPS.", "Download not protected by HTTPS."));
             string hash;
             long written = 0;
             using (var sha = SHA256.Create())
@@ -53,7 +54,7 @@ public static class PiiModelInstaller
                 while ((read = await input.ReadAsync(buffer, 0, buffer.Length, ct).ConfigureAwait(false)) > 0)
                 {
                     written += read;
-                    if (written > file.Size) { output.Dispose(); File.Delete(part); throw new InvalidDataException("File del modello più grande del previsto."); }
+                    if (written > file.Size) { output.Dispose(); File.Delete(part); throw new InvalidDataException(L.T("File del modello più grande del previsto.", "Model file larger than expected.")); }
                     sha.TransformBlock(buffer, 0, read, null, 0);
                     await output.WriteAsync(buffer, 0, read, ct).ConfigureAwait(false);
                     done += read;
@@ -65,7 +66,7 @@ public static class PiiModelInstaller
             if (written != file.Size || !string.Equals(hash, file.Sha256, StringComparison.OrdinalIgnoreCase))
             {
                 File.Delete(part);
-                throw new InvalidDataException("File del modello non corrispondente all'impronta attesa: nessuna installazione.");
+                throw new InvalidDataException(L.T("File del modello non corrispondente all'impronta attesa: nessuna installazione.", "Model file does not match the expected fingerprint: nothing installed."));
             }
             File.Delete(target);
             File.Move(part, target);
@@ -87,7 +88,7 @@ public static class PiiModelInstaller
     {
         if (expected == null) throw new ArgumentNullException(nameof(expected));
         if (!PiiModelStatus.Matches(PiiModelPackage.Verify(stagingDir), expected))
-            throw new DataEgressBlockedException("Il modello scaricato non è quello previsto dal prodotto: nessuna installazione.");
+            throw new DataEgressBlockedException(L.T("Il modello scaricato non è quello previsto dal prodotto: nessuna installazione.", "The downloaded model is not the one the product expects: nothing installed."));
         string fresh = targetDir.TrimEnd('\\') + ".new", old = targetDir.TrimEnd('\\') + ".old";
         DeleteTree(fresh); DeleteTree(old);
         Directory.CreateDirectory(fresh);
@@ -99,7 +100,7 @@ public static class PiiModelInstaller
             names.AddRange(package.Companions.Keys);
             foreach (var name in names) File.Copy(Path.Combine(stagingDir, name), Path.Combine(fresh, name));
             if (PiiModelStatus.Check(fresh, expected).State != PiiModelState.Ready)
-                throw new DataEgressBlockedException("Il modello copiato non è quello previsto dal prodotto: nessuna installazione.");
+                throw new DataEgressBlockedException(L.T("Il modello copiato non è quello previsto dal prodotto: nessuna installazione.", "The copied model is not the one the product expects: nothing installed."));
         }
         catch { DeleteTree(fresh); throw; }
         bool moved = false;

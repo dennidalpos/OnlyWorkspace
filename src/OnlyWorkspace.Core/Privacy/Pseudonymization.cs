@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Privacy;
 
@@ -45,7 +46,7 @@ public sealed class PseudonymizationContext
     public void Check()
     {
         _token.ThrowIfCancellationRequested();
-        if (_elapsed.Elapsed > _budget) throw new DataEgressBlockedException("Pseudonimizzazione non completata in tempo: nessun dato inviato.");
+        if (_elapsed.Elapsed > _budget) throw new DataEgressBlockedException(L.T("Pseudonimizzazione non completata in tempo: nessun dato inviato.", "Pseudonymization did not finish in time: no data sent."));
     }
 }
 
@@ -104,10 +105,10 @@ public sealed class PseudonymizationCatalog
     public static PseudonymizationCatalog Load()
     {
         using var input = typeof(PseudonymizationCatalog).Assembly.GetManifestResourceStream("OnlyWorkspace.Core.Privacy.strategies.json")
-            ?? throw new DataEgressBlockedException("Strategie di pseudonimizzazione mancanti: nessun dato inviato.");
+            ?? throw new DataEgressBlockedException(L.T("Strategie di pseudonimizzazione mancanti: nessun dato inviato.", "Pseudonymization strategies missing: no data sent."));
         using var reader = new StreamReader(input);
         var catalog = JsonSerializer.Deserialize<PseudonymizationCatalog>(reader.ReadToEnd())
-            ?? throw new DataEgressBlockedException("Strategie di pseudonimizzazione non valide: nessun dato inviato.");
+            ?? throw new DataEgressBlockedException(L.T("Strategie di pseudonimizzazione non valide: nessun dato inviato.", "Pseudonymization strategies not valid: no data sent."));
         catalog.Validate();
         return catalog;
     }

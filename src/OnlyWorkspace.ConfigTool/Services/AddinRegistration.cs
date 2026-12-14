@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Microsoft.Win32;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Services;
 
@@ -30,13 +31,13 @@ public static class AddinRegistration
     public static (AddinState State, string Message) Evaluate(AddinSnapshot s)
     {
         if (s.MachineLoadBehavior64 == null && s.MachineLoadBehavior32 == null && s.UserLoadBehavior == null)
-            return (AddinState.NotRegistered, "Add-in non registrato su questo PC: reinstallare OnlyWorkspace.");
+            return (AddinState.NotRegistered, L.T("Add-in non registrato su questo PC: reinstallare OnlyWorkspace.", "Add-in not registered on this PC: reinstall OnlyWorkspace."));
         if (s.InDisabledItems)
-            return (AddinState.DisabledByOutlook, "Outlook ha disattivato l'add-in dopo un errore o un avvio lento. «Ripara» lo riattiva per questo utente.");
+            return (AddinState.DisabledByOutlook, L.T("Outlook ha disattivato l'add-in dopo un errore o un avvio lento. «Ripara» lo riattiva per questo utente.", "Outlook turned the add-in off after an error or a slow start. «Repair» turns it on again for this user."));
         int effective = s.UserLoadBehavior ?? s.MachineLoadBehavior64 ?? s.MachineLoadBehavior32 ?? 0;
         if (effective != 3)
-            return (AddinState.DisabledByUser, $"L'add-in non si carica all'avvio di Outlook (LoadBehavior {effective}). «Ripara» lo riattiva per questo utente.");
-        return (AddinState.Ready, "Add-in registrato e attivo: Outlook lo carica all'avvio.");
+            return (AddinState.DisabledByUser, L.T($"L'add-in non si carica all'avvio di Outlook (LoadBehavior {effective}). «Ripara» lo riattiva per questo utente.", $"The add-in does not load when Outlook starts (LoadBehavior {effective}). «Repair» turns it on again for this user."));
+        return (AddinState.Ready, L.T("Add-in registrato e attivo: Outlook lo carica all'avvio.", "Add-in registered and active: Outlook loads it at start."));
     }
 
     /// <summary>DisabledItems values are binary blobs holding the add-in path or ProgID in UTF-16.</summary>

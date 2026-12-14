@@ -6,6 +6,7 @@ using System.IO.Pipes;
 using System.Threading;
 using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Infrastructure.Archive;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Privacy;
 
@@ -91,7 +92,7 @@ public sealed class PiiRecognizerClient : INerRecognizer, INerStartup, IDisposab
         {
             token.ThrowIfCancellationRequested();
             Model();
-            if (_channel != null && !_channel.IsAlive) { Close(); throw new DataEgressBlockedException("Processo del riconoscimento locale terminato: nessun dato inviato."); }
+            if (_channel != null && !_channel.IsAlive) { Close(); throw new DataEgressBlockedException(L.T("Processo del riconoscimento locale terminato: nessun dato inviato.", "Local recognition process ended: no data sent.")); }
             try
             {
                 // Still fail-closed: the margin applies once per process and the call is bounded by the widened budget.
@@ -103,7 +104,7 @@ public sealed class PiiRecognizerClient : INerRecognizer, INerStartup, IDisposab
             {
                 // A timeout leaves a half-read frame behind: the connection is not reused.
                 Close();
-                throw new DataEgressBlockedException("Riconoscimento locale non completato: nessun dato inviato.");
+                throw new DataEgressBlockedException(L.T("Riconoscimento locale non completato: nessun dato inviato.", "Local recognition not completed: no data sent."));
             }
         }
     }
@@ -118,7 +119,7 @@ public sealed class PiiRecognizerClient : INerRecognizer, INerStartup, IDisposab
         _verified = null;
         var verified = PiiModelPackage.Verify(_modelDirectory);
         if (_expected != null && !PiiModelStatus.Matches(verified, _expected))
-            throw new DataEgressBlockedException("Modello del riconoscimento locale diverso da quello previsto: nessun dato inviato.");
+            throw new DataEgressBlockedException(L.T("Modello del riconoscimento locale diverso da quello previsto: nessun dato inviato.", "Local recognition model different from the expected one: no data sent."));
         _verified = verified;
         _stamp = Stamp(manifest) + "|" + Stamp(verified.Path);
         return verified;

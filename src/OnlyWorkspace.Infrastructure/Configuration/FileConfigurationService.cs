@@ -11,6 +11,7 @@ using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Core.Validation;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Configuration;
 
@@ -89,13 +90,13 @@ public sealed class FileConfigurationService : IConfigurationService
     {
         if (!File.Exists(_configPath))
         {
-            throw new FileNotFoundException($"config.json non trovato: {_configPath}");
+            throw new FileNotFoundException(L.T($"config.json non trovato: {_configPath}", $"config.json not found: {_configPath}"));
         }
 
         var json = File.ReadAllText(_configPath);
         var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
         var config = JsonSerializer.Deserialize<WorkspaceConfig>(json, options)
-                     ?? throw new InvalidOperationException("config.json vuoto o non leggibile.");
+                     ?? throw new InvalidOperationException(L.T("config.json vuoto o non leggibile.", "config.json empty or not readable."));
 
         ProviderCompatibility.Normalize(config);
         foreach (var profile in config.Profiles)
@@ -109,7 +110,7 @@ public sealed class FileConfigurationService : IConfigurationService
         var validation = ConfigurationValidator.Validate(config);
         if (!validation.IsValid)
         {
-            throw new InvalidOperationException("Configurazione non valida: " + string.Join("; ", validation.Errors));
+            throw new InvalidOperationException(L.T("Configurazione non valida: ", "Invalid configuration: ") + string.Join("; ", validation.Errors));
         }
 
         // Absence revokes the loaded keys; an unreadable file still throws without replacing them.
@@ -147,7 +148,7 @@ public sealed class FileConfigurationService : IConfigurationService
         var validation = ConfigurationValidator.Validate(config);
         if (!validation.IsValid)
         {
-            throw new InvalidOperationException("Configurazione non salvata perché non valida: " + string.Join("; ", validation.Errors));
+            throw new InvalidOperationException(L.T("Configurazione non salvata perché non valida: ", "Configuration not saved because it is invalid: ") + string.Join("; ", validation.Errors));
         }
 
         var dir = Path.GetDirectoryName(_configPath);
@@ -180,7 +181,7 @@ public sealed class FileConfigurationService : IConfigurationService
         if (!preferences.TryGetValue(name, out var value)) return false;
         if (value is JsonElement { ValueKind: JsonValueKind.True }) return true;
         if (value is JsonElement { ValueKind: JsonValueKind.False }) return false;
-        throw new InvalidDataException("La preferenza «" + name + "» non è un valore booleano.");
+        throw new InvalidDataException(L.T("La preferenza «", "The preference «") + name + L.T("» non è un valore booleano.", "» is not a boolean value."));
     }
 
     public void SetUserFlag(string name, bool value) => UpdatePreferences(p => p[name] = value);
@@ -195,7 +196,7 @@ public sealed class FileConfigurationService : IConfigurationService
         catch (DirectoryNotFoundException) { return result; }
         using var doc = JsonDocument.Parse(text);
         if (doc.RootElement.ValueKind != JsonValueKind.Object)
-            throw new InvalidDataException("preferences.json deve contenere un oggetto JSON.");
+            throw new InvalidDataException(L.T("preferences.json deve contenere un oggetto JSON.", "preferences.json must contain a JSON object."));
         foreach (var property in doc.RootElement.EnumerateObject()) result[property.Name] = property.Value.Clone();
         return result;
     }
@@ -209,7 +210,7 @@ public sealed class FileConfigurationService : IConfigurationService
         bool held;
         try { held = gate.WaitOne(TimeSpan.FromSeconds(2)); }
         catch (AbandonedMutexException) { held = true; }
-        if (!held) throw new TimeoutException("Le preferenze sono occupate: riprovare.");
+        if (!held) throw new TimeoutException(L.T("Le preferenze sono occupate: riprovare.", "The preferences are busy: try again."));
         try
         {
             var preferences = ReadPreferencesForUpdate();

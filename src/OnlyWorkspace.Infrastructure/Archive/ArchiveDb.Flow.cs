@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using OnlyWorkspace.Core.Archive;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Archive;
 
@@ -87,11 +88,11 @@ public sealed partial class ArchiveDb
                         BodyVersion = rows.GetString(9),
                         Resolved = true
                     };
-                    mail.LinkFacts.Add(fact); mail.LinkReasons.Add("Riferimento condiviso: " + (fact.Kind == ArchiveFactKind.Order ? "ordine" : fact.Kind == ArchiveFactKind.Invoice ? "fattura" : "protocollo") + " " + fact.Value);
+                    mail.LinkFacts.Add(fact); mail.LinkReasons.Add(L.T("Riferimento condiviso: ", "Shared reference: ") + (fact.Kind == ArchiveFactKind.Order ? L.T("ordine", "order") : fact.Kind == ArchiveFactKind.Invoice ? L.T("fattura", "invoice") : L.T("protocollo", "registry number")) + " " + fact.Value);
                 }
             }
             foreach (var mail in physical)
-                if (mail.LinkReasons.Count == 0 && !seedSet.Contains(mail.Id)) mail.LinkReasons.Add("Identificativi della conversazione");
+                if (mail.LinkReasons.Count == 0 && !seedSet.Contains(mail.Id)) mail.LinkReasons.Add(L.T("Identificativi della conversazione", "Conversation identifiers"));
             flow.MetadataIncomplete = physical.Any(m => !m.ThreadMetadataComplete);
             flow.FactsIncomplete = physical.Any(m => m.BodyState != ArchiveBodyState.Indexed) || FactsIncomplete(physical.Select(m => m.Id));
             var all = ArchiveFlowRules.Consolidate(physical, seed.StoreId, seed.EntryId);
@@ -219,9 +220,9 @@ public sealed partial class ArchiveDb
                 state.Error = state.Error.Length > 0 ? issue.Value + " " + state.Error : issue.Value;
             }
             foreach (var state in result)
-                state.State = state.Closed ? "chiusa" : state.Error.Length > 0 ? "errore" : state.Folders == 0 ? "in attesa"
-                    : state.FoldersDone < state.Folders ? "inventario in corso"
-                    : state.AbsenceVerified ? "inventario verificato" : state.CacheChecked ? "cache verificata" : "cache da controllare";
+                state.State = state.Closed ? L.T("chiusa", "closed") : state.Error.Length > 0 ? L.T("errore", "error") : state.Folders == 0 ? L.T("in attesa", "waiting")
+                    : state.FoldersDone < state.Folders ? L.T("inventario in corso", "inventory in progress")
+                    : state.AbsenceVerified ? L.T("inventario verificato", "inventory verified") : state.CacheChecked ? L.T("cache verificata", "cache verified") : L.T("cache da controllare", "cache to check");
             return result;
         }
     }

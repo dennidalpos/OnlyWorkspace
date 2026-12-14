@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Archive;
 
@@ -78,8 +79,8 @@ public sealed class ArchiveAttachment
     public bool TextLimited { get; set; }
 
     public string ReferenceDescription() =>
-        "Solo riferimento; tipo: " + Type + "; dimensione: " +
-        (Size.HasValue ? Size.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + " byte" : "non disponibile") + "; contenuto non estratto.";
+        L.T("Solo riferimento; tipo: ", "Reference only; type: ") + Type + "; dimensione: " +
+        (Size.HasValue ? Size.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) + " byte" : L.T("non disponibile", "not available")) + L.T("; contenuto non estratto.", "; content not extracted.");
 
     /// <summary>Every state an archived attachment can have, for the labels shown to people.</summary>
     public static readonly string[] States =
@@ -88,20 +89,20 @@ public sealed class ArchiveAttachment
     /// <summary>Italian label of a state (A123); an unknown state shows as such, never as «escluso».</summary>
     public static string StateLabel(string state) => state switch
     {
-        "indexed" => "indicizzato",
-        "facts-only" => "dati per fatti locali",
-        "reference" => "solo riferimento (contenuto non estratto)",
-        "pending" => "in attesa",
-        "retryable" => "da riprovare",
-        "limited" => "limite raggiunto",
-        "protected" => "protetto da password",
-        "scanned" => "scansione o immagine senza testo riconoscibile",
-        "ocr-unavailable" => "scansione o immagine: OCR non disponibile su questo PC",
-        "ocr-off" => "scansione o immagine: OCR disattivato nelle impostazioni",
-        "unsupported" => "formato senza lettore di testo",
-        "excluded" => "escluso (testo degli allegati spento)",
-        "unavailable" => "non leggibile dopo ripetuti tentativi",
-        _ => "stato sconosciuto: " + state
+        "indexed" => L.T("indicizzato", "indexed"),
+        "facts-only" => L.T("dati per fatti locali", "data for local facts"),
+        "reference" => L.T("solo riferimento (contenuto non estratto)", "reference only (content not extracted)"),
+        "pending" => L.T("in attesa", "waiting"),
+        "retryable" => L.T("da riprovare", "to retry"),
+        "limited" => L.T("limite raggiunto", "limit reached"),
+        "protected" => L.T("protetto da password", "password protected"),
+        "scanned" => L.T("scansione o immagine senza testo riconoscibile", "scan or image without recognizable text"),
+        "ocr-unavailable" => L.T("scansione o immagine: OCR non disponibile su questo PC", "scan or image: OCR not available on this PC"),
+        "ocr-off" => L.T("scansione o immagine: OCR disattivato nelle impostazioni", "scan or image: OCR turned off in the settings"),
+        "unsupported" => L.T("formato senza lettore di testo", "format without a text reader"),
+        "excluded" => L.T("escluso (testo degli allegati spento)", "excluded (attachment text turned off)"),
+        "unavailable" => L.T("non leggibile dopo ripetuti tentativi", "not readable after repeated attempts"),
+        _ => L.T("stato sconosciuto: ", "unknown state: ") + state
     };
 }
 
@@ -130,8 +131,8 @@ public sealed class ArchiveEmailRef
 public sealed class ArchiveFolder
 {
     private const string PreviousRecoveryAdvice = "Riaprila in Outlook e attendi il prossimo controllo completo.";
-    private const string RecoveryAdvice = "Controlla in Outlook, anche nel Cestino; ripristinala solo se necessario, senza ricrearla se eliminata. " +
-        "Lascia aperta la cassetta per il prossimo controllo completo.";
+    private static string RecoveryAdvice => L.T("Controlla in Outlook, anche nel Cestino; ripristinala solo se necessario, senza ricrearla se eliminata. ", "Check in Outlook, Deleted Items included; restore it only if needed, without recreating it if deleted. ") +
+        L.T("Lascia aperta la cassetta per il prossimo controllo completo.", "Leave the mailbox open for the next full check.");
     public long Id { get; set; }
     public string StoreId { get; set; } = string.Empty;
     public string EntryId { get; set; } = string.Empty;
@@ -145,17 +146,17 @@ public sealed class ArchiveFolder
     public DateTime? VerifiedUtc { get; set; }
 
     public string UnavailableMessage() =>
-        $"Cartella «{(string.IsNullOrWhiteSpace(Path) ? "nome non disponibile" : Path)}» non disponibile; nessuna eliminazione dedotta. " +
+        L.T($"Cartella «{(string.IsNullOrWhiteSpace(Path) ? "nome non disponibile" : Path)}» non disponibile; nessuna eliminazione dedotta. ", $"Folder «{(string.IsNullOrWhiteSpace(Path) ? "name not available" : Path)}» not available; no deletion inferred. ") +
         RecoveryAdvice;
 
     public string DescribeError(string error)
     {
         // Correct our previously persisted advice at presentation time, without rewriting the recorded failure.
-        if (error.StartsWith("Cartella «", StringComparison.Ordinal))
+        if (error.StartsWith("Cartella «", StringComparison.Ordinal) || error.StartsWith("Folder «", StringComparison.Ordinal))
             return error.EndsWith(PreviousRecoveryAdvice, StringComparison.Ordinal)
                 ? error.Substring(0, error.Length - PreviousRecoveryAdvice.Length) + RecoveryAdvice
                 : error;
-        return $"Cartella «{(string.IsNullOrWhiteSpace(Path) ? "nome non disponibile" : Path)}»: {error} " + RecoveryAdvice;
+        return L.T($"Cartella «{(string.IsNullOrWhiteSpace(Path) ? "nome non disponibile" : Path)}»: {error} ", $"Folder «{(string.IsNullOrWhiteSpace(Path) ? "name not available" : Path)}»: {error} ") + RecoveryAdvice;
     }
 }
 

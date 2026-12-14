@@ -1,4 +1,5 @@
 using System;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Utils;
 
@@ -8,8 +9,8 @@ namespace OnlyWorkspace.Core.Utils;
 /// </summary>
 public static class ReplyTarget
 {
-    public const string OtherEmailMessage =
-        "La risposta aperta in Outlook è per un'altra email: la bozza non è stata inserita. Chiudi quella risposta o selezionala dall'email giusta, poi riprova.";
+    public static string OtherEmailMessage =>
+        L.T("La risposta aperta in Outlook è per un'altra email: la bozza non è stata inserita. Chiudi quella risposta o selezionala dall'email giusta, poi riprova.", "The reply open in Outlook is for another email: the draft was not inserted. Close that reply or select it from the right email, then try again.");
 
     public static bool IsAnotherEmail(string? inReplyTo, string? sourceMessageId)
     {

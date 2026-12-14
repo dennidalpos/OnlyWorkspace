@@ -1,13 +1,14 @@
 using System.Linq;
 using OnlyWorkspace.Core.Archive;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
 /// <summary>Whether Ricostruisci pratica has an email to start from; COM-free. Null means available.</summary>
 internal static class FlowSeedAvailability
 {
-    public const string NoSelection = "Seleziona o apri un'email per ricostruire la pratica.";
-    public const string SeedGone = "L'email di partenza non è più disponibile. Seleziona un'email e riprova.";
+    public static string NoSelection => L.T("Seleziona o apri un'email per ricostruire la pratica.", "Select or open an email to rebuild the case.");
+    public static string SeedGone => L.T("L'email di partenza non è più disponibile. Seleziona un'email e riprova.", "The starting email is no longer available. Select an email and try again.");
 
     /// <summary>Neither a selected email nor one named by the pane.</summary>
     public static string? BeforeRead(ArchiveFlowSeed? seed) => seed == null ? NoSelection : null;

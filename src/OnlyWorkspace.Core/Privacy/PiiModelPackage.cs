@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Privacy;
 
@@ -26,28 +27,28 @@ public sealed class PiiModelPackage
         try
         {
             string manifestPath = System.IO.Path.Combine(directory, ManifestFileName);
-            if (!System.IO.File.Exists(manifestPath)) throw new DataEgressBlockedException("Modello del riconoscimento locale assente: nessun dato inviato.");
+            if (!System.IO.File.Exists(manifestPath)) throw new DataEgressBlockedException(L.T("Modello del riconoscimento locale assente: nessun dato inviato.", "Local recognition model missing: no data sent."));
             var package = JsonSerializer.Deserialize<PiiModelPackage>(System.IO.File.ReadAllText(manifestPath))
-                ?? throw new DataEgressBlockedException("Modello del riconoscimento locale non valido: nessun dato inviato.");
+                ?? throw new DataEgressBlockedException(L.T("Modello del riconoscimento locale non valido: nessun dato inviato.", "Local recognition model not valid: no data sent."));
             if (string.IsNullOrWhiteSpace(package.Revision) || string.IsNullOrWhiteSpace(package.File) || package.File != System.IO.Path.GetFileName(package.File) ||
                 package.Sha256.Length != 64)
-                throw new DataEgressBlockedException("Modello del riconoscimento locale non valido: nessun dato inviato.");
+                throw new DataEgressBlockedException(L.T("Modello del riconoscimento locale non valido: nessun dato inviato.", "Local recognition model not valid: no data sent."));
             package.Path = System.IO.Path.Combine(directory, package.File);
-            if (!System.IO.File.Exists(package.Path)) throw new DataEgressBlockedException("Modello del riconoscimento locale assente: nessun dato inviato.");
+            if (!System.IO.File.Exists(package.Path)) throw new DataEgressBlockedException(L.T("Modello del riconoscimento locale assente: nessun dato inviato.", "Local recognition model missing: no data sent."));
             VerifyHash(package.Path, package.Sha256);
             foreach (var companion in package.Companions ?? new())
             {
                 if (companion.Key != System.IO.Path.GetFileName(companion.Key) || companion.Value is not { Length: 64 })
-                    throw new DataEgressBlockedException("Modello del riconoscimento locale non valido: nessun dato inviato.");
+                    throw new DataEgressBlockedException(L.T("Modello del riconoscimento locale non valido: nessun dato inviato.", "Local recognition model not valid: no data sent."));
                 string companionPath = System.IO.Path.Combine(directory, companion.Key);
-                if (!System.IO.File.Exists(companionPath)) throw new DataEgressBlockedException("Modello del riconoscimento locale assente: nessun dato inviato.");
+                if (!System.IO.File.Exists(companionPath)) throw new DataEgressBlockedException(L.T("Modello del riconoscimento locale assente: nessun dato inviato.", "Local recognition model missing: no data sent."));
                 VerifyHash(companionPath, companion.Value);
             }
             return package;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            throw new DataEgressBlockedException("Modello del riconoscimento locale non leggibile: nessun dato inviato.");
+            throw new DataEgressBlockedException(L.T("Modello del riconoscimento locale non leggibile: nessun dato inviato.", "Local recognition model not readable: no data sent."));
         }
     }
 
@@ -57,6 +58,6 @@ public sealed class PiiModelPackage
         using var stream = System.IO.File.OpenRead(path);
         string actual = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "");
         if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
-            throw new DataEgressBlockedException("Modello del riconoscimento locale con hash diverso: nessun dato inviato.");
+            throw new DataEgressBlockedException(L.T("Modello del riconoscimento locale con hash diverso: nessun dato inviato.", "Local recognition model with a different hash: no data sent."));
     }
 }

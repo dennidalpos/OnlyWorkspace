@@ -2,6 +2,7 @@ using System;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -11,7 +12,7 @@ namespace OnlyWorkspace.Outlook.UI;
 /// </summary>
 internal static class AnalysisFinalization
 {
-    internal const string Interrupted = "\n\n---\nAnalisi interrotta prima della risposta finale: resta l'elenco delle email trovate.";
+    internal static string Interrupted => L.T("\n\n---\nAnalisi interrotta prima della risposta finale: resta l'elenco delle email trovate.", "\n\n---\nAnalysis stopped before the final answer: the list of emails found remains.");
 
     internal static async Task<bool> RunAsync(PaneOperations operations, CancellationTokenSource cts, StringBuilder result,
         Func<CancellationToken, Task> answer, Action<string> append)

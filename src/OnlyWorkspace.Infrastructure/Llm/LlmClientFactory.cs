@@ -2,6 +2,7 @@ using System;
 using System.Net.Http;
 using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Llm;
 
@@ -13,7 +14,7 @@ public static class LlmClientFactory
 
         ProviderCompatibility.Normalize(profile);
         if (!ProviderCatalog.IsKnown(profile.Type))
-            throw new NotSupportedException($"tipo di profilo non supportato in questa versione ({profile.Type})");
+            throw new NotSupportedException(L.T($"tipo di profilo non supportato in questa versione ({profile.Type})", $"profile type not supported in this version ({profile.Type})"));
 
         return ProviderCatalog.Get(profile.Type).Family switch
         {

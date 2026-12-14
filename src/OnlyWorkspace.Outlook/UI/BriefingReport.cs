@@ -6,6 +6,7 @@ using OnlyWorkspace.Core.Agents;
 using OnlyWorkspace.Core.Context;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Security;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -37,7 +38,7 @@ internal static class BriefingReport
         IReadOnlyList<EmailSearchResult> unread, string? triageFailure)
     {
         if (briefing.Summary.Length > 0) md.AppendLine().AppendLine("**In sintesi**").AppendLine().AppendLine(briefing.Summary);
-        md.AppendLine().Append("**Email non lette (").Append(unread.Count).AppendLine(")**").AppendLine();
+        md.AppendLine().Append(L.T("**Email non lette (", "**Unread emails (")).Append(unread.Count).AppendLine(")**").AppendLine();
         if (triageFailure != null) md.AppendLine(triageFailure).AppendLine();
 
         var byIndex = triaged.ToDictionary(t => t.Index);
@@ -60,9 +61,9 @@ internal static class BriefingReport
         {
             kind = "triage",
             title = unread[t.Index].Subject,
-            when = (BriefingContext.ReceivedLabel(unread[t.Index]) is { } received ? received + " · " : "") + $"Priorità {t.Priority} · {unread[t.Index].SenderName}",
-            buttonLabel = $"Applica categoria «{t.Category}»",
-            buttonTip = "Aggiunge la categoria all'email in Outlook",
+            when = (BriefingContext.ReceivedLabel(unread[t.Index]) is { } received ? received + " · " : "") + L.T($"Priorità {t.Priority} · {unread[t.Index].SenderName}", $"Priority {t.Priority} · {unread[t.Index].SenderName}"),
+            buttonLabel = L.T($"Applica categoria «{t.Category}»", $"Apply category «{t.Category}»"),
+            buttonTip = L.T("Aggiunge la categoria all'email in Outlook", "Adds the category to the email in Outlook"),
             once = true,
             message = new { type = "apply_category", entryId = unread[t.Index].EntryId, storeId = unread[t.Index].StoreId, category = t.Category }
         }).ToList();

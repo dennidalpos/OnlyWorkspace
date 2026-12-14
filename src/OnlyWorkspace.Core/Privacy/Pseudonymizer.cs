@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Privacy;
 
@@ -42,7 +43,7 @@ public sealed partial class Pseudonymizer
         _strategies = (strategies ?? _catalog.Strategies(recognizer)).OrderByDescending(s => s.Priority).ThenBy(s => s.Id, StringComparer.Ordinal).ToArray();
         if (_strategies.Count == 0 || _strategies.Any(s => string.IsNullOrWhiteSpace(s.Id) || string.IsNullOrWhiteSpace(s.Revision)) ||
             _strategies.Select(s => s.Id).Distinct(StringComparer.Ordinal).Count() != _strategies.Count)
-            throw new DataEgressBlockedException("Strategie di pseudonimizzazione non valide: nessun dato inviato.");
+            throw new DataEgressBlockedException(L.T("Strategie di pseudonimizzazione non valide: nessun dato inviato.", "Pseudonymization strategies not valid: no data sent."));
         _entities = (entities ?? Array.Empty<PrivacyEntity>()).Select(e => new PrivacyEntity { Id = e.Id, Category = e.Category, Value = e.Value, HeaderOnly = e.HeaderOnly }).ToArray();
         _amounts = maskAmounts; _dates = maskDates; _budget = budget;
         Audit.Revisions["catalog"] = _catalog.Revision;
@@ -91,7 +92,7 @@ public sealed partial class Pseudonymizer
         // Already worded for the reader (timeout, recognizer unavailable...): keep the real reason instead of a generic one.
         catch (DataEgressBlockedException) { Audit.Outcome = "blocked"; throw; }
         catch (Exception ex) when (ex is not OutOfMemoryException)
-        { Audit.Outcome = "blocked"; throw new DataEgressBlockedException("Pseudonimizzazione non completata: la richiesta non è stata inviata.", ex); }
+        { Audit.Outcome = "blocked"; throw new DataEgressBlockedException(L.T("Pseudonimizzazione non completata: la richiesta non è stata inviata.", "Pseudonymization not completed: the request was not sent."), ex); }
     }
 
     /// <summary>

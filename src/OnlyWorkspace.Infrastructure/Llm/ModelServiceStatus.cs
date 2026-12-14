@@ -5,6 +5,7 @@ using OnlyWorkspace.Core.Archive;
 using OnlyWorkspace.Core.Context;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Privacy;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Llm;
 
@@ -42,7 +43,7 @@ public sealed class ModelServiceStatus
     private bool _unusable;
     private ModelServiceSnapshot _last = Unverified;
 
-    private static readonly ModelServiceSnapshot Unverified = new(StatusLight.Off, "non verificato", null, null);
+    private static readonly ModelServiceSnapshot Unverified = new(StatusLight.Off, L.T("non verificato", "not verified"), null, null);
 
     /// <summary>Raised after every change, on the thread that caused it.</summary>
     public event Action? Changed;
@@ -53,7 +54,7 @@ public sealed class ModelServiceStatus
         {
             lock (_gate)
             {
-                var shown = _running > 0 ? new ModelServiceSnapshot(StatusLight.Working, "richiesta in corso", null, null) : _last;
+                var shown = _running > 0 ? new ModelServiceSnapshot(StatusLight.Working, L.T("richiesta in corso", "request in progress"), null, null) : _last;
                 return new ModelServiceSnapshot(shown.Light, shown.Label, shown.Reason, shown.AtUtc, _profile?.IsExternal == true);
             }
         }
@@ -67,7 +68,7 @@ public sealed class ModelServiceStatus
             if (profile == null)
             {
                 Reset(null, null);
-                _last = new ModelServiceSnapshot(StatusLight.Error, "non configurato", blockedReason, DateTime.UtcNow);
+                _last = new ModelServiceSnapshot(StatusLight.Error, L.T("non configurato", "not configured"), blockedReason, DateTime.UtcNow);
                 _unusable = true;
             }
             else
@@ -123,7 +124,7 @@ public sealed class ModelServiceStatus
             if (generation != _generation || _unusable) return false;
             _last = healthy
                 ? new ModelServiceSnapshot(StatusLight.Ok, "connessione riuscita", null, DateTime.UtcNow)
-                : new ModelServiceSnapshot(StatusLight.Error, "errore", reason, DateTime.UtcNow);
+                : new ModelServiceSnapshot(StatusLight.Error, L.T("errore", "error"), reason, DateTime.UtcNow);
         }
         Changed?.Invoke();
         return true;
@@ -135,9 +136,9 @@ public sealed class ModelServiceStatus
         {
             if (generation != _generation) return;
             _running = Math.Max(0, _running - 1);
-            if (error == null && !cancelled) _last = new ModelServiceSnapshot(StatusLight.Ok, "risposta ricevuta", null, DateTime.UtcNow);
+            if (error == null && !cancelled) _last = new ModelServiceSnapshot(StatusLight.Ok, L.T("risposta ricevuta", "answer received"), null, DateTime.UtcNow);
             else if (!cancelled && error != null && IsServiceFailure(error))
-                _last = new ModelServiceSnapshot(StatusLight.Error, "errore", LlmErrorText.Describe(error, _profile), DateTime.UtcNow);
+                _last = new ModelServiceSnapshot(StatusLight.Error, L.T("errore", "error"), LlmErrorText.Describe(error, _profile), DateTime.UtcNow);
         }
         Changed?.Invoke();
     }

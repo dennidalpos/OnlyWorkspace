@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using OnlyWorkspace.Core.Agents;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -54,16 +55,16 @@ internal sealed class ActionItemSaves
                 bool saved = false;
                 string? error = null;
                 if (!_results.TryGetValue(resultId, out var result) || !result.TryGetValue(id, out var entry))
-                    error = "Risultato non più disponibile: ripeti la ricerca prima di salvare.";
+                    error = L.T("Risultato non più disponibile: ripeti la ricerca prima di salvare.", "Result no longer available: run the search again before saving.");
                 else if (entry.Saved) saved = true;
                 else if (Read(request, "type") == "get_action_item_states") { }
-                else if (entry.Saving) error = "Salvataggio già in corso.";
-                else if (entry.Item == null) error = "Voce non valida: manca un titolo utilizzabile.";
+                else if (entry.Saving) error = L.T("Salvataggio già in corso.", "Saving already in progress.");
+                else if (entry.Item == null) error = L.T("Voce non valida: manca un titolo utilizzabile.", "Invalid item: no usable title.");
                 else
                 {
                     entry.Saving = true;
                     try { save(entry.Item); entry.Saved = saved = true; }
-                    catch (Exception ex) { log(ex); error = "Voce non salvata in Outlook. Riprova o apri la bozza."; }
+                    catch (Exception ex) { log(ex); error = L.T("Voce non salvata in Outlook. Riprova o apri la bozza.", "Item not saved in Outlook. Try again or open the draft."); }
                     finally { entry.Saving = false; }
                 }
                 outcomes.Add(new { itemId = id, saved, error });
@@ -76,7 +77,7 @@ internal sealed class ActionItemSaves
     {
         if (!_results.TryGetValue(Read(request, "resultId"), out var result) ||
             !result.TryGetValue(Read(request, "itemId"), out var entry) || entry.Item == null)
-            throw new InvalidOperationException("Résultat non più disponibile: ripeti l'estrazione.");
+            throw new InvalidOperationException(L.T("Résultat non più disponibile: ripeti l'estrazione.", "Result no longer available: run the extraction again."));
         return entry.Item;
     }
 

@@ -16,6 +16,7 @@ using OnlyWorkspace.Infrastructure.Configuration;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Infrastructure.Security;
 using OnlyWorkspace.Outlook.UI;
+using OnlyWorkspace.Core.Localization;
 using WinFormsTimer = System.Windows.Forms.Timer;
 
 namespace OnlyWorkspace.Outlook.Services;
@@ -171,7 +172,7 @@ public sealed class ArchiveIndexer : IArchiveIndexer, IDisposable
     public ArchiveClient? Db => _db;
 
     /// <summary>Shown when the local dictionary is not ready (archive starting or busy): nothing is sent, the user retries.</summary>
-    public const string DictionaryNotReadyMessage = "Dizionario locale dell'archivio non ancora pronto (l'archivio si sta avviando o è occupato): nessun dato inviato. Riprova tra circa un minuto.";
+    public static string DictionaryNotReadyMessage => L.T("Dizionario locale dell'archivio non ancora pronto (l'archivio si sta avviando o è occupato): nessun dato inviato. Riprova tra circa un minuto.", "Local archive dictionary not ready yet (the archive is starting or busy): no data sent. Try again in about a minute.");
 
     public async Task<ArchiveClient?> OpenForSearchAsync()
     {
@@ -255,7 +256,7 @@ public sealed class ArchiveIndexer : IArchiveIndexer, IDisposable
             if (_stopping) return;
             // A folder or a store can fail (offline, closed PST): drop the current step and slow down.
             OnlyWorkspaceLog.Logger.Warning(ex, "Archive indexing step failed");
-            _error = "Indicizzazione non riuscita. Riprova; se il problema continua, consulta il log.";
+            _error = L.T("Indicizzazione non riuscita. Riprova; se il problema continua, consulta il log.", "Indexing failed. Try again; if the problem persists, check the log.");
             _phase = "error";
             if ((_recentFolder ?? _folder) is { } failedFolder && _db != null)
             {
@@ -303,7 +304,7 @@ public sealed class ArchiveIndexer : IArchiveIndexer, IDisposable
             var original = await ReadCompleteAsync(request.EntryId, request.StoreId, _lifetime.Token);
             if (_stopping) return SleepIntervalMs;
             bool available = original != null && !original.Unavailable;
-            string? text = null, error = available ? null : "Testo originale non disponibile dalla sorgente.";
+            string? text = null, error = available ? null : L.T("Testo originale non disponibile dalla sorgente.", "Original text not available from the source.");
             if (available)
             {
                 try { text = ArchiveAttachmentReader.ReadableText(original!); }
@@ -553,7 +554,7 @@ public sealed class ArchiveIndexer : IArchiveIndexer, IDisposable
         {
             OnlyWorkspaceLog.Logger.Error(ex, "Archive database cannot be read");
             _phase = "error";
-            _error = "Motore dell'archivio non disponibile. Riprova; se il problema continua, consulta il log.";
+            _error = L.T("Motore dell'archivio non disponibile. Riprova; se il problema continua, consulta il log.", "Archive engine not available. Try again; if the problem persists, check the log.");
             _connectAfterUtc = DateTime.UtcNow.AddSeconds(15);
         }
     }
@@ -905,7 +906,7 @@ public sealed class ArchiveIndexer : IArchiveIndexer, IDisposable
             // Extraction yields to the UI; the message may have changed meanwhile.
             ct.ThrowIfCancellationRequested();
             var current = await _data.ReadForArchiveAsync(entryId, storeId, includeContent: false, ct);
-            if (current == null || current.ModifiedUtc != body.ModifiedUtc) throw new InvalidOperationException("L'email è cambiata durante la lettura degli allegati; riprovare.");
+            if (current == null || current.ModifiedUtc != body.ModifiedUtc) throw new InvalidOperationException(L.T("L'email è cambiata durante la lettura degli allegati; riprovare.", "The email changed while its attachments were being read; try again."));
             return body;
         }
         finally
@@ -949,7 +950,7 @@ public sealed class ArchiveIndexer : IArchiveIndexer, IDisposable
             if (_db != null)
             {
                 if (await _db.GetMetaAsync("folder_issues") != null)
-                    status.Error = "Elenco cartelle incompleto; alcune sorgenti non sono state verificate.";
+                    status.Error = L.T("Elenco cartelle incompleto; alcune sorgenti non sono state verificate.", "Folder list incomplete; some sources were not checked.");
                 status.Stats = await _db.GetStatsAsync();
                 status.Paused = await _db.GetMetaAsync(MetaPaused) == "1";
                 status.Stores = await StoreScopeAsync();

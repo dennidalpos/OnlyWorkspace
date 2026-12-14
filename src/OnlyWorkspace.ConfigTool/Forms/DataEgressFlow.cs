@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Privacy;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -51,7 +52,7 @@ internal sealed class DataEgressFlow
         var confirmed = _host.ShowNotice(profiles);
         if (confirmed == null) return false;
         var consent = DataEgress.Accept(_host.Config, _host.WindowsUser, _host.Machine, DateTime.UtcNow, _host.ResolveSecret, confirmed);
-        _host.LogActivity($"Informativa accettata, in attesa di salvataggio, da {consent.Describe()} per: " +
+        _host.LogActivity(L.T($"Informativa accettata, in attesa di salvataggio, da {consent.Describe()} per: ", $"Notice accepted, waiting to be saved, by {consent.Describe()} for: ") +
             string.Join(", ", consent.Providers.Select(p => $"{p.Host} ({ExposurePolicy.Label(p.Level)})")) + ".");
         _host.MarkDirty();
         _host.RefreshStatus();
@@ -63,11 +64,11 @@ internal sealed class DataEgressFlow
         var previous = _host.Config.DataEgress?.Consent;
         int events = _host.Config.DataEgress?.History.Count ?? 0;
         bool dirty = _host.IsDirty;
-        if (dirty && !_host.Confirm("«Leggi e autorizza» salva anche tutte le altre modifiche non ancora salvate.\n\nProseguire?", "Modifiche non salvate")) return false;
+        if (dirty && !_host.Confirm(L.T("«Leggi e autorizza» salva anche tutte le altre modifiche non ancora salvate.\n\nProseguire?", "«Read and authorize» also saves every other change not saved yet.\n\nContinue?"), L.T("Modifiche non salvate", "Unsaved changes"))) return false;
         if (!Ask()) return false;
         if (await _host.SaveAsync())
         {
-            _host.LogActivity("Autorizzazioni per profilo registrate e salvate.");
+            _host.LogActivity(L.T("Autorizzazioni per profilo registrate e salvate.", "Authorizations per profile recorded and saved."));
             return true;
         }
         Restore(previous, events, dirty);
@@ -87,8 +88,8 @@ internal sealed class DataEgressFlow
     public async Task RevokeAsync()
     {
         if (_host.IsLockedOrBlocked || _host.Config.DataEgress?.Consent == null) return;
-        if (!_host.Confirm("Revocare l'autorizzazione all'uscita dei dati?\n\nDopo il salvataggio i profili cloud e la ricerca web esterna si bloccano per tutti gli utenti di questo PC. " +
-                "Le richieste già ricevute dai fornitori non si possono ritirare.", "Uscita dei dati", "Revoca", "Annulla")) return;
+        if (!_host.Confirm(L.T("Revocare l'autorizzazione all'uscita dei dati?\n\nDopo il salvataggio i profili cloud e la ricerca web esterna si bloccano per tutti gli utenti di questo PC. ", "Revoke the authorization for data leaving Outlook?\n\nAfter saving, the cloud profiles and external web search are blocked for every user of this PC. ") +
+                L.T("Le richieste già ricevute dai fornitori non si possono ritirare.", "Requests already received by the suppliers cannot be withdrawn."), L.T("Uscita dei dati", "Data leaving Outlook"), L.T("Revoca", "Revoke"), L.T("Annulla", "Cancel"))) return;
         await ApplyRevocationAsync();
     }
 
@@ -101,7 +102,7 @@ internal sealed class DataEgressFlow
         DataEgress.Revoke(_host.Config, _host.WindowsUser, _host.Machine, DateTime.UtcNow);
         _host.MarkDirty();
         bool saved = await _host.SaveAsync();
-        if (saved) _host.LogActivity("Informativa sull'uscita dei dati revocata.");
+        if (saved) _host.LogActivity(L.T("Informativa sull'uscita dei dati revocata.", "Notice on data leaving Outlook revoked."));
         else Restore(consent, events, dirty);
         _host.RefreshStatus();
         return saved;

@@ -22,6 +22,7 @@ using OnlyWorkspace.Infrastructure.Llm;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Infrastructure.Security;
 using OnlyWorkspace.Outlook.Services;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -40,7 +41,7 @@ public partial class TaskPaneCoordinator
     private static DateTime ReferenceDateOf(DateTime received) =>
         received.Year > 2000 && received <= DateTime.Now ? received.Date : DateTime.Today;
 
-    private static string CandidateLabel(int count) => count == 1 ? "1 email candidata" : $"{count} email candidate";
+    private static string CandidateLabel(int count) => count == 1 ? L.T("1 email candidata", "1 candidate email") : L.T($"{count} email candidate", $"{count} candidate emails");
 
     /// <summary>
     /// Meetings, calls and deadlines in the emails of a scope: local pre-filter, then one structured request on the
@@ -67,13 +68,13 @@ public partial class TaskPaneCoordinator
                 return;
             }
 
-            PostPhase(turn, "Ricerca delle email…");
+            PostPhase(turn, L.T("Ricerca delle email…", "Searching the emails…"));
             await Task.Yield();
             var coverage = new MailSearchCoverage();
             var headers = await resolveEmails(coverage, ct, turn);
             if (headers == null)
             {
-                PostStream(turn, new { type = "stream_error", message = "Seleziona o apri un'email, poi riprova.", retryable = true, op });
+                PostStream(turn, new { type = "stream_error", message = L.T("Seleziona o apri un'email, poi riprova.", "Select or open an email, then try again."), retryable = true, op });
                 return;
             }
             if (headers.Count == 0)
@@ -103,7 +104,7 @@ public partial class TaskPaneCoordinator
             {
                 if (ct.IsCancellationRequested) { stopped = true; break; }
                 var h = headers[read];
-                if (read % 10 == 0) PostProgress(turn, $"Email {read + 1} di {headers.Count} · {CandidateLabel(candidates.Count)}…", read, headers.Count);
+                if (read % 10 == 0) PostProgress(turn, L.T($"Email {read + 1} di {headers.Count} · {CandidateLabel(candidates.Count)}…", $"Email {read + 1} of {headers.Count} · {CandidateLabel(candidates.Count)}…"), read, headers.Count);
                 try { await slice.YieldIfDueAsync(ct); }
                 catch (OperationCanceledException) { stopped = true; break; }
 
@@ -189,7 +190,7 @@ public partial class TaskPaneCoordinator
             _mailSourcesForTurn = pack.Sources();
             if (!stopped && pack.Count > 0)
             {
-                PostPhase(turn, pack.Count == 1 ? "Richiesta al modello su 1 email…" : $"Richiesta al modello su {pack.Count} email…");
+                PostPhase(turn, pack.Count == 1 ? L.T("Richiesta al modello su 1 email…", "Asking the model about 1 email…") : L.T($"Richiesta al modello su {pack.Count} email…", $"Asking the model about {pack.Count} emails…"));
                 // Counted as sent from here: a stop during the request must not claim the emails stayed on the PC (A121).
                 requested = true;
                 try
@@ -246,11 +247,11 @@ public partial class TaskPaneCoordinator
                     i.Location,
                     i.Unverified
                 })) : null;
-                await RecordActionInHistoryAsync(activeProfile, factsOnly ? "Appuntamenti e scadenze" : $"{title}: {scopeLabel}",
+                await RecordActionInHistoryAsync(activeProfile, factsOnly ? L.T("Appuntamenti e scadenze", "Appointments and deadlines") : $"{title}: {scopeLabel}",
                     sb.ToString(), _operations.ResultToken(cts), modelContent: modelContent);
             }
 
-            var export = ListExport(new[] { "Tipo", "Titolo", "Quando", "Luogo", "Note", "Email", "Verifica" },
+            var export = ListExport(new[] { L.T("Tipo", "Type"), L.T("Titolo", "Title"), L.T("Quando", "When"), L.T("Luogo", "Place"), L.T("Note", "Notes"), L.T("Email", "Email"), L.T("Verifica", "Check") },
                 CalendarScanReport.ExportRows(items, pack), extractionDiagnostics);
 
             sw.Stop();

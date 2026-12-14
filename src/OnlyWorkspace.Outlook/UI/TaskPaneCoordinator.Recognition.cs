@@ -8,6 +8,7 @@ using OnlyWorkspace.Core.Prompts;
 using OnlyWorkspace.Infrastructure.Logging;
 using OnlyWorkspace.Infrastructure.Privacy;
 using OnlyWorkspace.Outlook.Services;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -99,8 +100,8 @@ public partial class TaskPaneCoordinator
 
     private sealed class MissingRecognizer : INerRecognizer
     {
-        public string ModelRevision => throw new DataEgressBlockedException("Riconoscimento locale non installato: nessun dato inviato.");
+        public string ModelRevision => throw new DataEgressBlockedException(L.T("Riconoscimento locale non installato: nessun dato inviato.", "Local recognition not installed: no data sent."));
         public System.Collections.Generic.IReadOnlyList<NerSpan> Recognize(string block, TimeSpan budget, CancellationToken token) =>
-            throw new DataEgressBlockedException("Riconoscimento locale non installato: nessun dato inviato.");
+            throw new DataEgressBlockedException(L.T("Riconoscimento locale non installato: nessun dato inviato.", "Local recognition not installed: no data sent."));
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Context;
 
@@ -13,8 +14,8 @@ public sealed class ContextTooLongException : Exception
 
     public ContextTooLongException(int estimatedTokens, int budgetTokens)
         : base(string.Format(System.Globalization.CultureInfo.GetCultureInfo("it-IT"),
-               "Il testo è troppo lungo per il profilo in uso: circa {0:N0} token, il suo contesto ne accetta {1:N0}. ", estimatedTokens, budgetTokens) +
-               "Non è stato inviato nulla, per non rispondere su una parte sola: scegli un profilo con un contesto più ampio.")
+               L.T("Il testo è troppo lungo per il profilo in uso: circa {0:N0} token, il suo contesto ne accetta {1:N0}. ", "The text is too long for the profile in use: about {0:N0} tokens, its context accepts {1:N0}. "), estimatedTokens, budgetTokens) +
+               L.T("Non è stato inviato nulla, per non rispondere su una parte sola: scegli un profilo con un contesto più ampio.", "Nothing was sent, so as not to answer on one part only: choose a profile with a larger context."))
     {
         EstimatedTokens = estimatedTokens;
         BudgetTokens = budgetTokens;

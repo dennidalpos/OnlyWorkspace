@@ -4,7 +4,7 @@ AI assistance for your correspondence inside **classic Outlook**.
 
 ## Purpose
 
-A managed COM add-in with a WebView2 task pane: summaries, reply drafts, search, case reconstruction and data extraction over your mail, backed by an encrypted local archive and by local AI models or external services chosen by the administrator. Nothing is sent automatically: you review and decide. It does not use Graph, IMAP or OAuth connectors, and the interface is in Italian.
+A managed COM add-in with a WebView2 task pane: summaries, reply drafts, search, case reconstruction and data extraction over your mail, backed by an encrypted local archive and by local AI models or external services chosen by the administrator. Nothing is sent automatically: you review and decide. It does not use Graph, IMAP or OAuth connectors, and the interface follows the Office display language: English when Office is in English, Italian otherwise.
 
 ## Requirements
 

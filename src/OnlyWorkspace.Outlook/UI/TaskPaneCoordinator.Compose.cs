@@ -9,6 +9,7 @@ using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Prompts;
 using OnlyWorkspace.Infrastructure.Llm;
 using OnlyWorkspace.Infrastructure.Logging;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -36,27 +37,27 @@ public partial class TaskPaneCoordinator
     {
         var label = style switch
         {
-            "formal" => "Più formale",
-            "friendly" => "Più cordiale",
-            "shorter" => "Più breve",
-            "clearer" => "Più chiaro",
-            _ => "Correggi"
+            "formal" => L.T("Più formale", "More formal"),
+            "friendly" => L.T("Più cordiale", "Friendlier"),
+            "shorter" => L.T("Più breve", "Shorter"),
+            "clearer" => L.T("Più chiaro", "Clearer"),
+            _ => L.T("Correggi", "Correct")
         };
         var op = new Dictionary<string, string?> { ["type"] = "compose_improve", ["style"] = style };
-        return ExecuteComposeAsync(op, "Migliora · " + label, text => PromptCatalog.CreateImprovePrompt(text, style));
+        return ExecuteComposeAsync(op, L.T("Migliora · ", "Improve · ") + label, text => PromptCatalog.CreateImprovePrompt(text, style));
     }
 
     public Task ExecuteTranslateAsync(string language)
     {
         var name = PromptCatalog.TranslateLanguages.TryGetValue(language, out var known) ? known : language;
         var op = new Dictionary<string, string?> { ["type"] = "compose_translate", ["language"] = language };
-        return ExecuteComposeAsync(op, "Traduci · " + name, text => PromptCatalog.CreateTranslatePrompt(text, language));
+        return ExecuteComposeAsync(op, L.T("Traduci · ", "Translate · ") + name, text => PromptCatalog.CreateTranslatePrompt(text, language));
     }
 
     public Task ExecuteSubjectAsync()
     {
         var op = new Dictionary<string, string?> { ["type"] = "compose_subject" };
-        return ExecuteComposeAsync(op, "Oggetto", PromptCatalog.CreateSubjectPrompt, subject: true);
+        return ExecuteComposeAsync(op, L.T("Oggetto", "Subject"), PromptCatalog.CreateSubjectPrompt, subject: true);
     }
 
     /// <summary>
@@ -78,7 +79,7 @@ public partial class TaskPaneCoordinator
             var draft = _dataService.GetComposeDraft(_contextWindow);
             if (draft == null)
             {
-                PostStream(turn, new { type = "stream_error", message = "Apri o inizia un'email da scrivere, poi riprova.", retryable = true, op });
+                PostStream(turn, new { type = "stream_error", message = L.T("Apri o inizia un'email da scrivere, poi riprova.", "Open or start an email to write, then try again."), retryable = true, op });
                 return;
             }
             PostDraftContext(turn, draft);
@@ -86,7 +87,7 @@ public partial class TaskPaneCoordinator
             var text = fromSelection ? draft.Selection : draft.OwnText;
             if (string.IsNullOrWhiteSpace(text))
             {
-                PostStream(turn, new { type = "stream_error", message = "Scrivi o seleziona del testo nell'email, poi riprova.", retryable = true, op });
+                PostStream(turn, new { type = "stream_error", message = L.T("Scrivi o seleziona del testo nell'email, poi riprova.", "Write or select some text in the email, then try again."), retryable = true, op });
                 return;
             }
             if (fromSelection) op["selection"] = draft.Selection;
@@ -100,7 +101,7 @@ public partial class TaskPaneCoordinator
             var messages = promptFactory(_contextBuilder.EnsureFits(text, ProviderCatalog.PromptBudget(activeProfile)));
             client = CreateLlmClient(activeProfile, wholeEmails: false);
             OnlyWorkspaceLog.Logger.Information("Starting {Op} with model {Model} on {BaseUrl}", op["type"], activeProfile.Model, activeProfile.BaseUrl);
-            PostPhase(turn, "Scrittura del testo…");
+            PostPhase(turn, L.T("Scrittura del testo…", "Writing the text…"));
 
             var response = new StringBuilder();
             var timings = new PhaseTimings();
@@ -161,19 +162,19 @@ public partial class TaskPaneCoordinator
             {
                 case "replace":
                     if (_dataService.ReplaceDraftSelection(GetString(message, "selection") ?? string.Empty, text!, _contextWindow))
-                        Toast("Testo sostituito nell'email. Rivedilo prima di inviare.", "success");
+                        Toast(L.T("Testo sostituito nell'email. Rivedilo prima di inviare.", "Text replaced in the email. Review it before sending."), "success");
                     else
-                        Toast("Il testo selezionato è cambiato: seleziona di nuovo il testo o usa Inserisci al cursore.", "error");
+                        Toast(L.T("Il testo selezionato è cambiato: seleziona di nuovo il testo o usa Inserisci al cursore.", "The selected text changed: select the text again or use Insert at the cursor."), "error");
                     break;
                 case "subject":
                     var subject = text!.Trim().Split('\n')[0].Trim().Trim('"', '«', '»');
                     bool set = _dataService.SetDraftSubject(subject, _contextWindow);
-                    Toast(set ? "Oggetto impostato." : "Nessuna email in scrittura in questa finestra.", set ? "success" : "error");
+                    Toast(set ? L.T("Oggetto impostato.", "Subject set.") : L.T("Nessuna email in scrittura in questa finestra.", "No email being written in this window."), set ? "success" : "error");
                     break;
                 case "new_mail":
                     var (newSubject, body) = ComposeDraft.SplitSubject(text!);
                     _dataService.OpenNewMail(newSubject, body);
-                    Toast("Nuova email aperta in Outlook. Aggiungi i destinatari e rivedila prima di inviare.", "success");
+                    Toast(L.T("Nuova email aperta in Outlook. Aggiungi i destinatari e rivedila prima di inviare.", "New email opened in Outlook. Add the recipients and review it before sending."), "success");
                     break;
                 default:
                     var (insertSubject, insertBody) = ComposeDraft.SplitSubject(text!);
@@ -182,19 +183,19 @@ public partial class TaskPaneCoordinator
                     // The model proposes a subject only for an email without one: it goes where it belongs.
                     if (inserted && insertSubject.Length > 0 && string.IsNullOrWhiteSpace(target?.Subject))
                         _dataService.SetDraftSubject(insertSubject, _contextWindow);
-                    Toast(inserted ? "Testo inserito al cursore. Rivedilo prima di inviare." : "Nessuna email in scrittura in questa finestra.", inserted ? "success" : "error");
+                    Toast(inserted ? L.T("Testo inserito al cursore. Rivedilo prima di inviare.", "Text inserted at the cursor. Review it before sending.") : L.T("Nessuna email in scrittura in questa finestra.", "No email being written in this window."), inserted ? "success" : "error");
                     break;
             }
         }
         catch (Exception ex)
         {
             OnlyWorkspaceLog.Logger.Error(ex, "Failed to apply written text");
-            Toast("Inserimento non riuscito. Verifica che l'email sia ancora aperta in scrittura e riprova.", "error");
+            Toast(L.T("Inserimento non riuscito. Verifica che l'email sia ancora aperta in scrittura e riprova.", "Inserting failed. Check that the email is still open for writing and try again."), "error");
         }
     }
 
     private static string DraftLabel(ComposeDraft draft) =>
-        string.IsNullOrWhiteSpace(draft.Subject) ? "nuova email" : draft.Subject;
+        string.IsNullOrWhiteSpace(draft.Subject) ? L.T("nuova email", "new email") : draft.Subject;
 
     /// <summary>The draft as a history reference: no EntryId until Outlook saves it, so it cannot be reopened.</summary>
     private static HistoryContextReference DraftRefOf(ComposeDraft draft) => new()
@@ -210,8 +211,8 @@ public partial class TaskPaneCoordinator
         {
             type = "stream_context",
             entryId = "draft:" + draft.Subject,
-            subject = "In scrittura: " + DraftLabel(draft),
-            meta = draft.Kind switch { "reply" => "Risposta", "forward" => "Inoltro", _ => "Nuova email" } +
+            subject = L.T("In scrittura: ", "Writing: ") + DraftLabel(draft),
+            meta = draft.Kind switch { "reply" => L.T("Risposta", "Reply"), "forward" => L.T("Inoltro", "Forward"), _ => L.T("Nuova email", "New email") } +
                    (string.IsNullOrWhiteSpace(draft.To) ? string.Empty : " • A: " + draft.To),
             threadPosition = 1
         });

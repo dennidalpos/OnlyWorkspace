@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using OnlyWorkspace.Core.Archive;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -23,12 +24,12 @@ internal sealed class OperationalStatusLabel : SelectableLabel
         State = state;
         AccessibleDescription = state switch
         {
-            StatusLight.Working => "Operazione in corso",
-            StatusLight.Ok => "Operazione riuscita",
-            StatusLight.Error => "Errore: consultare il motivo",
-            StatusLight.Waiting => "In attesa: nessuna operazione in corso",
-            StatusLight.Paused => "Avviso: leggere il motivo",
-            _ => "Informazione"
+            StatusLight.Working => L.T("Operazione in corso", "Operation in progress"),
+            StatusLight.Ok => L.T("Operazione riuscita", "Operation succeeded"),
+            StatusLight.Error => L.T("Errore: consultare il motivo", "Error: see the reason"),
+            StatusLight.Waiting => L.T("In attesa: nessuna operazione in corso", "Waiting: no operation in progress"),
+            StatusLight.Paused => L.T("Avviso: leggere il motivo", "Warning: read the reason"),
+            _ => L.T("Informazione", "Information")
         };
         RefreshAnimation();
         Invalidate();

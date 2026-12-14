@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Privacy;
 
@@ -85,17 +86,17 @@ internal sealed class NerStrategy : IPseudonymizationStrategy
             var budget = BudgetFor(length);
             var remaining = context.Remaining;
             if (remaining < budget) budget = remaining;
-            if (budget <= TimeSpan.Zero) throw new DataEgressBlockedException("Riconoscimento locale non completato in tempo: nessun dato inviato.");
+            if (budget <= TimeSpan.Zero) throw new DataEgressBlockedException(L.T("Riconoscimento locale non completato in tempo: nessun dato inviato.", "Local recognition did not finish in time: no data sent."));
             IReadOnlyList<NerSpan> spans;
             try { spans = _recognizer.Recognize(text.Substring(start, length), budget, context.Token); }
             catch (OperationCanceledException) { throw; }
             catch (DataEgressBlockedException) { throw; }
-            catch (Exception) { throw new DataEgressBlockedException("Riconoscimento locale non disponibile: nessun dato inviato."); }
+            catch (Exception) { throw new DataEgressBlockedException(L.T("Riconoscimento locale non disponibile: nessun dato inviato.", "Local recognition not available: no data sent.")); }
             context.Check();
             foreach (var span in spans ?? Array.Empty<NerSpan>())
             {
                 if (span == null || span.Start < 0 || span.Length <= 0 || span.Start > length - span.Length)
-                    throw new DataEgressBlockedException("Risposta del riconoscimento locale non valida: nessun dato inviato.");
+                    throw new DataEgressBlockedException(L.T("Risposta del riconoscimento locale non valida: nessun dato inviato.", "Invalid answer from local recognition: no data sent."));
                 var category = _catalog.CategoryOfNerLabel(span.Label);
                 if (category != null) found.Add((start + span.Start, start + span.Start + span.Length, category));
             }

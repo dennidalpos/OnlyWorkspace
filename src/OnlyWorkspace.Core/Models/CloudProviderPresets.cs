@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Models;
 
@@ -29,7 +30,7 @@ public sealed class CloudProviderPreset
         DocsUrl = docsUrl;
     }
 
-    public string RegionLabel => EuRegion ? "dati UE" : "dati fuori UE";
+    public string RegionLabel => EuRegion ? L.T("dati UE", "EU data") : L.T("dati fuori UE", "data outside the EU");
     public override string ToString() => $"{Name} · {Country} · {RegionLabel}";
 }
 
@@ -38,15 +39,15 @@ public static class CloudProviderPresets
     /// <summary>EU first, then non-EU; alphabetical inside each group.</summary>
     public static IReadOnlyList<CloudProviderPreset> All { get; } = new[]
     {
-        new CloudProviderPreset("ionos", "IONOS AI Model Hub", "Germania", true, "https://openai.inference.de-txl.ionos.com/v1",
+        new CloudProviderPreset("ionos", "IONOS AI Model Hub", L.T("Germania", "Germany"), true, "https://openai.inference.de-txl.ionos.com/v1",
             "https://docs.ionos.com/cloud/ai/ai-model-hub"),
-        new CloudProviderPreset("mistral", "Mistral AI", "Francia", true, "https://api.mistral.ai/v1",
+        new CloudProviderPreset("mistral", "Mistral AI", L.T("Francia", "France"), true, "https://api.mistral.ai/v1",
             "https://docs.mistral.ai/api/"),
-        new CloudProviderPreset("ovhcloud", "OVHcloud AI Endpoints", "Francia", true, "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+        new CloudProviderPreset("ovhcloud", "OVHcloud AI Endpoints", L.T("Francia", "France"), true, "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
             "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/"),
-        new CloudProviderPreset("scaleway", "Scaleway Generative APIs", "Francia", true, "https://api.scaleway.ai/v1",
+        new CloudProviderPreset("scaleway", "Scaleway Generative APIs", L.T("Francia", "France"), true, "https://api.scaleway.ai/v1",
             "https://www.scaleway.com/en/developers/api/generative-apis"),
-        new CloudProviderPreset("stackit", "STACKIT AI Model Serving", "Germania", true, "https://api.openai-compat.model-serving.eu01.onstackit.cloud/v1",
+        new CloudProviderPreset("stackit", "STACKIT AI Model Serving", L.T("Germania", "Germany"), true, "https://api.openai-compat.model-serving.eu01.onstackit.cloud/v1",
             "https://docs.stackit.cloud/products/data-and-ai/ai-model-serving/")
     }.OrderByDescending(p => p.EuRegion).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToArray();
 

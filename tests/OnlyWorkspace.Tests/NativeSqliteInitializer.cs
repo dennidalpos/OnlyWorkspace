@@ -25,4 +25,18 @@ namespace OnlyWorkspace.Tests
 #pragma warning restore CA2255
         internal static void Run() => ArchiveDb.EnsureNativeLoaded();
     }
+
+    /// <summary>Tests assert the Italian text, whatever language Office or Windows shows on the machine.</summary>
+    internal static class UiLanguageInitializer
+    {
+#pragma warning disable CA2255
+        [ModuleInitializer]
+#pragma warning restore CA2255
+        internal static void Run()
+        {
+            // The assertions read the Italian text; the CI runners are English. Child processes inherit the variable.
+            System.Environment.SetEnvironmentVariable(OnlyWorkspace.Core.Localization.L.EnvironmentVariable, "it");
+            OnlyWorkspace.Core.Localization.L.Use(OnlyWorkspace.Core.Localization.UiLanguage.Italian);
+        }
+    }
 }

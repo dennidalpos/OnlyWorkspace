@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -40,9 +41,9 @@ internal class SelectableLabel : Label
     {
         var menu = new ContextMenuStrip();
         TextBox? Source() => menu.SourceControl as TextBox;
-        menu.Items.Add("Copia", null, (_, _) => Source()?.Copy());
-        menu.Items.Add("Copia tutto", null, (_, _) => { Source()?.SelectAll(); Source()?.Copy(); });
-        menu.Items.Add("Seleziona tutto", null, (_, _) => Source()?.SelectAll());
+        menu.Items.Add(L.T("Copia", "Copy"), null, (_, _) => Source()?.Copy());
+        menu.Items.Add(L.T("Copia tutto", "Copy all"), null, (_, _) => { Source()?.SelectAll(); Source()?.Copy(); });
+        menu.Items.Add(L.T("Seleziona tutto", "Select all"), null, (_, _) => Source()?.SelectAll());
         menu.Opening += (_, _) => Theme.Style(menu);
         return menu;
     });

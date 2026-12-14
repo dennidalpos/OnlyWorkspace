@@ -7,6 +7,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -384,7 +385,7 @@ internal sealed class NavButton : Button, IThemed
             get => _button.AccessibleName ?? _button.Text;
             set => _button.AccessibleName = value;
         }
-        public override string DefaultAction => "Seleziona";
+        public override string DefaultAction => L.T("Seleziona", "Select");
 
         public override void DoDefaultAction()
         {
@@ -486,7 +487,7 @@ internal sealed class SegmentedBar : FlowLayoutPanel
 
     public SegmentedBar(params string[] items)
     {
-        AccessibleName = "Sezioni";
+        AccessibleName = L.T("Sezioni", "Sections");
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         WrapContents = false;

@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Validation;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Llm;
 
@@ -80,7 +81,7 @@ internal static class LlmHttp
         if (response.IsSuccessStatusCode) return;
 
         if ((int)response.StatusCode >= 300 && (int)response.StatusCode < 400)
-            throw new LlmRequestException("Il server ha richiesto un reindirizzamento HTTP, bloccato per proteggere dati e credenziali. Imposta l'indirizzo finale del servizio nella Configurazione.", (int)response.StatusCode);
+            throw new LlmRequestException(L.T("Il server ha richiesto un reindirizzamento HTTP, bloccato per proteggere dati e credenziali. Imposta l'indirizzo finale del servizio nella Configurazione.", "The server asked for an HTTP redirect, blocked to protect data and credentials. Set the service's final address in the Configuration."), (int)response.StatusCode);
 
         string? details = null, param = null;
         try
@@ -265,7 +266,7 @@ internal sealed class StreamLineReader : IDisposable
             {
                 response?.Dispose();
                 cancellationToken.ThrowIfCancellationRequested();
-                throw new TimeoutException($"Il modello non ha risposto entro {(int)firstToken.TotalSeconds} s.");
+                throw new TimeoutException(L.T($"Il modello non ha risposto entro {(int)firstToken.TotalSeconds} s.", $"The model did not answer within {(int)firstToken.TotalSeconds} s."));
             }
             catch
             {
@@ -292,8 +293,8 @@ internal sealed class StreamLineReader : IDisposable
         {
             _userToken.ThrowIfCancellationRequested();
             throw new TimeoutException(_firstLine
-                ? "Il modello non ha iniziato a rispondere entro il timeout del primo token."
-                : $"Flusso interrotto: nessun dato dal modello per {(int)_idle.TotalSeconds} s.");
+                ? L.T("Il modello non ha iniziato a rispondere entro il timeout del primo token.", "The model did not start answering within the first-token timeout.")
+                : L.T($"Flusso interrotto: nessun dato dal modello per {(int)_idle.TotalSeconds} s.", $"Stream interrupted: no data from the model for {(int)_idle.TotalSeconds} s."));
         }
     }
 
@@ -311,7 +312,7 @@ internal sealed class StreamLineReader : IDisposable
                 _position = 0;
                 _totalChars += _available;
                 if (_totalChars > MaxStreamChars)
-                    throw new HttpRequestException("La risposta del modello supera il limite complessivo consentito.");
+                    throw new HttpRequestException(L.T("La risposta del modello supera il limite complessivo consentito.", "The model's answer exceeds the overall allowed limit."));
                 if (_available == 0) return line?.ToString();
             }
 
@@ -325,7 +326,7 @@ internal sealed class StreamLineReader : IDisposable
             while (end < _available && _buffer[end] != '\r' && _buffer[end] != '\n') end++;
             int length = end - _position;
             if (length > MaxLineChars - (line?.Length ?? 0))
-                throw new HttpRequestException("Una riga della risposta del modello supera il limite consentito.");
+                throw new HttpRequestException(L.T("Una riga della risposta del modello supera il limite consentito.", "A line of the model's answer exceeds the allowed limit."));
 
             int start = _position;
             _position = end;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Archive;
 
@@ -83,26 +84,26 @@ public sealed class StoreScope
             return ids.Count == 0 ? All() : Only(ids);
         }
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("kind", out var kindElement) || kindElement.ValueKind != JsonValueKind.String)
-            throw new JsonException("Selezione delle cassette non valida.");
+            throw new JsonException(L.T("Selezione delle cassette non valida.", "Invalid mailbox selection."));
         switch (kindElement.GetString())
         {
             case "all": return All();
             case "none": return None();
             case "selected":
                 if (!root.TryGetProperty("stores", out var stores) || stores.ValueKind != JsonValueKind.Array)
-                    throw new JsonException("Selezione delle cassette non valida.");
+                    throw new JsonException(L.T("Selezione delle cassette non valida.", "Invalid mailbox selection."));
                 var chosen = Strings(stores);
-                if (chosen.Count == 0) throw new JsonException("Selezione delle cassette non valida.");
+                if (chosen.Count == 0) throw new JsonException(L.T("Selezione delle cassette non valida.", "Invalid mailbox selection."));
                 return Only(chosen);
             default:
-                throw new JsonException("Selezione delle cassette non valida.");
+                throw new JsonException(L.T("Selezione delle cassette non valida.", "Invalid mailbox selection."));
         }
     }
 
     private static List<string> Strings(JsonElement array)
     {
         if (array.EnumerateArray().Any(v => v.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(v.GetString())))
-            throw new JsonException("Selezione delle cassette non valida.");
+            throw new JsonException(L.T("Selezione delle cassette non valida.", "Invalid mailbox selection."));
         return array.EnumerateArray().Select(v => v.GetString()!).ToList();
     }
 

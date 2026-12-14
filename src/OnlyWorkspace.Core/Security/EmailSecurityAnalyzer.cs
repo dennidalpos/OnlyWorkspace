@@ -8,6 +8,7 @@ using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Core.Security;
 
@@ -64,14 +65,14 @@ public sealed class EmailSecurityReport
     public string ContextText()
     {
         var sb = new StringBuilder();
-        foreach (var o in Observations) sb.Append("- ").Append(o.Origin == ObservationOrigin.Declared ? "dichiarato dal server: " : "").AppendLine(o.Text);
+        foreach (var o in Observations) sb.Append("- ").Append(o.Origin == ObservationOrigin.Declared ? L.T("dichiarato dal server: ", "declared by the server: ") : "").AppendLine(o.Text);
         foreach (var d in Defender) sb.Append("- ").AppendLine(d.Text);
         foreach (var l in Limits) sb.Append("- limite: ").AppendLine(l.Text);
         return sb.ToString().TrimEnd();
     }
 
     /// <summary>An attachment as cloud requests name it: its position in Attachments, never its file name.</summary>
-    public static string AttachmentLabel(int index) => "Allegato " + (index + 1);
+    public static string AttachmentLabel(int index) => L.T("Allegato ", "Attachment ") + (index + 1);
 
     /// <summary>ContextText for the model: attachment and inner file names become neutral labels, whatever the dispatcher's mask recognises.</summary>
     public string CloudContextText()
@@ -152,7 +153,7 @@ public static class EmailSecurityAnalyzer
         catch (FormatException)
         {
             headers = new();
-            report.Limit("Intestazioni Internet non leggibili: autenticazione non valutata.", partial: true);
+            report.Limit(L.T("Intestazioni Internet non leggibili: autenticazione non valutata.", "Internet headers not readable: authentication not evaluated."), partial: true);
         }
         string fromAddress = ResolveFromAddress(input, headers);
         string fromDomain = DomainOf(fromAddress);
@@ -168,8 +169,8 @@ public static class EmailSecurityAnalyzer
         {
             // Outlook blocks only types that run code; the files themselves never reach the checks.
             report.Observe("att.blocked", ObservationKind.Attention, ObservationOrigin.Local, ObservationSubject.Attachment,
-                "Outlook ha bloccato l’accesso ad allegati di tipo potenzialmente pericoloso (programmi o script).", "att.blocked");
-            report.Limit("Allegati bloccati da Outlook: non letti dai controlli né da Defender.", partial: true);
+                L.T("Outlook ha bloccato l’accesso ad allegati di tipo potenzialmente pericoloso (programmi o script).", "Outlook blocked access to potentially dangerous attachment types (programs or scripts)."), "att.blocked");
+            report.Limit(L.T("Allegati bloccati da Outlook: non letti dai controlli né da Defender.", "Attachments blocked by Outlook: not read by the checks nor by Defender."), partial: true);
         }
         report.Attachments = input.Attachments;
         report.ContentAnalyzable = !string.IsNullOrWhiteSpace(input.Body) || !string.IsNullOrWhiteSpace(input.HtmlBody) ||
@@ -189,7 +190,7 @@ public static class EmailSecurityAnalyzer
         report.PecEnvelope = pecSubject && pecParts;
         if (report.PecEnvelope)
             report.Observe("context.pec", ObservationKind.Context, ObservationOrigin.Local, ObservationSubject.Sender,
-                $"Busta PEC: il gestore ({fromAddress}) consegna il messaggio originale allegato; il mittente tecnico è quello del gestore.");
+                L.T($"Busta PEC: il gestore ({fromAddress}) consegna il messaggio originale allegato; il mittente tecnico è quello del gestore.", $"PEC envelope: the provider ({fromAddress}) delivers the original message as an attachment; the technical sender is the provider's."));
 
         var autoSubmitted = FirstHeader(headers, "Auto-Submitted");
         var precedence = FirstHeader(headers, "Precedence");
@@ -198,17 +199,17 @@ public static class EmailSecurityAnalyzer
                            (precedence != null && Regex.IsMatch(precedence, @"\b(bulk|list|junk)\b", RegexOptions.IgnoreCase));
         if (report.Automatic)
             report.Observe("context.automatic", ObservationKind.Context, ObservationOrigin.Local, ObservationSubject.Sender,
-                "Email automatica o da lista di distribuzione: indirizzi di risposta diversi sono frequenti.");
+                L.T("Email automatica o da lista di distribuzione: indirizzi di risposta diversi sono frequenti.", "Automatic or mailing-list email: different reply addresses are common."));
 
         var sender = FirstHeader(headers, "Sender");
         var onBehalf = sender != null ? ExtractAddresses(sender).FirstOrDefault() : null;
         if (onBehalf != null && fromAddress.Length > 0 && !onBehalf.Equals(fromAddress, StringComparison.OrdinalIgnoreCase))
             report.Observe("context.onbehalf", ObservationKind.Context, ObservationOrigin.Local, ObservationSubject.Sender,
-                $"Inviata da {onBehalf} per conto di {fromAddress}.");
+                L.T($"Inviata da {onBehalf} per conto di {fromAddress}.", $"Sent by {onBehalf} on behalf of {fromAddress}."));
 
         if (ForwardSubject.IsMatch(input.Subject ?? string.Empty))
             report.Observe("context.forward", ObservationKind.Context, ObservationOrigin.Local, ObservationSubject.Sender,
-                "Email inoltrata: il mittente è chi inoltra; il messaggio inoltrato è nel corpo.");
+                L.T("Email inoltrata: il mittente è chi inoltra; il messaggio inoltrato è nel corpo.", "Forwarded email: the sender is whoever forwards it; the forwarded message is in the body."));
     }
 
     // ---------- Headers ----------
@@ -230,22 +231,22 @@ public static class EmailSecurityAnalyzer
     {
         if (headers.Count == 0)
         {
-            report.Limit("Intestazioni Internet assenti (tipico di email interne o create localmente): autenticazione non valutabile.", partial: false);
+            report.Limit(L.T("Intestazioni Internet assenti (tipico di email interne o create localmente): autenticazione non valutabile.", "Internet headers missing (typical of internal or locally created emails): authentication cannot be evaluated."), partial: false);
             return;
         }
 
         var reported = headers.Where(h => h.Key.Equals("Authentication-Results", StringComparison.OrdinalIgnoreCase)).Select(h => h.Value).ToList();
         if (reported.Count == 0)
         {
-            report.Limit("Nessun risultato SPF/DKIM/DMARC registrato dal server: autenticazione non valutabile.", partial: false);
+            report.Limit(L.T("Nessun risultato SPF/DKIM/DMARC registrato dal server: autenticazione non valutabile.", "No SPF/DKIM/DMARC result recorded by the server: authentication cannot be evaluated."), partial: false);
             return;
         }
 
-        report.Limit("SPF, DKIM, DMARC e compauth sono dichiarati dai server nelle intestazioni: origine e firme non verificate dall’app.", partial: false);
+        report.Limit(L.T("SPF, DKIM, DMARC e compauth sono dichiarati dai server nelle intestazioni: origine e firme non verificate dall’app.", "SPF, DKIM, DMARC and compauth are declared by the servers in the headers: origin and signatures not verified by the app."), partial: false);
         var auth = reported[0];
         if (reported.Skip(1).Any(other => new[] { "spf", "dkim", "dmarc", "compauth" }.Any(method =>
                 AuthResult(other, method) != null && AuthResult(auth, method) != null && AuthResult(other, method) != AuthResult(auth, method))))
-            report.Limit("Risultati di autenticazione contraddittori: nessuna intestazione è considerata attendibile per la sua posizione.", partial: false);
+            report.Limit(L.T("Risultati di autenticazione contraddittori: nessuna intestazione è considerata attendibile per la sua posizione.", "Contradictory authentication results: no header is considered reliable because of its position."), partial: false);
         foreach (var declaration in reported) CheckAuthenticationDeclaration(declaration, report);
     }
 
@@ -262,18 +263,18 @@ public static class EmailSecurityAnalyzer
 
         switch (dmarc)
         {
-            case "fail": Declared("dmarc.fail", ObservationKind.Attention, "Il server dichiara DMARC fallito: il dominio del mittente non conferma l’invio (può dipendere anche da un inoltro)."); break;
-            case "pass": Declared("dmarc.pass", ObservationKind.Context, "Il server dichiara DMARC superato; non dice nulla sul contenuto."); break;
-            case "none": Declared("dmarc.none", ObservationKind.Context, "Il server dichiara DMARC none: il dominio non pubblica una politica."); break;
+            case "fail": Declared("dmarc.fail", ObservationKind.Attention, L.T("Il server dichiara DMARC fallito: il dominio del mittente non conferma l’invio (può dipendere anche da un inoltro).", "The server declares DMARC failed: the sender's domain does not confirm the sending (it can also be due to forwarding).")); break;
+            case "pass": Declared("dmarc.pass", ObservationKind.Context, L.T("Il server dichiara DMARC superato; non dice nulla sul contenuto.", "The server declares DMARC passed; it says nothing about the content.")); break;
+            case "none": Declared("dmarc.none", ObservationKind.Context, L.T("Il server dichiara DMARC none: il dominio non pubblica una politica.", "The server declares DMARC none: the domain does not publish a policy.")); break;
         }
         if (compauth == "fail")
-            Declared("compauth.fail", ObservationKind.Attention, "Il server Microsoft 365 dichiara fallita l’autenticazione composita" + (reason != null ? $" (codice {reason})" : "") + ".");
+            Declared("compauth.fail", ObservationKind.Attention, L.T("Il server Microsoft 365 dichiara fallita l’autenticazione composita", "The Microsoft 365 server declares composite authentication failed") + (reason != null ? L.T($" (codice {reason})", $" (code {reason})") : "") + ".");
         else if (compauth == "softpass")
-            Declared("compauth.softpass", ObservationKind.Context, "Il server Microsoft 365 dichiara un’autenticazione parziale (softpass).");
+            Declared("compauth.softpass", ObservationKind.Context, L.T("Il server Microsoft 365 dichiara un’autenticazione parziale (softpass).", "The Microsoft 365 server declares a partial authentication (softpass)."));
         if (spf is "fail" or "softfail")
-            Declared("spf." + spf, ObservationKind.Context, $"Il server dichiara SPF {spf}: da solo non dimostra una falsificazione (gli inoltri lo producono).");
+            Declared("spf." + spf, ObservationKind.Context, L.T($"Il server dichiara SPF {spf}: da solo non dimostra una falsificazione (gli inoltri lo producono).", $"The server declares SPF {spf}: on its own it does not prove forgery (forwarding produces it)."));
         if (dkim == "fail")
-            Declared("dkim.fail", ObservationKind.Context, "Il server dichiara una firma DKIM non valida: da sola non dimostra una falsificazione.");
+            Declared("dkim.fail", ObservationKind.Context, L.T("Il server dichiara una firma DKIM non valida: da sola non dimostra una falsificazione.", "The server declares an invalid DKIM signature: on its own it does not prove forgery."));
     }
 
     /// <summary>Read reported method results; only DKIM can have multiple independent signatures.</summary>
@@ -299,21 +300,21 @@ public static class EmailSecurityAnalyzer
         {
             case "PHSH" or "HPHSH" or "HPHISH" or "SPOOF" or "MALW" or "UIMP" or "DIMP" or "GIMP" or "BIMP" or "INTOS":
                 report.Observe("ms.cat", ObservationKind.Attention, ObservationOrigin.Declared, ObservationSubject.Server,
-                    $"Il filtro Microsoft del server ha classificato il messaggio come minaccia (CAT:{cat}).");
+                    L.T($"Il filtro Microsoft del server ha classificato il messaggio come minaccia (CAT:{cat}).", $"The server's Microsoft filter classified the message as a threat (CAT:{cat})."));
                 break;
             case "SPM" or "HSPM":
                 report.Observe("ms.spam", ObservationKind.Context, ObservationOrigin.Declared, ObservationSubject.Server,
-                    $"Il filtro Microsoft del server ha classificato il messaggio come spam (CAT:{cat}).");
+                    L.T($"Il filtro Microsoft del server ha classificato il messaggio come spam (CAT:{cat}).", $"The server's Microsoft filter classified the message as spam (CAT:{cat})."));
                 break;
         }
 
         var sfty = Regex.Match(forefront, @"\bSFTY:([\d.]+)").Groups[1].Value;
         if (sfty is "9.19" or "9.20")
             report.Observe("ms.impersonation", ObservationKind.Attention, ObservationOrigin.Declared, ObservationSubject.Server,
-                "Il filtro Microsoft del server ha segnalato un tentativo di impersonificazione.");
+                L.T("Il filtro Microsoft del server ha segnalato un tentativo di impersonificazione.", "The server's Microsoft filter reported an impersonation attempt."));
         else if (sfty == "9.25")
             report.Observe("ms.firstcontact", ObservationKind.Context, ObservationOrigin.Declared, ObservationSubject.Server,
-                "Il filtro Microsoft del server segnala un primo contatto con questo mittente.");
+                L.T("Il filtro Microsoft del server segnala un primo contatto con questo mittente.", "The server's Microsoft filter reports a first contact with this sender."));
     }
 
     // ---------- Sender ----------
@@ -342,23 +343,23 @@ public static class EmailSecurityAnalyzer
                                   !SecurityDomains.SameDomain(shownDomain, fromDomain) && input.OwnDomains.Any(d => SecurityDomains.SameDomain(d, shownDomain));
             if ((showsOwnAddress || showsOwnDomain) && !report.PecEnvelope)
                 report.Observe("from.shownown", ObservationKind.Deception, ObservationOrigin.Local, ObservationSubject.Sender,
-                    $"Il nome visualizzato mostra {(showsOwnAddress ? "un tuo indirizzo" : "un indirizzo del tuo dominio")} ({shownAddress}), ma il mittente tecnico è {fromAddress}.", key);
+                    L.T($"Il nome visualizzato mostra {(showsOwnAddress ? "un tuo indirizzo" : "un indirizzo del tuo dominio")} ({shownAddress}), ma il mittente tecnico è {fromAddress}.", $"The display name shows {(showsOwnAddress ? "one of your addresses" : "an address of your domain")} ({shownAddress}), but the technical sender is {fromAddress}."), key);
             else if (report.PecEnvelope)
                 report.Observe("from.pecshown", ObservationKind.Context, ObservationOrigin.Local, ObservationSubject.Sender,
-                    $"Il nome visualizzato riporta il mittente del messaggio originale ({shownAddress}); la busta PEC è inviata da {fromAddress}.", key);
+                    L.T($"Il nome visualizzato riporta il mittente del messaggio originale ({shownAddress}); la busta PEC è inviata da {fromAddress}.", $"The display name shows the sender of the original message ({shownAddress}); the PEC envelope is sent by {fromAddress}."), key);
             else if (SecurityDomains.SameDomain(shownDomain, fromDomain))
                 report.Observe("from.shownsame", ObservationKind.Context, ObservationOrigin.Local, ObservationSubject.Sender,
-                    $"Il nome visualizzato mostra {shownAddress}; il mittente tecnico {fromAddress} è dello stesso dominio.", key);
+                    L.T($"Il nome visualizzato mostra {shownAddress}; il mittente tecnico {fromAddress} è dello stesso dominio.", $"The display name shows {shownAddress}; the technical sender {fromAddress} is in the same domain."), key);
             else
                 report.Observe("from.shownother", ObservationKind.Attention, ObservationOrigin.Local, ObservationSubject.Sender,
-                    $"Il nome visualizzato mostra {shownAddress}, ma il mittente tecnico è {fromAddress}, di un altro dominio.", key);
+                    L.T($"Il nome visualizzato mostra {shownAddress}, ma il mittente tecnico è {fromAddress}, di un altro dominio.", $"The display name shows {shownAddress}, but the technical sender is {fromAddress}, of another domain."), key);
             // The address someone shows is checked too: a lookalike of your domain stays one inside a PEC envelope.
             if (shownDomain.Length > 0 && !SecurityDomains.SameDomain(shownDomain, fromDomain))
-                CheckDomain(ObservationSubject.Sender, shownDomain, "Il dominio mostrato nel nome", input.OwnDomains, report);
+                CheckDomain(ObservationSubject.Sender, shownDomain, L.T("Il dominio mostrato nel nome", "The domain shown in the name"), input.OwnDomains, report);
         }
 
         if (!fromOwn) CheckSelfImpersonation(input, fromAddress, report);
-        CheckDomain(ObservationSubject.Sender, fromDomain, "Il dominio del mittente", input.OwnDomains, report);
+        CheckDomain(ObservationSubject.Sender, fromDomain, L.T("Il dominio del mittente", "The sender's domain"), input.OwnDomains, report);
     }
 
     /// <summary>
@@ -378,14 +379,14 @@ public static class EmailSecurityAnalyzer
             if (name.Equals(local, StringComparison.OrdinalIgnoreCase) && Regex.IsMatch(local, @"[._\-\d]"))
             {
                 report.Observe("from.selfaddress", ObservationKind.Deception, ObservationOrigin.Local, ObservationSubject.Sender,
-                    $"Il mittente si presenta con il tuo indirizzo («{name}») ma scrive da {fromAddress}.", "sender.self");
+                    L.T($"Il mittente si presenta con il tuo indirizzo («{name}») ma scrive da {fromAddress}.", $"The sender presents themselves with your address («{name}») but writes from {fromAddress}."), "sender.self");
                 return;
             }
         }
 
         if (input.OwnAddresses.Select(LocalPartOf).Concat(input.OwnNames).Any(own => NameKey(own) == key))
             report.Observe("from.selfname", ObservationKind.Attention, ObservationOrigin.Local, ObservationSubject.Sender,
-                $"Il mittente usa il tuo nome («{name}») ma scrive da un altro indirizzo ({fromAddress}).", "sender.self");
+                L.T($"Il mittente usa il tuo nome («{name}») ma scrive da un altro indirizzo ({fromAddress}).", $"The sender uses your name («{name}») but writes from another address ({fromAddress})."), "sender.self");
     }
 
     private static string LocalPartOf(string address)
@@ -411,7 +412,7 @@ public static class EmailSecurityAnalyzer
                 // Lists, notifications and PEC envelopes answer elsewhere by design.
                 report.Observe("replyto.mismatch", report.Automatic || report.PecEnvelope ? ObservationKind.Context : ObservationKind.Attention,
                     ObservationOrigin.Local, ObservationSubject.Sender,
-                    $"Le risposte andrebbero a {address}, dominio diverso dal mittente ({fromDomain}).", "replyto:" + domain);
+                    L.T($"Le risposte andrebbero a {address}, dominio diverso dal mittente ({fromDomain}).", $"Replies would go to {address}, a different domain from the sender ({fromDomain})."), "replyto:" + domain);
                 return;
             }
         }
@@ -422,12 +423,12 @@ public static class EmailSecurityAnalyzer
     {
         if (domain.Split('.').Any(l => l.StartsWith("xn--", StringComparison.OrdinalIgnoreCase)) || domain.Any(c => c > 127))
             report.Observe("domain.idn", ObservationKind.Context, ObservationOrigin.Local, subject,
-                $"{label} ({domain}) usa caratteri internazionali: da solo non è un indizio.", "idn:" + domain);
+                L.T($"{label} ({domain}) usa caratteri internazionali: da solo non è un indizio.", $"{label} ({domain}) uses international characters: on its own it is not a clue."), "idn:" + domain);
 
         var registrable = RegistrableDomain(domain);
         if (registrable.Length == 0)
         {
-            report.Limit("Dominio non riconosciuto nella Public Suffix List: " + domain, partial: false);
+            report.Limit(L.T("Dominio non riconosciuto nella Public Suffix List: ", "Domain not recognized in the Public Suffix List: ") + domain, partial: false);
             return;
         }
         foreach (var own in ownDomains)
@@ -439,7 +440,7 @@ public static class EmailSecurityAnalyzer
             if (IsLookalike(registrable, ownRegistrable))
             {
                 report.Observe("domain.lookalike", ObservationKind.Attention, ObservationOrigin.Local, subject,
-                    $"{label} ({domain}) assomiglia al tuo dominio {ownRegistrable}.", "lookalike:" + registrable);
+                    L.T($"{label} ({domain}) assomiglia al tuo dominio {ownRegistrable}.", $"{label} ({domain}) looks like your domain {ownRegistrable}."), "lookalike:" + registrable);
                 return;
             }
         }
@@ -523,7 +524,7 @@ public static class EmailSecurityAnalyzer
             if (!seen.Add(link.Destination.Trim() + "|" + link.Text.Trim())) continue;
             if (++count > MaxLinks)
             {
-                report.Limit("Controllati solo i primi " + MaxLinks + " link distinti del messaggio.", partial: true);
+                report.Limit(L.T("Controllati solo i primi ", "Only the first ") + MaxLinks + L.T(" link distinti del messaggio.", " distinct links of the message were checked."), partial: true);
                 break;
             }
             var href = UnwrapSafeLink(link.Destination.Trim());
@@ -541,7 +542,7 @@ public static class EmailSecurityAnalyzer
         if (scheme.Success)
         {
             report.Observe("link.script", ObservationKind.Deception, ObservationOrigin.Local, ObservationSubject.Link,
-                $"Un link esegue codice o dati incorporati ({scheme.Groups[1].Value.ToLowerInvariant()}:) invece di aprire una pagina.",
+                L.T($"Un link esegue codice o dati incorporati ({scheme.Groups[1].Value.ToLowerInvariant()}:) invece di aprire una pagina.", $"A link runs embedded code or data ({scheme.Groups[1].Value.ToLowerInvariant()}:) instead of opening a page."),
                 "link.script:" + source, source, Clip(href));
             return;
         }
@@ -550,9 +551,9 @@ public static class EmailSecurityAnalyzer
         var local = LocalHandlerLink.Match(href);
         if (local.Success)
         {
-            string what = local.Groups["unc"].Success ? "una cartella di rete" : local.Groups["scheme"].Value.ToLowerInvariant() + ":";
+            string what = local.Groups["unc"].Success ? L.T("una cartella di rete", "a network folder") : local.Groups["scheme"].Value.ToLowerInvariant() + ":";
             report.Observe("link.local", ObservationKind.Deception, ObservationOrigin.Local, ObservationSubject.Link,
-                $"Un link apre {what} sul PC o in rete invece di una pagina web.", "link.local:" + source + ":" + what, source, Clip(href));
+                L.T($"Un link apre {what} sul PC o in rete invece di una pagina web.", $"A link opens {what} on the PC or on the network instead of a web page."), "link.local:" + source + ":" + what, source, Clip(href));
             return;
         }
 
@@ -564,19 +565,19 @@ public static class EmailSecurityAnalyzer
         bool ip = uri.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6;
         if (ip)
             report.Observe("link.ip", ObservationKind.Attention, ObservationOrigin.Local, ObservationSubject.Link,
-                $"Un link porta a un indirizzo IP ({host}) invece che a un dominio.", "link.ip:" + host, source, Clip(href));
+                L.T($"Un link porta a un indirizzo IP ({host}) invece che a un dominio.", $"A link leads to an IP address ({host}) instead of a domain."), "link.ip:" + host, source, Clip(href));
 
         // https://www.banca.it@evil.tk/ goes to evil.tk: everything before '@' is a user name.
         if (uri.UserInfo.Length > 0)
             report.Observe("link.userinfo", ObservationKind.Deception, ObservationOrigin.Local, ObservationSubject.Link,
-                $"Un link nasconde la destinazione dietro un nome utente: porta a {displayHost}.", "link.userinfo:" + host, source, Clip(href));
+                L.T($"Un link nasconde la destinazione dietro un nome utente: porta a {displayHost}.", $"A link hides its destination behind a user name: it leads to {displayHost}."), "link.userinfo:" + host, source, Clip(href));
 
         string? shownHost = ShownHost(text);
         if (shownHost != null && !SecurityDomains.SameDomain(shownHost, displayHost) && !SecurityDomains.SameDomain(shownHost, host))
             report.Observe("link.mismatch", ObservationKind.Deception, ObservationOrigin.Local, ObservationSubject.Link,
-                $"Un link mostra «{shownHost}» ma porta a {displayHost}.", "link.mismatch:" + shownHost + ">" + host, source, Clip(text));
+                L.T($"Un link mostra «{shownHost}» ma porta a {displayHost}.", $"A link shows «{shownHost}» but leads to {displayHost}."), "link.mismatch:" + shownHost + ">" + host, source, Clip(text));
 
-        if (!ip) CheckDomain(ObservationSubject.Link, displayHost, "Il dominio di un link", ownDomains, report);
+        if (!ip) CheckDomain(ObservationSubject.Link, displayHost, L.T("Il dominio di un link", "The domain of a link"), ownDomains, report);
     }
 
     private static readonly Regex LocalHandlerLink = new(
@@ -633,21 +634,21 @@ public static class EmailSecurityAnalyzer
         {
             if (string.IsNullOrWhiteSpace(attachment.Name)) continue;
             var name = attachment.Name.Trim();
-            string source = "allegato «" + name + "»";
+            string source = L.T("allegato «", "attachment «") + name + "»";
 
             if (!attachment.IsInline || attachment.ScanStatus != AttachmentScanStatus.NotScanned)
                 report.Defender.Add(new DefenderEntry(name, attachment.ScanStatus, attachment.ScanDetail));
             switch (attachment.ScanStatus)
             {
                 case AttachmentScanStatus.Threat:
-                    report.Limit($"«{name}» non letto: Defender ha segnalato una minaccia.", partial: true);
+                    report.Limit(L.T($"«{name}» non letto: Defender ha segnalato una minaccia.", $"«{name}» not read: Defender reported a threat."), partial: true);
                     break;
                 case AttachmentScanStatus.Removed:
-                    report.Limit($"«{name}» non letto: la copia non è più disponibile (causa non confermata).", partial: true);
+                    report.Limit(L.T($"«{name}» non letto: la copia non è più disponibile (causa non confermata).", $"«{name}» not read: the copy is no longer available (cause not confirmed)."), partial: true);
                     break;
                 case AttachmentScanStatus.Failed:
                 case AttachmentScanStatus.NotScanned when !attachment.IsInline:
-                    report.Limit($"«{name}»: scansione Defender non completata" + (attachment.ScanDetail == null ? "." : " (" + attachment.ScanDetail + ")."), partial: true);
+                    report.Limit(L.T($"«{name}»: scansione Defender non completata", $"«{name}»: Defender scan not completed") + (attachment.ScanDetail == null ? "." : " (" + attachment.ScanDetail + ")."), partial: true);
                     break;
             }
             if (attachment.InspectionDetail != null) report.Limit($"«{name}»: {attachment.InspectionDetail}", partial: true);
@@ -655,7 +656,7 @@ public static class EmailSecurityAnalyzer
             if (name.IndexOf('‮') >= 0)
             {
                 report.Observe("att.rtlo", ObservationKind.Deception, ObservationOrigin.Local, ObservationSubject.Attachment,
-                    $"Il nome dell’allegato «{name}» usa un carattere che inverte il testo e maschera l’estensione.", "att.mask:" + name, source);
+                    L.T($"Il nome dell’allegato «{name}» usa un carattere che inverte il testo e maschera l’estensione.", $"The attachment name «{name}» uses a character that reverses the text and masks the extension."), "att.mask:" + name, source);
                 continue;
             }
 
@@ -669,30 +670,30 @@ public static class EmailSecurityAnalyzer
                 bool disguised = inner.Length is > 1 and <= 4 && !ExecutableExtensions.Contains(inner);
                 if (disguised)
                     report.Observe("att.double", ObservationKind.Deception, ObservationOrigin.Local, ObservationSubject.Attachment,
-                        $"L’allegato «{name}» sembra un file .{inner}, ma è un .{ext} eseguibile.", "att.mask:" + name, source);
+                        L.T($"L’allegato «{name}» sembra un file .{inner}, ma è un .{ext} eseguibile.", $"The attachment «{name}» looks like a .{inner} file, but it is an executable .{ext}."), "att.mask:" + name, source);
                 else
                     report.Observe("att.exec", ObservationKind.Attention, ObservationOrigin.Local, ObservationSubject.Attachment,
-                        $"L’allegato «{name}» è un programma o uno script (.{ext}): aprirlo lo esegue.", "att.exec:" + name, source);
+                        L.T($"L’allegato «{name}» è un programma o uno script (.{ext}): aprirlo lo esegue.", $"The attachment «{name}» is a program or a script (.{ext}): opening it runs it."), "att.exec:" + name, source);
             }
             else if (!masked && ArchiveExtensions.Contains(ext) && attachment.Inspection == null)
             {
                 report.Observe("att.archive", ObservationKind.Context, ObservationOrigin.Local, ObservationSubject.Attachment,
-                    $"«{name}» è un archivio compresso non letto dai controlli.", "att.archive:" + name, source);
+                    L.T($"«{name}» è un archivio compresso non letto dai controlli.", $"«{name}» is a compressed archive not read by the checks."), "att.archive:" + name, source);
             }
 
             if (attachment.HasMacros)
                 report.Observe("att.macro", ObservationKind.Attention, ObservationOrigin.Local, ObservationSubject.Attachment,
-                    $"«{name}» contiene macro VBA: si attivano solo se le abiliti; il loro codice non è stato letto.", "att.macro:" + name, source);
+                    L.T($"«{name}» contiene macro VBA: si attivano solo se le abiliti; il loro codice non è stato letto.", $"«{name}» contains VBA macros: they run only if you enable them; their code was not read."), "att.macro:" + name, source);
             else if (MacroExtensions.Contains(ext) && attachment.Inspection != null && attachment.Inspection.Error == null)
                 report.Observe("att.macroformat", ObservationKind.Context, ObservationOrigin.Local, ObservationSubject.Attachment,
-                    $"«{name}» è in un formato che ammette macro, ma non ne contiene.", "att.macroformat:" + name, source);
+                    L.T($"«{name}» è in un formato che ammette macro, ma non ne contiene.", $"«{name}» is in a format that allows macros, but contains none."), "att.macroformat:" + name, source);
             else if (MacroExtensions.Contains(ext))
                 report.Observe("att.macroformat", ObservationKind.Attention, ObservationOrigin.Local, ObservationSubject.Attachment,
-                    $"«{name}» è in un formato che ammette macro e non è stato possibile controllarlo.", "att.macroformat:" + name, source);
+                    L.T($"«{name}» è in un formato che ammette macro e non è stato possibile controllarlo.", $"«{name}» is in a format that allows macros and could not be checked."), "att.macroformat:" + name, source);
 
             if (PageExtensions.Contains(ext) && attachment.Inspection is not { Inspected: > 0 })
                 report.Observe("att.page", ObservationKind.Attention, ObservationOrigin.Local, ObservationSubject.Attachment,
-                    $"«{name}» è una pagina web non letta dai controlli: può contenere script o moduli.", "att.page:" + name, source);
+                    L.T($"«{name}» è una pagina web non letta dai controlli: può contenere script o moduli.", $"«{name}» is a web page not read by the checks: it can contain scripts or forms."), "att.page:" + name, source);
 
             if (attachment.Inspection != null) CheckInspection(attachment, name, ownDomains, report);
         }
@@ -709,12 +710,12 @@ public static class EmailSecurityAnalyzer
         if (attachment.DetectedType == "exe" && expected != "exe" && !ExecutableExtensions.Contains(ext))
         {
             report.Observe("att.disguised", ObservationKind.Deception, ObservationOrigin.Local, ObservationSubject.Attachment,
-                $"Il file «{name}» sembra un .{ext}, ma contiene un programma eseguibile.", "att.mask:" + name, source);
+                L.T($"Il file «{name}» sembra un .{ext}, ma contiene un programma eseguibile.", $"The file «{name}» looks like a .{ext}, but contains an executable program."), "att.mask:" + name, source);
             return true;
         }
         if (expected != null && expected != attachment.DetectedType)
             report.Observe("att.mismatch", ObservationKind.Attention, ObservationOrigin.Local, ObservationSubject.Attachment,
-                $"Il contenuto di «{name}» ({attachment.DetectedType.ToUpperInvariant()}) non corrisponde all’estensione .{ext}.", "att.mismatch:" + name, source);
+                L.T($"Il contenuto di «{name}» ({attachment.DetectedType.ToUpperInvariant()}) non corrisponde all’estensione .{ext}.", $"The content of «{name}» ({attachment.DetectedType.ToUpperInvariant()}) does not match the .{ext} extension."), "att.mismatch:" + name, source);
         return false;
     }
 
@@ -722,7 +723,7 @@ public static class EmailSecurityAnalyzer
     private static void CheckInspection(AttachmentFacts attachment, string name, IReadOnlyList<string> ownDomains, EmailSecurityReport report)
     {
         var inspection = attachment.Inspection!;
-        string Where(string file) => "allegato «" + name + "»" + (file.Length > 0 ? " › " + file : "");
+        string Where(string file) => L.T("allegato «", "attachment «") + name + "»" + (file.Length > 0 ? " › " + file : "");
 
         foreach (var finding in inspection.Findings)
         {
@@ -736,9 +737,9 @@ public static class EmailSecurityAnalyzer
         foreach (var limit in inspection.Limits)
             report.Limit(Where(limit.File) + ": " + InspectionRules.LimitText(limit.Reason) + ".", partial: true);
         if (inspection.Truncated)
-            report.Limit(Where(string.Empty) + ": letto in parte (limiti di dimensione, profondità o testo).", partial: true);
+            report.Limit(Where(string.Empty) + L.T(": letto in parte (limiti di dimensione, profondità o testo).", ": partly read (size, depth or text limits)."), partial: true);
         if (inspection.Error != null)
-            report.Limit(Where(string.Empty) + ": lettura statica non riuscita.", partial: true);
+            report.Limit(Where(string.Empty) + L.T(": lettura statica non riuscita.", ": static reading failed."), partial: true);
         else if (inspection.Problem is { } problem && !(problem == "unsupported" && (inspection.Inspected > 0 || attachment.DetectedType is "png" or "jpeg" or "gif")))
             report.Limit(Where(string.Empty) + ": " + ProblemText(problem) + ".", partial: problem != "unsupported");
 
@@ -766,7 +767,7 @@ public static class EmailSecurityAnalyzer
         if (file.IndexOf('‮') >= 0)
         {
             report.Observe("att.rtlo", ObservationKind.Deception, ObservationOrigin.Local, ObservationSubject.Attachment,
-                $"Il nome del file «{file}» usa un carattere che inverte il testo e maschera l’estensione.", "att.mask:" + fact, source);
+                L.T($"Il nome del file «{file}» usa un carattere che inverte il testo e maschera l’estensione.", $"The file name «{file}» uses a character that reverses the text and masks the extension."), "att.mask:" + fact, source);
             return;
         }
         var parts = file.Split('.').Select(p => p.Trim()).ToArray();
@@ -776,27 +777,27 @@ public static class EmailSecurityAnalyzer
         {
             if (inner.Length is > 1 and <= 4 && !ExecutableExtensions.Contains(inner))
                 report.Observe("att.double", ObservationKind.Deception, ObservationOrigin.Local, ObservationSubject.Attachment,
-                    $"Il file «{file}» sembra un file .{inner}, ma è un .{ext} eseguibile.", "att.mask:" + fact, source);
+                    L.T($"Il file «{file}» sembra un file .{inner}, ma è un .{ext} eseguibile.", $"The file «{file}» looks like a .{inner} file, but it is an executable .{ext}."), "att.mask:" + fact, source);
             else
                 report.Observe("att.exec", ObservationKind.Attention, ObservationOrigin.Local, ObservationSubject.Attachment,
-                    $"Il file «{file}» è un programma o uno script (.{ext}): aprirlo lo esegue.", "att.exec:" + fact, source);
+                    L.T($"Il file «{file}» è un programma o uno script (.{ext}): aprirlo lo esegue.", $"The file «{file}» is a program or a script (.{ext}): opening it runs it."), "att.exec:" + fact, source);
         }
         else if (entry.DetectedType == "exe")
         {
             report.Observe("att.disguised", ObservationKind.Deception, ObservationOrigin.Local, ObservationSubject.Attachment,
-                $"Il file «{file}» sembra un .{ext}, ma contiene un programma eseguibile.", "att.mask:" + fact, source);
+                L.T($"Il file «{file}» sembra un .{ext}, ma contiene un programma eseguibile.", $"The file «{file}» looks like a .{ext}, but contains an executable program."), "att.mask:" + fact, source);
         }
     }
 
     private static string ProblemText(string problem) => problem switch
     {
-        "protected" => "protetto da password, contenuto non letto",
-        "unsupported" => "formato non letto dai controlli",
-        "depth-limit" or "container-limit" => "contenitori annidati oltre il limite, non letti",
-        "expanded-size-limit" or "size-limit" => "contenuto oltre il limite di dimensione",
-        "text-limit" => "contenuto oltre il limite di lettura",
-        "scanned" or "ocr-off" or "ocr-unavailable" => "immagini o scansioni senza testo letto",
-        _ => "contenuto letto in parte"
+        "protected" => L.T("protetto da password, contenuto non letto", "password protected, content not read"),
+        "unsupported" => L.T("formato non letto dai controlli", "format not read by the checks"),
+        "depth-limit" or "container-limit" => L.T("contenitori annidati oltre il limite, non letti", "nested containers over the limit, not read"),
+        "expanded-size-limit" or "size-limit" => L.T("contenuto oltre il limite di dimensione", "content over the size limit"),
+        "text-limit" => L.T("contenuto oltre il limite di lettura", "content over the reading limit"),
+        "scanned" or "ocr-off" or "ocr-unavailable" => L.T("immagini o scansioni senza testo letto", "images or scans without read text"),
+        _ => L.T("contenuto letto in parte", "content read in part")
     };
 
     // ---------- Address helpers ----------

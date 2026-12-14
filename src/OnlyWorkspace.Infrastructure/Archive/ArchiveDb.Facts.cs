@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using Microsoft.Data.Sqlite;
 using OnlyWorkspace.Core.Archive;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Archive;
 
@@ -204,10 +205,10 @@ public sealed partial class ArchiveDb
             var filter = query.FactFilters[i];
             string prefix = "$fact" + i.ToString(CultureInfo.InvariantCulture);
             void Add(string suffix, object? value) => args.Add((prefix + suffix, value));
-            if (filter.AmountMin.HasValue && filter.AmountMax.HasValue && filter.AmountMin > filter.AmountMax) throw new ArgumentException("Intervallo importi non valido.");
+            if (filter.AmountMin.HasValue && filter.AmountMax.HasValue && filter.AmountMin > filter.AmountMax) throw new ArgumentException(L.T("Intervallo importi non valido.", "Invalid amount range."));
             foreach (string? day in new[] { filter.DateFrom, filter.DateTo })
-                if (day != null && !DateTime.TryParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) throw new ArgumentException("Data del fatto non valida.");
-            if (filter.DateFrom != null && filter.DateTo != null && string.CompareOrdinal(filter.DateFrom, filter.DateTo) > 0) throw new ArgumentException("Intervallo scadenze non valido.");
+                if (day != null && !DateTime.TryParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) throw new ArgumentException(L.T("Data del fatto non valida.", "Invalid fact date."));
+            if (filter.DateFrom != null && filter.DateTo != null && string.CompareOrdinal(filter.DateFrom, filter.DateTo) > 0) throw new ArgumentException(L.T("Intervallo scadenze non valido.", "Invalid deadline range."));
             sql.Append("and exists(select 1 from archive_facts x join archive_fact_jobs j on j.email_id=x.email_id where x.email_id=e.id and e.body_state=1 and e.present=1 and x.body_version=e.body_version and x.revision=")
                 .Append(ArchiveFactExtractor.Revision).Append(" and j.revision=x.revision and j.body_version=e.body_version and j.error is null and x.resolved=1 ");
             if (!query.IncludeAttachmentText || _indexAttachmentText == false) sql.Append("and x.source_id='' ");

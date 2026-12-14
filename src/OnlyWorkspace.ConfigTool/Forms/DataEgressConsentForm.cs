@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Privacy;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -14,9 +15,9 @@ namespace OnlyWorkspace.ConfigTool.Forms;
 /// </summary>
 internal sealed class DataEgressConsentForm : Form
 {
-    internal const string ScrollHint = "Scorri il testo fino in fondo per abilitare le conferme.";
-    internal const string TickHint = "Per abilitare «Autorizza e salva» spunta «Ho letto…».";
-    internal const string TickBothHint = "Per abilitare «Autorizza e salva» spunta «Ho letto…» e la conferma dell'area.";
+    internal static string ScrollHint => L.T("Scorri il testo fino in fondo per abilitare le conferme.", "Scroll the text to the end to enable the confirmations.");
+    internal static string TickHint => L.T("Per abilitare «Autorizza e salva» spunta «Ho letto…».", "To enable «Authorize and save» tick «I have read…».");
+    internal static string TickBothHint => L.T("Per abilitare «Autorizza e salva» spunta «Ho letto…» e la conferma dell'area.", "To enable «Authorize and save» tick «I have read…» and the area confirmation.");
 
     private readonly CheckBox _read;
     private readonly CheckBox? _region;
@@ -34,7 +35,7 @@ internal sealed class DataEgressConsentForm : Form
 
     public DataEgressConsentForm(IReadOnlyList<LlmProfileConfig>? profiles = null)
     {
-        Text = "Privacy e dati";
+        Text = L.T("Privacy e dati", "Privacy and data");
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
         MinimizeBox = MaximizeBox = false;
@@ -68,7 +69,7 @@ internal sealed class DataEgressConsentForm : Form
         };
         var read = _read = new ThemedCheckBox
         {
-            Text = "Ho letto e autorizzo gli invii protetti per i servizi indicati",
+            Text = L.T("Ho letto e autorizzo gli invii protetti per i servizi indicati", "I have read and authorize protected requests for the services listed"),
             AutoSize = true,
             Enabled = false,
             MaximumSize = new Size(Metrics.TextWidthDialog, 0),
@@ -82,7 +83,7 @@ internal sealed class DataEgressConsentForm : Form
         {
             _region = new ThemedCheckBox
             {
-                Text = "Confermo di autorizzare anche l'area non specificata: " + string.Join(", ", unspecified.Select(DataEgress.Name)),
+                Text = L.T("Confermo di autorizzare anche l'area non specificata: ", "I confirm that I also authorize the unspecified area: ") + string.Join(", ", unspecified.Select(DataEgress.Name)),
                 AutoSize = true,
                 Enabled = false,
                 MaximumSize = new Size(Metrics.TextWidthDialog, 0),
@@ -91,13 +92,13 @@ internal sealed class DataEgressConsentForm : Form
             confirmations.Controls.Add(_region);
         }
         var region = _region;
-        var accept = _accept = new FlatButton { Text = "Autorizza e salva", Kind = ButtonKind.Primary, Enabled = false };
-        var cancel = new FlatButton { Text = "Annulla", DialogResult = DialogResult.Cancel };
+        var accept = _accept = new FlatButton { Text = L.T("Autorizza e salva", "Authorize and save"), Kind = ButtonKind.Primary, Enabled = false };
+        var cancel = new FlatButton { Text = L.T("Annulla", "Cancel"), DialogResult = DialogResult.Cancel };
         Metrics.DialogButton(accept);
         Metrics.DialogButton(cancel);
-        _tips.SetToolTip(read, "Conferma l'autorizzazione tecnica. Non dichiara adempimenti aziendali o contratti.");
-        _tips.SetToolTip(accept, "Salva l'autorizzazione per servizio, destinazione, permessi e chiavi attuali. Richiede diritti di amministratore.");
-        _tips.SetToolTip(cancel, "Chiude senza autorizzare nuovi invii.");
+        _tips.SetToolTip(read, L.T("Conferma l'autorizzazione tecnica. Non dichiara adempimenti aziendali o contratti.", "Confirms the technical authorization. It does not declare company obligations or contracts."));
+        _tips.SetToolTip(accept, L.T("Salva l'autorizzazione per servizio, destinazione, permessi e chiavi attuali. Richiede diritti di amministratore.", "Saves the authorization per service, destination, permissions and current keys. Needs administrator rights."));
+        _tips.SetToolTip(cancel, L.T("Chiude senza autorizzare nuovi invii.", "Closes without authorizing new requests."));
         var hint = _hint = new SelectableLabel
         {
             Text = ScrollHint,
@@ -115,7 +116,7 @@ internal sealed class DataEgressConsentForm : Form
         read.CheckedChanged += (_, _) => SyncButton();
         if (region != null)
         {
-            _tips.SetToolTip(region, "Il profilo cloud non dichiara dove il servizio elabora i dati: indicare l'area nel profilo oppure confermare qui.");
+            _tips.SetToolTip(region, L.T("Il profilo cloud non dichiara dove il servizio elabora i dati: indicare l'area nel profilo oppure confermare qui.", "The cloud profile does not declare where the service processes the data: state the area in the profile or confirm here."));
             region.CheckedChanged += (_, _) => SyncButton();
         }
         // Scroll and wheel events do not cover every way the view moves (thumb drag, keyboard, a resize that fits the text).
@@ -245,7 +246,7 @@ internal sealed class DataEgressConsentForm : Form
         bool implicitClose = _closeByKeyboardOrX;
         _closeByKeyboardOrX = false;
         if (implicitClose && _read.Checked && DialogResult != DialogResult.OK && CopyableMessageBox.Show(this,
-                "Hai spuntato «Ho letto…» ma non hai autorizzato.\n\nChiudere senza autorizzare nuovi invii?", "Privacy e dati",
+                L.T("Hai spuntato «Ho letto…» ma non hai autorizzato.\n\nChiudere senza autorizzare nuovi invii?", "You ticked «I have read…» but did not authorize.\n\nClose without authorizing new requests?"), L.T("Privacy e dati", "Privacy and data"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
         {
             e.Cancel = true;

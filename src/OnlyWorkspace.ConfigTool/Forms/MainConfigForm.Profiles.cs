@@ -22,6 +22,7 @@ using OnlyWorkspace.Infrastructure.Configuration;
 using OnlyWorkspace.Infrastructure.Llm;
 using OnlyWorkspace.Infrastructure.Security;
 using OnlyWorkspace.Infrastructure.Storage;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Forms;
 
@@ -40,14 +41,14 @@ public sealed partial class MainConfigForm
             case RenameOutcome.Unchanged:
                 return;
             case RenameOutcome.Invalid:
-                CopyableMessageBox.Show(this, "L'ID profilo deve essere univoco e non vuoto.", "ID non valido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                CopyableMessageBox.Show(this, L.T("L'ID profilo deve essere univoco e non vuoto.", "The profile ID must be unique and not empty."), L.T("ID non valido", "Invalid ID"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 _txtProfileId.Text = profile.Id;
                 return;
         }
 
         RefreshProfileNames();
 
-        LogActivity($"Profilo rinominato da '{oldId}' a '{newId}'.");
+        LogActivity(L.T($"Profilo rinominato da '{oldId}' a '{newId}'.", $"Profile renamed from '{oldId}' to '{newId}'."));
         MarkDirty();
         ResetWebSupport();
     }
@@ -111,12 +112,12 @@ public sealed partial class MainConfigForm
         {
             bool over = (int)_numNumCtx.Value > window;
             Theme.SetTone(_lblModelLimits, over ? Tone.Danger : Tone.Muted);
-            _lblModelLimits.Text = $"Contesto massimo {ProviderCatalog.Tokens(window)}" + (over ? " · NumCtx oltre il limite" : "");
+            _lblModelLimits.Text = L.T($"Contesto massimo {ProviderCatalog.Tokens(window)}", $"Maximum context {ProviderCatalog.Tokens(window)}") + (over ? L.T(" · NumCtx oltre il limite", " · NumCtx over the limit") : "");
         }
         else
         {
-            _lblModelLimits.Text = $"Contesto {ProviderCatalog.Tokens(window)}" +
-                                   (info?.MaxOutputTokens > 0 ? $" · risposta {ProviderCatalog.Tokens(info.MaxOutputTokens)}" : "");
+            _lblModelLimits.Text = L.T($"Contesto {ProviderCatalog.Tokens(window)}", $"Context {ProviderCatalog.Tokens(window)}") +
+                                   (info?.MaxOutputTokens > 0 ? L.T($" · risposta {ProviderCatalog.Tokens(info.MaxOutputTokens)}", $" · answer {ProviderCatalog.Tokens(info.MaxOutputTokens)}") : "");
         }
         // Hidden when empty: the auto-sized row collapses instead of leaving a gap.
         _lblModelLimits.Visible = _lblModelLimits.Text.Length > 0;
@@ -142,12 +143,12 @@ public sealed partial class MainConfigForm
 
     private async Task<string?> LoadModelLimitsCoreAsync(LlmProfileConfig p, System.Threading.CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(p.Model)) return "Inserisci il modello.";
+        if (string.IsNullOrWhiteSpace(p.Model)) return L.T("Inserisci il modello.", "Enter the model.");
         var caps = ProviderCatalog.Get(p.Type);
         if (caps.Capabilities == CapabilitySource.None) return null;
         string key = LimitsKey(p);
         string? secret = Profiles.SecretFor(p.Id);
-        if (caps.RequiresSecret && secret == null && !string.Equals(p.AuthType, "none", StringComparison.OrdinalIgnoreCase)) return "Inserisci la chiave di accesso.";
+        if (caps.RequiresSecret && secret == null && !string.Equals(p.AuthType, "none", StringComparison.OrdinalIgnoreCase)) return L.T("Inserisci la chiave di accesso.", "Enter the access key.");
 
         ModelInfo? info = null;
         try
@@ -169,8 +170,8 @@ public sealed partial class MainConfigForm
         catch (Exception ex)
         {
             if (IsDisposed || _archiveLifetime.IsCancellationRequested) return null;
-            if (!IsDisposed) LogActivity($"Capacità del modello '{p.Model}' non lette: {ex.Message}");
-            return "Capacità non lette: " + ErrorText.For(ex);
+            if (!IsDisposed) LogActivity(L.T($"Capacità del modello '{p.Model}' non lette: {ex.Message}", $"Capabilities of the model '{p.Model}' not read: {ex.Message}"));
+            return L.T("Capacità non lette: ", "Capabilities not read: ") + ErrorText.For(ex);
         }
 
         // Closed during the 10 s wait: nothing left to show.
@@ -188,7 +189,7 @@ public sealed partial class MainConfigForm
         RefillPresets();
         ShowModelLimits();
         ResetWebSupport();
-        return info == null ? "Il servizio non pubblica le capacità di questo modello: le prove di «Diagnosi» le verificano." : null;
+        return info == null ? L.T("Il servizio non pubblica le capacità di questo modello: le prove di «Diagnosi» le verificano.", "The service does not publish this model's capabilities: the «Diagnostics» tests verify them.") : null;
     }
 
     private void LstProfiles_SelectedIndexChanged(object? sender, EventArgs e)
@@ -272,7 +273,7 @@ public sealed partial class MainConfigForm
 
     /// <summary>What an empty model box says: providers without a default model have no suggestion to fill in.</summary>
     private string ModelHint => string.IsNullOrWhiteSpace(_txtModel.Text) && CurrentCaps().DefaultModel.Length == 0
-        ? "Scegli il modello con «Scegli modello…»" : string.Empty;
+        ? L.T("Scegli il modello con «Scegli modello…»", "Choose the model with «Choose model…»") : string.Empty;
 
     private void ApplyModelHint()
     {
@@ -313,7 +314,7 @@ public sealed partial class MainConfigForm
 
             if (caps.SupportsNumCtx) ApplyPreset(ProviderCatalog.Presets.First(p => p.ContextWindow == 16384));
             item.Profile.ModelCapabilities = null;
-            if (_chkWebSearch.Checked) _webOffReason = "il servizio IA è cambiato";
+            if (_chkWebSearch.Checked) _webOffReason = L.T("il servizio IA è cambiato", "the AI service changed");
             _chkWebSearch.Checked = false;
             item.Profile.WebSearchEnabled = false;
         }
@@ -359,9 +360,9 @@ public sealed partial class MainConfigForm
 
         RefillPresets(caps);
         Tip(_cmbProvider, caps.DisplayName + (caps.IsExternal ? " (cloud)" : caps.Type == ProviderCatalog.OpenAICompatible ? " (destinazione dall'indirizzo)" : " (locale)") +
-            (caps.Type == ProviderCatalog.OpenAICompatible ? "\nInserisci l'indirizzo. Lettura delle capacità specifiche e ricerca web non disponibili." : "") +
+            (caps.Type == ProviderCatalog.OpenAICompatible ? L.T("\nInserisci l'indirizzo. Lettura delle capacità specifiche e ricerca web non disponibili.", "\nEnter the address. Reading specific capabilities and web search not available.") : "") +
             (caps.LiveProven ? "" : "\n" + ProviderCapabilities.UntestedNote) +
-            "\nSi applica con Salva. Documentazione: " + caps.DocsUrl);
+            L.T("\nSi applica con Salva. Documentazione: ", "\nApplies with Save. Documentation: ") + caps.DocsUrl);
     }
 
     /// <summary>Presets only for a fixed client-side window, and only those within the model's declared maximum.</summary>
@@ -417,8 +418,8 @@ public sealed partial class MainConfigForm
         SetRowVisible(_chkPseudonymizeAmounts, !_chkExternal.Checked);
         SetRowVisible(_chkPseudonymizeDates, !_chkExternal.Checked);
         _chkAllowAttachments.Enabled = _chkExternal.Checked && ExposurePolicy.For(SelectedExposure).Attachments;
-        _lblAttachmentsNote.Text = !_chkExternal.Checked ? "Profilo locale: gli allegati non escono dal PC."
-            : _chkAllowAttachments.Enabled ? "Il testo degli allegati esce pseudonimizzato." : "Disponibile solo con Esteso.";
+        _lblAttachmentsNote.Text = !_chkExternal.Checked ? L.T("Profilo locale: gli allegati non escono dal PC.", "Local profile: attachments do not leave the PC.")
+            : _chkAllowAttachments.Enabled ? L.T("Il testo degli allegati esce pseudonimizzato.", "Attachment text leaves pseudonymized.") : L.T("Disponibile solo con Esteso.", "Available only with Extended.");
         ShowExposure();
         _txtWebSearchKey.Enabled = caps.WebSearch == WebSearchMode.OllamaCom;
         SetRowVisible(_txtWebSearchKey, caps.WebSearch == WebSearchMode.OllamaCom);
@@ -498,12 +499,12 @@ public sealed partial class MainConfigForm
         int output = (int)_numMaxTokens.Value;
         int suggested = ProviderCatalog.ComputeBudget(numCtx, output);
         bool overflows = (int)_numBudget.Value + output > numCtx;
-        Tip(_numBudget, $"Solo Ollama: consigliati {suggested} token. Email e allegati devono entrare interi; altrimenti il riquadro si ferma. Si applica con Salva.");
+        Tip(_numBudget, L.T($"Solo Ollama: consigliati {suggested} token. Email e allegati devono entrare interi; altrimenti il riquadro si ferma. Si applica con Salva.", $"Ollama only: {suggested} tokens recommended. Emails and attachments must fit whole; otherwise the pane stops. Applies with Save."));
         _lblBudgetHint.Visible = overflows;
         if (overflows)
         {
             Theme.SetTone(_lblBudgetHint, Tone.Danger);
-            _lblBudgetHint.Text = $"Budget + output superano NumCtx (consigliato {suggested})";
+            _lblBudgetHint.Text = L.T($"Budget + output superano NumCtx (consigliato {suggested})", $"Budget + output exceed NumCtx (recommended {suggested})");
         }
     }
 
@@ -556,7 +557,7 @@ public sealed partial class MainConfigForm
         _lstProfiles.Items.Add(item);
         _lstProfiles.SelectedItem = item;
         RefreshProfileNames();
-        LogActivity($"Aggiunto nuovo profilo '{newId}'.");
+        LogActivity(L.T($"Aggiunto nuovo profilo '{newId}'.", $"New profile '{newId}' added."));
         MarkDirty();
     }
 
@@ -566,12 +567,12 @@ public sealed partial class MainConfigForm
         {
             if (_config.Profiles.Count <= 1)
             {
-                CopyableMessageBox.Show(this, "È necessario mantenere almeno un profilo configurato.", "Attenzione", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                CopyableMessageBox.Show(this, L.T("È necessario mantenere almeno un profilo configurato.", "At least one configured profile must be kept."), L.T("Attenzione", "Warning"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            if (CopyableMessageBox.Show(this, $"Rimuovere il profilo «{item.Name}»? Le sue chiavi vengono eliminate dal vault al prossimo Salva; senza salvare non cambia nulla.",
-                    "Rimuovi profilo", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            if (CopyableMessageBox.Show(this, L.T($"Rimuovere il profilo «{item.Name}»? Le sue chiavi vengono eliminate dal vault al prossimo Salva; senza salvare non cambia nulla.", $"Remove the profile «{item.Name}»? Its keys are deleted from the vault at the next Save; without saving nothing changes."),
+                    L.T("Rimuovi profilo", "Remove profile"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
 
             Profiles.Remove(item.Profile);
@@ -584,7 +585,7 @@ public sealed partial class MainConfigForm
             }
             RefreshProfileNames();
 
-            LogActivity($"Rimosso profilo '{item.Profile.Id}'.");
+            LogActivity(L.T($"Rimosso profilo '{item.Profile.Id}'.", $"Profile '{item.Profile.Id}' removed."));
             MarkDirty();
         }
     }
@@ -608,10 +609,10 @@ public sealed partial class MainConfigForm
                     _txtModel.Text = m;
                     await LoadModelLimitsAsync(p);
                 }
-                catch (Exception ex) { if (!IsDisposed) LogActivity($"Modello '{m}' non applicato: {ex.Message}"); }
+                catch (Exception ex) { if (!IsDisposed) LogActivity(L.T($"Modello '{m}' non applicato: {ex.Message}", $"Model '{m}' not applied: {ex.Message}")); }
             });
         }
-        catch (Exception ex) { if (!IsDisposed) LogActivity($"Rilevamento dei modelli non riuscito: {ex.Message}"); }
+        catch (Exception ex) { if (!IsDisposed) LogActivity(L.T($"Rilevamento dei modelli non riuscito: {ex.Message}", $"Model detection failed: {ex.Message}")); }
         finally
         {
             if (!IsDisposed)
@@ -649,13 +650,13 @@ public sealed partial class MainConfigForm
 
         if (_isLocked) _lockedControls[_chkWebSearch] = usable;
         else _chkWebSearch.Enabled = usable;
-        _lblWebSupport.Text = !available ? "Non disponibile con questo connettore"
-            : declared == CapabilityState.Unsupported ? "Non supportato dal modello"
-            : saved ? "Supportato"
-            : declared == CapabilityState.Supported ? (verified != null ? "Supportato (verificato il " + verified.CheckedUtc.ToLocalTime().ToString("dd/MM/yyyy") + ")" : "Supportato (dichiarato dal provider)")
+        _lblWebSupport.Text = !available ? L.T("Non disponibile con questo connettore", "Not available with this connector")
+            : declared == CapabilityState.Unsupported ? L.T("Non supportato dal modello", "Not supported by the model")
+            : saved ? L.T("Supportato", "Supported")
+            : declared == CapabilityState.Supported ? (verified != null ? L.T("Supportato (verificato il ", "Supported (verified on ") + verified.CheckedUtc.ToLocalTime().ToString("dd/MM/yyyy") + ")" : L.T("Supportato (dichiarato dal provider)", "Supported (declared by the provider)"))
             : WebNotChecked;
         Theme.SetTone(_lblWebSupport, usable ? Tone.Success : declared == CapabilityState.Unsupported || !available ? Tone.Muted : Tone.Warning);
-        Tip(_lblWebSupport, available ? WebSearchService.Disclosure(item.Profile) : "Il servizio scelto non espone una ricerca web utilizzabile dall'add-in.");
+        Tip(_lblWebSupport, available ? WebSearchService.Disclosure(item.Profile) : L.T("Il servizio scelto non espone una ricerca web utilizzabile dall'add-in.", "The chosen service does not expose a web search the add-in can use."));
         UpdateWebActionsEnabled();
         _txtWebSearchKey.Enabled = !_isLocked && caps.WebSearch == WebSearchMode.OllamaCom;
     }
@@ -667,9 +668,9 @@ public sealed partial class MainConfigForm
         var policy = _chkExternal.Checked ? ExposurePolicy.For(SelectedExposure) : ExposurePolicy.Local;
         // A box that went off by itself says why: the earlier check belonged to the old model or service (#226).
         _lblWebActionsNote.Text = !on && _webOffReason != null
-                ? "«Ricerca web attiva» si è spenta perché " + _webOffReason + ": la verifica precedente non vale più. Riattivala prima di Salva se il nuovo modello la supporta."
-            : _chkExternal.Checked && !policy.AnyWeb ? "Nessuna ricerca web a questo livello: serve Esteso."
-            : !on ? "Attiva «Ricerca web attiva» per scegliere le azioni." : "";
+                ? L.T("«Ricerca web attiva» si è spenta perché ", "«Web search on» was turned off because ") + _webOffReason + L.T(": la verifica precedente non vale più. Riattivala prima di Salva se il nuovo modello la supporta.", ": the earlier check is no longer valid. Turn it on again before Save if the new model supports it.")
+            : _chkExternal.Checked && !policy.AnyWeb ? L.T("Nessuna ricerca web a questo livello: serve Esteso.", "No web search at this level: Extended is needed.")
+            : !on ? L.T("Attiva «Ricerca web attiva» per scegliere le azioni.", "Turn on «Web search on» to choose the actions.") : "";
         _lblWebActionsNote.Visible = _lblWebActionsNote.Text.Length > 0;
         WrapPermissionNotes();
         foreach (Control box in _webActions.Controls)
@@ -687,7 +688,7 @@ public sealed partial class MainConfigForm
     private void InvalidateWebSupport()
     {
         if (_isLoading) return;
-        if (_chkWebSearch.Checked) _webOffReason ??= "sono cambiati indirizzo o chiave";
+        if (_chkWebSearch.Checked) _webOffReason ??= L.T("sono cambiati indirizzo o chiave", "the address or key changed");
         if (_lstProfiles.SelectedItem is ProfileItem item) item.Profile.WebSearchEnabled = false;
         ResetWebSupport();
     }
@@ -695,9 +696,9 @@ public sealed partial class MainConfigForm
     /// <summary>Outcome of a real web check in Autorizzazioni: only a verified search allows ticking Ricerca web.</summary>
     private void ShowWebSupport(LlmProfileConfig profile, ProbeOutcome outcome, string detail)
     {
-        _lblWebSupport.Text = outcome == ProbeOutcome.Supported ? "Supportato" : outcome == ProbeOutcome.Unsupported ? "Non supportato" : "Errore di verifica: " + detail;
+        _lblWebSupport.Text = outcome == ProbeOutcome.Supported ? L.T("Supportato", "Supported") : outcome == ProbeOutcome.Unsupported ? L.T("Non supportato", "Not supported") : L.T("Errore di verifica: ", "Check error: ") + detail;
         Theme.SetTone(_lblWebSupport, outcome == ProbeOutcome.Supported ? Tone.Success : outcome == ProbeOutcome.Unsupported ? Tone.Muted : Tone.Danger);
-        LogActivity($"[WEB SEARCH] Profilo '{profile.Id}', modello '{profile.Model}': {_lblWebSupport.Text}");
+        LogActivity(L.T($"[WEB SEARCH] Profilo '{profile.Id}', modello '{profile.Model}': {_lblWebSupport.Text}", $"[WEB SEARCH] Profile '{profile.Id}', model '{profile.Model}': {_lblWebSupport.Text}"));
         // The width of the panel the label sits in, not a fixed 480 px: a long error wraps inside the card.
         int room = (_lblWebSupport.Parent?.ClientSize.Width ?? 0) - _lblWebSupport.Left - _lblWebSupport.Margin.Horizontal;
         _lblWebSupport.MaximumSize = new Size(Math.Max(Ui.Px(_lblWebSupport, Metrics.WebSupportMinWidth), room), 0);
@@ -740,7 +741,7 @@ public sealed partial class MainConfigForm
         var p = item.Profile;
         string? secret = _inMemorySecrets.TryGetValue(p.Id, out var s) ? s : null;
         string label = _btnTestProfile.Text;
-        _btnTestProfile.Text = "Annulla diagnosi";
+        _btnTestProfile.Text = L.T("Annulla diagnosi", "Cancel diagnostics");
         try
         {
             // The connection answered: the same button goes on with the capability probes (no second command, no extra tick).

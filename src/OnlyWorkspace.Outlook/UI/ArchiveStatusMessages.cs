@@ -4,6 +4,7 @@ using System.Linq;
 using OnlyWorkspace.Core.Archive;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Outlook.Services;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -28,14 +29,14 @@ internal static class ArchiveStatusMessages
         {
             type = "archive_light",
             light,
-            label = status?.Available == true ? StatusLights.Label(light) : "non disponibile",
+            label = status?.Available == true ? StatusLights.Label(light) : L.T("non disponibile", "not available"),
             reason = status == null ? null : ReasonOf(status),
             phase = status == null ? null : ArchiveMetrics.PhaseLabel(status.Phase)
         };
     }
 
     public static object Unavailable() =>
-        new { type = "archive_status", available = false, light = StatusLight.Off, label = "non disponibile" };
+        new { type = "archive_status", available = false, light = StatusLight.Off, label = L.T("non disponibile", "not available") };
 
     /// <param name="stores">Every mailbox Outlook lists, closed ones too, so the user sees why they are not indexed.</param>
     public static object Status(ArchiveStatus status, IReadOnlyCollection<ArchiveStoreCoverage> coverage, IEnumerable<OutlookStoreInfo> stores)
@@ -47,7 +48,7 @@ internal static class ArchiveStatusMessages
         {
             type = "archive_status",
             light,
-            label = status.Available ? StatusLights.Label(light) : "non disponibile",
+            label = status.Available ? StatusLights.Label(light) : L.T("non disponibile", "not available"),
             available = status.Available,
             active = status.Active,
             paused = status.Paused,

@@ -12,6 +12,7 @@ using OnlyWorkspace.Core.Context;
 using OnlyWorkspace.Core.Agents;
 using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Llm;
 
@@ -69,7 +70,7 @@ public sealed class OpenAIClient : ILlmClient, IReasoningObserver, IDisposable
 
             if (!hasModel && models.Count > 0 && !string.IsNullOrWhiteSpace(_profile.Model))
             {
-                return LlmHealthResult.ModelMissing("openai", models, $"OpenAI raggiungibile, ma il modello configurato '{_profile.Model}' non è tra i modelli disponibili.");
+                return LlmHealthResult.ModelMissing("openai", models, L.T($"OpenAI raggiungibile, ma il modello configurato '{_profile.Model}' non è tra i modelli disponibili.", $"OpenAI reachable, but the configured model '{_profile.Model}' is not among the available models."));
             }
 
             return LlmHealthResult.Success("openai", models);
@@ -157,7 +158,7 @@ public sealed class OpenAIClient : ILlmClient, IReasoningObserver, IDisposable
                 if (doc.RootElement.TryGetProperty("error", out var streamError) && streamError.ValueKind != JsonValueKind.Null)
                 {
                     var detail = streamError.ValueKind == JsonValueKind.String ? streamError.GetString() : streamError.Str("message");
-                    throw new HttpRequestException("OpenAI ha interrotto la risposta: " + (string.IsNullOrEmpty(detail) ? "errore nel flusso" : detail));
+                    throw new HttpRequestException(L.T("OpenAI ha interrotto la risposta: ", "OpenAI interrupted the answer: ") + (string.IsNullOrEmpty(detail) ? L.T("errore nel flusso", "stream error") : detail));
                 }
 
                 // With include_usage every chunk carries "usage": null except the last one.
@@ -215,8 +216,8 @@ public sealed class OpenAIClient : ILlmClient, IReasoningObserver, IDisposable
         // A stream closed without finish_reason was cut: its text must not pass for a whole answer.
         // A refusal is reported by the caller with its own text.
         if (streamed && finishReason == null && (refusal == null || refusal.Length == 0))
-            throw new HttpRequestException("OpenAI ha interrotto il flusso prima della conferma di completamento.");
-        if (!streamed && plain == null) throw new HttpRequestException("OpenAI non ha restituito un flusso di risposta.");
+            throw new HttpRequestException(L.T("OpenAI ha interrotto il flusso prima della conferma di completamento.", "OpenAI stopped the stream before confirming completion."));
+        if (!streamed && plain == null) throw new HttpRequestException(L.T("OpenAI non ha restituito un flusso di risposta.", "OpenAI did not return a response stream."));
     }
 
     public async Task<string> CompleteStructuredAsync(
@@ -236,7 +237,7 @@ public sealed class OpenAIClient : ILlmClient, IReasoningObserver, IDisposable
         await foreach (var chunk in ReadDeltasAsync(reader, plain, refusal, cancellationToken).ConfigureAwait(false)) { text.Append(chunk); StructuredProgress.Report(chunk); }
 
         // Structured outputs: a declined request carries "refusal" and no content.
-        if (refusal.Length > 0) throw new HttpRequestException("OpenAI ha rifiutato la richiesta: " + refusal);
+        if (refusal.Length > 0) throw new HttpRequestException(L.T("OpenAI ha rifiutato la richiesta: ", "OpenAI refused the request: ") + refusal);
         if (text.Length > 0) return LlmHttp.StripCodeFence(text.ToString());
         if (plain.Length > 0) return ReadCompletion(plain.ToString());
         throw new HttpRequestException(NoStructuredAnswer);
@@ -271,7 +272,7 @@ public sealed class OpenAIClient : ILlmClient, IReasoningObserver, IDisposable
             {
                 // Structured outputs: a declined request has "refusal" set and no content.
                 var refusal = msgElem.Str("refusal");
-                if (!string.IsNullOrEmpty(refusal)) throw new HttpRequestException("OpenAI ha rifiutato la richiesta: " + refusal);
+                if (!string.IsNullOrEmpty(refusal)) throw new HttpRequestException(L.T("OpenAI ha rifiutato la richiesta: ", "OpenAI refused the request: ") + refusal);
 
                 var text = msgElem.Str("content");
                 // Compatible servers in json_object mode may still wrap the answer in a code fence.
@@ -282,7 +283,7 @@ public sealed class OpenAIClient : ILlmClient, IReasoningObserver, IDisposable
         throw new HttpRequestException(NoStructuredAnswer);
     }
 
-    private const string NoStructuredAnswer = "OpenAI non ha restituito una risposta strutturata.";
+    private static string NoStructuredAnswer => L.T("OpenAI non ha restituito una risposta strutturata.", "OpenAI did not return a structured answer.");
 
     /// <summary>Models that rejected temperature with an HTTP 400 (reasoning models: GPT-5, o-series).</summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> NoTemperature = new(StringComparer.OrdinalIgnoreCase);

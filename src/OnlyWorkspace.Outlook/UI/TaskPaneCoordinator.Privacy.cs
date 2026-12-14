@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Outlook.Services;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -90,7 +91,7 @@ public partial class TaskPaneCoordinator
                 ct.ThrowIfCancellationRequested();
                 var page = await db.GetPrivacyEntitiesAsync(cursor, stores, ct: ct);
                 if (page.Count == 0) break;
-                if (page.Any(e => e.Id <= cursor)) throw new DataEgressBlockedException("Dizionario locale incompleto: nessun dato inviato.");
+                if (page.Any(e => e.Id <= cursor)) throw new DataEgressBlockedException(L.T("Dizionario locale incompleto: nessun dato inviato.", "Local dictionary incomplete: no data sent."));
                 result.AddRange(page); cursor = page.Max(e => e.Id);
             }
         }

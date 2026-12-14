@@ -9,13 +9,14 @@ using OnlyWorkspace.Core.Context;
 using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Outlook.Services;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
 /// <summary>A body past the whole-reading limit: never cut, so the email stays out of the request and is named.</summary>
 internal sealed class MailBodyTooLongException : InvalidOperationException
 {
-    public MailBodyTooLongException() : base("Il corpo supera il limite di lettura integrale; nessun testo è stato tagliato.") { }
+    public MailBodyTooLongException() : base(L.T("Il corpo supera il limite di lettura integrale; nessun testo è stato tagliato.", "The body exceeds the full-reading limit; no text was cut.")) { }
 }
 
 /// <summary>What the evidence reading produced: the pack, plus what stayed out and why.</summary>
@@ -78,32 +79,32 @@ internal sealed class MailEvidenceReader
                     var facts = ActionMailEvidence.Facts(item.Facts, attachmentsAllowed);
                     if (facts == null)
                     {
-                        reading.NoFacts.Add($"«{Truncate(item.Subject, 60)}» del {item.Received:dd/MM/yyyy}");
+                        reading.NoFacts.Add(L.T($"«{Truncate(item.Subject, 60)}» del {item.Received:dd/MM/yyyy}", $"«{Truncate(item.Subject, 60)}» of {item.Received:dd/MM/yyyy}"));
                         continue;
                     }
                     evidence = new MailEvidence { Mail = item, Text = facts };
                 }
                 else
                 {
-                    Progress($"Lettura per intero: email {i + 1} di {ordered.Count} · «{Truncate(item.Subject, 40)}»", i, ordered.Count);
+                    Progress(L.T($"Lettura per intero: email {i + 1} di {ordered.Count} · «{Truncate(item.Subject, 40)}»", $"Reading in full: email {i + 1} of {ordered.Count} · «{Truncate(item.Subject, 40)}»"), i, ordered.Count);
                     await slice.YieldIfDueAsync(ct);
                     string? body;
                     try { body = await ReadBody(item, ct); }
                     catch (MailBodyTooLongException)
                     {
                         // One email past the reading limit no longer fails the whole answer: it stays out and is named.
-                        reading.TooLong.Add($"«{Truncate(item.Subject, 60)}» del {item.Received:dd/MM/yyyy}");
+                        reading.TooLong.Add(L.T($"«{Truncate(item.Subject, 60)}» del {item.Received:dd/MM/yyyy}", $"«{Truncate(item.Subject, 60)}» of {item.Received:dd/MM/yyyy}"));
                         continue;
                     }
                     if (body == null)
                     {
-                        reading.Missing.Add($"«{Truncate(item.Subject, 60)}» del {item.Received:dd/MM/yyyy HH:mm}");
+                        reading.Missing.Add(L.T($"«{Truncate(item.Subject, 60)}» del {item.Received:dd/MM/yyyy HH:mm}", $"«{Truncate(item.Subject, 60)}» of {item.Received:dd/MM/yyyy HH:mm}"));
                         continue;
                     }
                     int firstDocument = documents.Documents.Count;
                     int position = i;
                     var files = !attachmentsAllowed || ReadAttachments == null ? string.Empty
-                        : await ReadAttachments(item, name => Progress($"Email {position + 1} di {ordered.Count} · allegato «{Truncate(name, 34)}»", position, ordered.Count), ct);
+                        : await ReadAttachments(item, name => Progress(L.T($"Email {position + 1} di {ordered.Count} · allegato «{Truncate(name, 34)}»", $"Email {position + 1} of {ordered.Count} · attachment «{Truncate(name, 34)}»"), position, ordered.Count), ct);
                     evidence = new MailEvidence
                     {
                         Mail = item,
@@ -115,7 +116,7 @@ internal sealed class MailEvidenceReader
                     if (!Context.Fits(ChatMailDigest.Note(read.Count + 1, item, evidence.Text), budget))
                     {
                         foreach (var d in documents.Documents.Skip(firstDocument)) d.PreparedForRequest = false;
-                        reading.TooLong.Add($"«{Truncate(item.Subject, 60)}» del {item.Received:dd/MM/yyyy}");
+                        reading.TooLong.Add(L.T($"«{Truncate(item.Subject, 60)}» del {item.Received:dd/MM/yyyy}", $"«{Truncate(item.Subject, 60)}» of {item.Received:dd/MM/yyyy}"));
                         continue;
                     }
                 }
@@ -123,7 +124,7 @@ internal sealed class MailEvidenceReader
                 int size = ChatMailDigest.Note(read.Count + 1, item, evidence.Text).Length;
                 if (PackTokens > 0 && !Context.Fits(new string(' ', used + size), PackTokens))
                 {
-                    reading.OverBudget.Add($"«{Truncate(item.Subject, 60)}» del {item.Received:dd/MM/yyyy}");
+                    reading.OverBudget.Add(L.T($"«{Truncate(item.Subject, 60)}» del {item.Received:dd/MM/yyyy}", $"«{Truncate(item.Subject, 60)}» of {item.Received:dd/MM/yyyy}"));
                     continue;
                 }
                 used += size;
@@ -131,7 +132,7 @@ internal sealed class MailEvidenceReader
             }
             // The counters show the reading done while the web search and the answer go on: they stayed at
             // «1/2 · 50%» for 48 s on 27/10/2026.
-            if (ordered.Count > 0) Progress($"Email lette: {ordered.Count} di {ordered.Count}", ordered.Count, ordered.Count);
+            if (ordered.Count > 0) Progress(L.T($"Email lette: {ordered.Count} di {ordered.Count}", $"Emails read: {ordered.Count} of {ordered.Count}"), ordered.Count, ordered.Count);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

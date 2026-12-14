@@ -1,3 +1,5 @@
+using OnlyWorkspace.Core.Localization;
+
 namespace OnlyWorkspace.Core.Archive;
 
 public enum ArchiveCapacityState { Available, Warning, Full }
@@ -14,6 +16,6 @@ public static class ArchiveCapacity
     }
 
     public static string Message(ArchiveCapacityState state) => state == ArchiveCapacityState.Full
-        ? "Spazio libero sul volume dell'archivio inferiore a 1 GiB: acquisizione sospesa fino al recupero dello spazio."
-        : "Spazio libero sul volume dell'archivio inferiore a 5 GiB.";
+        ? L.T("Spazio libero sul volume dell'archivio inferiore a 1 GiB: acquisizione sospesa fino al recupero dello spazio.", "Free space on the archive volume below 1 GiB: collection suspended until space is recovered.")
+        : L.T("Spazio libero sul volume dell'archivio inferiore a 5 GiB.", "Free space on the archive volume below 5 GiB.");
 }

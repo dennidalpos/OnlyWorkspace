@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using Microsoft.Data.Sqlite;
 using OnlyWorkspace.Core.Archive;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Archive;
 
@@ -15,7 +16,7 @@ public sealed partial class ArchiveDb
     {
         bool empty = Scalar<long>("select count(*) from sqlite_master where type='table' and name not like 'sqlite_%'") == 0;
         if (!(version == 0 && empty) && (version != SchemaVersion || empty))
-            throw new InvalidDataException($"Formato dell'archivio non supportato ({version}). Il motore richiede il formato {SchemaVersion}; i dati sono conservati.");
+            throw new InvalidDataException(L.T($"Formato dell'archivio non supportato ({version}). Il motore richiede il formato {SchemaVersion}; i dati sono conservati.", $"Archive format not supported ({version}). The engine needs format {SchemaVersion}; the data is kept."));
         using var tx = _db.BeginTransaction();
         if (empty)
         {

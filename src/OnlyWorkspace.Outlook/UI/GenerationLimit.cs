@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -32,7 +33,7 @@ internal sealed class GenerationLimit : IDisposable
     public bool Expired => _cts.IsCancellationRequested && !_outer.IsCancellationRequested;
 
     public TimeoutException Timeout() =>
-        new($"La generazione ha superato il tempo massimo di {(int)_limit.TotalSeconds} s. Riprova o usa un modello più veloce.");
+        new(L.T($"La generazione ha superato il tempo massimo di {(int)_limit.TotalSeconds} s. Riprova o usa un modello più veloce.", $"Generation exceeded the maximum time of {(int)_limit.TotalSeconds} s. Try again or use a faster model."));
 
     public void Dispose() => _cts.Dispose();
 }

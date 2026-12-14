@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -35,7 +36,7 @@ internal sealed class PaneJobReplay
                 _context = _phase = _security = _interpretation = null;
                 _cloud = false;
                 _text.Clear();
-                Action = Field(message, "action") as string is { Length: > 0 } action ? action : Field(message, "kind") as string == "chat" ? "Chat" : "Operazione";
+                Action = Field(message, "action") as string is { Length: > 0 } action ? action : Field(message, "kind") as string == "chat" ? "Chat" : L.T("Operazione", "Operation");
                 Done = Total = 0;
                 break;
             case "stream_context" when _start != null: _context = message; break;

@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using OnlyWorkspace.Core.Interfaces;
+using OnlyWorkspace.Core.Localization;
 
 #if NET5_0_OR_GREATER
 using System.Runtime.Versioning;
@@ -79,7 +80,7 @@ public sealed class DpapiSecretVault : ISecretVault
     internal void Load(byte[] cipherBytes)
     {
         // Decrypt first: an unreadable vault leaves the secrets already loaded in place.
-        if (cipherBytes.Length == 0) throw new CryptographicException("Il file delle credenziali è vuoto o danneggiato.");
+        if (cipherBytes.Length == 0) throw new CryptographicException(L.T("Il file delle credenziali è vuoto o danneggiato.", "The credentials file is empty or damaged."));
         var loaded = JsonSerializer.Deserialize<Dictionary<string, string>>(Encoding.UTF8.GetString(ProtectedData.Unprotect(cipherBytes, Entropy, _scope)));
         _secrets.Clear();
         if (loaded != null)

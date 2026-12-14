@@ -9,6 +9,7 @@ using OnlyWorkspace.ConfigTool.Forms;
 using OnlyWorkspace.Core.Interfaces;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Infrastructure.Llm;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool.Services;
 
@@ -33,12 +34,12 @@ internal static class ModelPicker
         }
     }
 
-    public const string NoModels = "Nessun modello restituito dall'endpoint.";
+    public static string NoModels => L.T("Nessun modello restituito dall'endpoint.", "No model returned by the endpoint.");
 
     public static async Task<Result> ListAsync(LlmProfileConfig profile, string? secret,
         Func<LlmProfileConfig, string?, ILlmClient>? factory = null, TimeSpan? timeout = null)
     {
-        if (string.IsNullOrWhiteSpace(profile.BaseUrl)) return new(Array.Empty<string>(), "Inserire un «Indirizzo del servizio» valido.");
+        if (string.IsNullOrWhiteSpace(profile.BaseUrl)) return new(Array.Empty<string>(), L.T("Inserire un «Indirizzo del servizio» valido.", "Enter a valid «Service address»."));
         try
         {
             var client = (factory ?? ((p, s) => LlmClientFactory.CreateClient(p, s)))(profile, secret);
@@ -49,7 +50,7 @@ internal static class ModelPicker
                 try { models = await client.ListModelsAsync(cts.Token); }
                 catch (OperationCanceledException) when (cts.IsCancellationRequested)
                 {
-                    return new(Array.Empty<string>(), $"Nessuna risposta da '{profile.BaseUrl}' entro {(int)(timeout ?? Timeout).TotalSeconds} s.");
+                    return new(Array.Empty<string>(), L.T($"Nessuna risposta da '{profile.BaseUrl}' entro {(int)(timeout ?? Timeout).TotalSeconds} s.", $"No answer from '{profile.BaseUrl}' within {(int)(timeout ?? Timeout).TotalSeconds} s."));
                 }
                 var sorted = models.Where(m => !string.IsNullOrWhiteSpace(m)).Distinct(StringComparer.OrdinalIgnoreCase)
                     .OrderBy(m => m, StringComparer.OrdinalIgnoreCase).ToList();
@@ -60,7 +61,7 @@ internal static class ModelPicker
         catch (Exception ex)
         {
             OnlyWorkspace.Infrastructure.Logging.OnlyWorkspaceLog.Logger.Warning(ex, "Model discovery failed");
-            return new(Array.Empty<string>(), $"Rilevamento dei modelli non riuscito: {LlmErrorText.Describe(ex, profile)}");
+            return new(Array.Empty<string>(), L.T($"Rilevamento dei modelli non riuscito: {LlmErrorText.Describe(ex, profile)}", $"Model detection failed: {LlmErrorText.Describe(ex, profile)}"));
         }
     }
 
@@ -87,7 +88,7 @@ internal static class ModelPicker
         if (anchor.IsDisposed) return false;
         if (result.Models.Count == 0)
         {
-            CopyableMessageBox.Show(anchor.FindForm(), result.Error ?? NoModels, result.Error == null ? "Modelli" : "Rilevamento dei modelli", MessageBoxButtons.OK,
+            CopyableMessageBox.Show(anchor.FindForm(), result.Error ?? NoModels, result.Error == null ? L.T("Modelli", "Models") : L.T("Rilevamento dei modelli", "Model detection"), MessageBoxButtons.OK,
                 result.Error == null ? MessageBoxIcon.Information : MessageBoxIcon.Error);
             return false;
         }

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using OnlyWorkspace.Core;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Storage;
 
@@ -41,14 +42,14 @@ public static class AppStorageUsage
         var items = new List<StorageItem>
         {
             Archive(AppPaths.ArchiveDirectory, ct),
-            Folder("Log", AppPaths.LogDirectory, $"Eventi tecnici dell'add-in, senza contenuto delle email né chiavi. Un file al giorno, al massimo {Logging.OnlyWorkspaceLog.FilesKept} da {Logging.OnlyWorkspaceLog.FileLimitBytes / (1024 * 1024)} MB: i più vecchi si cancellano da soli.", ct),
-            Folder("Storico", AppPaths.HistoryDirectory, "Chat e risultati delle azioni, cifrati per utente; giorni e numero di conversazioni si impostano in Generale.", ct),
-            Folder("Registro pseudonimizzazione", AppPaths.PseudonymizationAuditDirectory, "Metadati cifrati per utente: conteggi, revisioni ed esiti delle richieste esterne, conservati per 30 giorni. Nessun testo originale o mappa dei segnaposto.", ct),
-            Folder("Dati del riquadro", AppPaths.WebViewDirectory, "Cache del componente WebView2 che disegna il riquadro; si ricrea da sola se viene tolta.", ct),
-            File("Preferenze utente", Path.Combine(AppPaths.PreferencesDirectory, "preferences.json"), "Profilo scelto e schermate di primo avvio già viste."),
-            Folder("Copie temporanee", AppPaths.TempDirectory, "Allegati copiati per la lettura; eliminati al termine, i residui oltre un'ora all'avvio di Outlook.", ct),
-            Folder("Configurazioni non leggibili", AppPaths.UnreadableConfigDirectory, "Copie di config.json o secrets.bin che il ConfigTool non è riuscito a leggere, conservate per l'amministratore.", ct),
-            Folder("Configurazione", configDir ?? AppPaths.ConfigDirectory, "config.json, password amministrativa, comuni a tutti gli utenti; le chiavi API cifrate (secrets.bin) sono per utente in LocalAppData.", ct)
+            Folder("Log", AppPaths.LogDirectory, L.T($"Eventi tecnici dell'add-in, senza contenuto delle email né chiavi. Un file al giorno, al massimo {Logging.OnlyWorkspaceLog.FilesKept} da {Logging.OnlyWorkspaceLog.FileLimitBytes / (1024 * 1024)} MB: i più vecchi si cancellano da soli.", $"Technical events of the add-in, with no email content or keys. One file a day, at most {Logging.OnlyWorkspaceLog.FilesKept} of {Logging.OnlyWorkspaceLog.FileLimitBytes / (1024 * 1024)} MB: the oldest are deleted automatically."), ct),
+            Folder(L.T("Storico", "History"), AppPaths.HistoryDirectory, L.T("Chat e risultati delle azioni, cifrati per utente; giorni e numero di conversazioni si impostano in Generale.", "Chats and action results, encrypted per user; days and number of conversations are set in General."), ct),
+            Folder(L.T("Registro pseudonimizzazione", "Pseudonymization log"), AppPaths.PseudonymizationAuditDirectory, L.T("Metadati cifrati per utente: conteggi, revisioni ed esiti delle richieste esterne, conservati per 30 giorni. Nessun testo originale o mappa dei segnaposto.", "Metadata encrypted per user: counts, reviews and outcomes of external requests, kept for 30 days. No original text or placeholder map."), ct),
+            Folder(L.T("Dati del riquadro", "Pane data"), AppPaths.WebViewDirectory, L.T("Cache del componente WebView2 che disegna il riquadro; si ricrea da sola se viene tolta.", "Cache of the WebView2 component that draws the pane; it recreates itself if removed."), ct),
+            File(L.T("Preferenze utente", "User preferences"), Path.Combine(AppPaths.PreferencesDirectory, "preferences.json"), L.T("Profilo scelto e schermate di primo avvio già viste.", "Chosen profile and first-run screens already seen.")),
+            Folder(L.T("Copie temporanee", "Temporary copies"), AppPaths.TempDirectory, L.T("Allegati copiati per la lettura; eliminati al termine, i residui oltre un'ora all'avvio di Outlook.", "Attachments copied for reading; deleted at the end, leftovers older than an hour at Outlook start."), ct),
+            Folder(L.T("Configurazioni non leggibili", "Unreadable configurations"), AppPaths.UnreadableConfigDirectory, L.T("Copie di config.json o secrets.bin che il ConfigTool non è riuscito a leggere, conservate per l'amministratore.", "Copies of config.json or secrets.bin that the ConfigTool could not read, kept for the administrator."), ct),
+            Folder(L.T("Configurazione", "Configuration"), configDir ?? AppPaths.ConfigDirectory, L.T("config.json, password amministrativa, comuni a tutti gli utenti; le chiavi API cifrate (secrets.bin) sono per utente in LocalAppData.", "config.json, administrative password, shared by every user; the encrypted API keys (secrets.bin) are per user in LocalAppData."), ct)
         };
         long? free = null;
         try
@@ -63,17 +64,17 @@ public static class AppStorageUsage
     /// <summary>The archive split by kind: databases, their journals, rollback copies, key and locks.</summary>
     internal static StorageItem Archive(string directory, CancellationToken ct)
     {
-        var item = Folder("Archivio delle email", directory,
-            "Database cifrato per utente: testi integrali delle email, testi degli allegati deduplicati, indice e fatti locali. Include i giornali SQLite.", ct, out var files);
+        var item = Folder(L.T("Archivio delle email", "Email archive"), directory,
+            L.T("Database cifrato per utente: testi integrali delle email, testi degli allegati deduplicati, indice e fatti locali. Include i giornali SQLite.", "Database encrypted per user: full email texts, deduplicated attachment texts, index and local facts. Includes the SQLite journals."), ct, out var files);
         long Sum(Func<string, bool> kind) => files.Where(f => kind(f.Key)).Sum(f => f.Value);
         static bool Rollback(string name) => name.EndsWith(".rollback.db", StringComparison.OrdinalIgnoreCase);
         static bool Database(string name) => name.EndsWith(".engine.db", StringComparison.OrdinalIgnoreCase) && !Rollback(name);
         static bool Journal(string name) => name.EndsWith("-wal", StringComparison.OrdinalIgnoreCase) || name.EndsWith("-shm", StringComparison.OrdinalIgnoreCase);
         long databases = Sum(Database), journals = Sum(Journal), rollbacks = Sum(Rollback);
         long other = item.Bytes - databases - journals - rollbacks;
-        var parts = new List<string> { "database " + Text(databases), "giornali " + Text(journals) };
-        if (rollbacks > 0) parts.Add("copie di ripristino " + Text(rollbacks));
-        parts.Add("chiave e blocchi " + Text(other));
+        var parts = new List<string> { "database " + Text(databases), L.T("giornali ", "journals ") + Text(journals) };
+        if (rollbacks > 0) parts.Add(L.T("copie di ripristino ", "restore copies ") + Text(rollbacks));
+        parts.Add(L.T("chiave e blocchi ", "key and locks ") + Text(other));
         item.Detail = string.Join(" · ", parts);
         return item;
     }

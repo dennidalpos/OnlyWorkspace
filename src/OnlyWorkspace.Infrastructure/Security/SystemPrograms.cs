@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Infrastructure.Security;
 
@@ -17,7 +18,7 @@ public static class SystemPrograms
         var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         // Never fall back to a bare name: that is the search this class exists to avoid.
         if (string.IsNullOrEmpty(windows) || !Path.IsPathRooted(windows))
-            throw new InvalidOperationException("Cartella di Windows non disponibile.");
+            throw new InvalidOperationException(L.T("Cartella di Windows non disponibile.", "Windows folder not available."));
         return windows;
     }
 }

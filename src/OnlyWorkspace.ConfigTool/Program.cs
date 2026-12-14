@@ -17,6 +17,7 @@ using System.Windows.Forms;
 using OnlyWorkspace.ConfigTool.Forms;
 using OnlyWorkspace.ConfigTool.Services;
 using OnlyWorkspace.ConfigTool.Tray;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.ConfigTool;
 
@@ -66,7 +67,7 @@ internal static class Program
                 Application.ThreadException += (s, e) =>
                 {
                     OnlyWorkspaceLog.Logger.Error(e.Exception, "Unhandled UI thread exception in ConfigTool");
-                    CopyableMessageBox.Show("Si è verificato un errore imprevisto: " + ErrorText.For(e.Exception) + "\n\nCartella dei log: " + OnlyWorkspace.Core.AppPaths.LogDirectory,
+                    CopyableMessageBox.Show(L.T("Si è verificato un errore imprevisto: ", "An unexpected error occurred: ") + ErrorText.For(e.Exception) + L.T("\n\nCartella dei log: ", "\n\nLogs folder: ") + OnlyWorkspace.Core.AppPaths.LogDirectory,
                         "OnlyWorkspace", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 };
                 AppDomain.CurrentDomain.UnhandledException += (s, e) =>
@@ -164,7 +165,7 @@ internal static class Program
         try
         {
             ConfigurationBackupService.CreateBackup(configDir, targetFile);
-            Console.WriteLine($"[BACKUP OK] Backup completato in: {targetFile}");
+            Console.WriteLine(L.T($"[BACKUP OK] Backup completato in: {targetFile}", $"[BACKUP OK] Backup completed in: {targetFile}"));
             return 0;
         }
         catch (Exception ex)
@@ -225,10 +226,10 @@ internal static class Program
         try
         {
             string? target = targetOverride ?? OnlyWorkspace.Infrastructure.Privacy.PiiRecognizerClient.InstalledModelDirectory();
-            if (target == null) throw new InvalidOperationException("Riconoscitore locale non installato.");
+            if (target == null) throw new InvalidOperationException(L.T("Riconoscitore locale non installato.", "Local recognizer not installed."));
             // Verified against the model fixed in the product, never against the user's model.json alone (#57).
             var expected = sourceOverride ?? OnlyWorkspace.Infrastructure.Privacy.PiiModelSource.Default
-                ?? throw new InvalidOperationException("Nessun modello previsto in questa versione.");
+                ?? throw new InvalidOperationException(L.T("Nessun modello previsto in questa versione.", "No model expected in this version."));
             OnlyWorkspace.Infrastructure.Privacy.PiiModelInstaller.Install(stagingDir, target, expected);
             ElevatedConfigWriter.WriteResult(stagingDir, ElevatedConfigWriter.ResultFileName, "OK");
             return 0;
@@ -244,7 +245,7 @@ internal static class Program
     {
         if (args.Length < 2)
         {
-            Console.Error.WriteLine("[ERROR] Percorso file di backup mancante.");
+            Console.Error.WriteLine(L.T("[ERROR] Percorso file di backup mancante.", "[ERROR] Backup file path missing."));
             return 1;
         }
         string backupFile = args[1];
@@ -254,7 +255,7 @@ internal static class Program
         {
             ElevatedConfigWriter.EnsureProtectedDirectory(configDir);
             ConfigurationBackupService.RestoreBackup(backupFile, configDir);
-            Console.WriteLine($"[RESTORE OK] Ripristino completato con successo in: {configDir}");
+            Console.WriteLine(L.T($"[RESTORE OK] Ripristino completato con successo in: {configDir}", $"[RESTORE OK] Restore completed successfully in: {configDir}"));
             return 0;
         }
         catch (Exception ex)
@@ -300,7 +301,7 @@ internal static class Program
         if (!guard.Enabled) return true;
         try
         {
-            Console.Error.Write("Password amministrativa: ");
+            Console.Error.Write(L.T("Password amministrativa: ", "Administrative password: "));
             string entered;
             if (Console.IsInputRedirected)
             {
@@ -322,7 +323,7 @@ internal static class Program
             if (guard.Verify(entered)) return true;
         }
         catch (Exception) { } // no console to read from: treated as a wrong password below
-        Console.Error.WriteLine("[ERROR] Password amministrativa mancante o non corretta.");
+        Console.Error.WriteLine(L.T("[ERROR] Password amministrativa mancante o non corretta.", "[ERROR] Administrative password missing or incorrect."));
         return false;
     }
 
@@ -447,7 +448,7 @@ internal static class Program
 
         // Both readers use the same verified array and ordinal case-insensitive names.
         if (inlineSecrets.Count != config.Profiles.Count)
-            throw new InvalidOperationException("L'elenco dei profili da importare non è coerente.");
+            throw new InvalidOperationException(L.T("L'elenco dei profili da importare non è coerente.", "The list of profiles to import is not consistent."));
         for (int idx = 0; idx < inlineSecrets.Count; idx++)
         {
             string? secretVal = inlineSecrets[idx];
@@ -508,7 +509,7 @@ internal static class Program
         var secrets = new List<string?>();
         if (!TryGetImportProperty(root, "profiles", out var profiles)) return secrets;
         if (profiles.ValueKind != JsonValueKind.Array)
-            throw new InvalidOperationException("La proprietà 'profiles' deve essere un array.");
+            throw new InvalidOperationException(L.T("La proprietà 'profiles' deve essere un array.", "The 'profiles' property must be an array."));
         foreach (var profile in profiles.EnumerateArray())
         {
             string? secret = null;
@@ -517,7 +518,7 @@ internal static class Program
                 if (TryGetImportProperty(auth, "secret", out var value) && value.ValueKind != JsonValueKind.Null)
                 {
                     if (value.ValueKind != JsonValueKind.String)
-                        throw new InvalidOperationException("La proprietà 'secret' deve essere una stringa o null.");
+                        throw new InvalidOperationException(L.T("La proprietà 'secret' deve essere una stringa o null.", "The 'secret' property must be a string or null."));
                     secret = value.GetString();
                 }
             }
@@ -529,13 +530,13 @@ internal static class Program
     private static bool TryGetImportProperty(JsonElement element, string name, out JsonElement value)
     {
         if (element.ValueKind != JsonValueKind.Object)
-            throw new InvalidOperationException("La struttura dell'import deve contenere oggetti JSON.");
+            throw new InvalidOperationException(L.T("La struttura dell'import deve contenere oggetti JSON.", "The import structure must contain JSON objects."));
         value = default;
         bool found = false;
         foreach (var property in element.EnumerateObject())
         {
             if (!property.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) continue;
-            if (found) throw new InvalidOperationException($"La proprietà '{name}' è duplicata nell'import.");
+            if (found) throw new InvalidOperationException(L.T($"La proprietà '{name}' è duplicata nell'import.", $"The property '{name}' is duplicated in the import."));
             value = property.Value;
             found = true;
         }

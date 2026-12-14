@@ -6,6 +6,7 @@ using OnlyWorkspace.Core.Agents;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Privacy;
 using OnlyWorkspace.Infrastructure.Llm;
+using OnlyWorkspace.Core.Localization;
 
 namespace OnlyWorkspace.Outlook.UI;
 
@@ -16,9 +17,9 @@ namespace OnlyWorkspace.Outlook.UI;
 internal static class PaneWording
 {
     /// <summary>Only Minimo sends typed facts alone; Standard and Esteso send masked text, so raising the level unlocks the action.</summary>
-    public const string FactsOnly =
-        "Questa azione richiede il testo dell'email, che il livello «1 · Minimo» non invia: escono solo fatti estratti in locale. " +
-        "Alzare il livello a «2 · Standard» o usare un profilo locale.";
+    public static string FactsOnly =>
+        L.T("Questa azione richiede il testo dell'email, che il livello «1 · Minimo» non invia: escono solo fatti estratti in locale. ", "This action needs the text of the email, which the «1 · Minimal» level does not send: only facts extracted locally leave the PC. ") +
+        L.T("Alzare il livello a «2 · Standard» o usare un profilo locale.", "Raise the level to «2 · Standard» or use a local profile.");
 
     /// <summary>Exchange senders expose an X.500 DN ("/o=…"): show the display name only.</summary>
     public static string Sender(string name, string address) =>
@@ -60,22 +61,22 @@ internal static class PaneWording
     public static string? AttachmentNotice(LlmProfileConfig profile, IReadOnlyList<DocumentOutcome> documents)
     {
         var notice = AnalysisReport.EmailDocuments(documents.ToList());
-        if (!profile.IsExternal && documents.Any(d => d.WasRead)) notice += "\n\n*Importi e date letti dagli allegati: verificali sul documento.*";
+        if (!profile.IsExternal && documents.Any(d => d.WasRead)) notice += L.T("\n\n*Importi e date letti dagli allegati: verificali sul documento.*", "\n\n*Amounts and dates read from the attachments: check them on the document.*");
         return notice.Length == 0 ? null : notice;
     }
 
     /// <summary>Line under an answer built on part of a list: a fixed context takes whole items while they fit.</summary>
     public static string? LeftOutNotice(int included, int total, string what) =>
-        included >= total ? null : $"\n\n*Risposta basata su {included} {what} su {total}: gli altri non entrano nel contesto del profilo in uso.*";
+        included >= total ? null : L.T($"\n\n*Risposta basata su {included} {what} su {total}: gli altri non entrano nel contesto del profilo in uso.*", $"\n\n*Answer based on {included} {what} of {total}: the others do not fit the context of the profile in use.*");
 
     /// <summary>#58: Outlook gave as many items as the search asks for, so others may exist past them.</summary>
     public static string? LimitNotice(int found, int limit, string what) =>
         found < Math.Max(1, Math.Min(limit, 200)) ? null
-            : $"\n\n*La ricerca si è fermata a {found} {what}: potrebbero essercene altri. Restringere il periodo o il nome per vederli tutti.*";
+            : L.T($"\n\n*La ricerca si è fermata a {found} {what}: potrebbero essercene altri. Restringere il periodo o il nome per vederli tutti.*", $"\n\n*The search stopped at {found} {what}: there may be more. Narrow the period or the name to see them all.*");
 
     /// <summary>Why an action that sends whole emails is refused at this exposure level.</summary>
     public static string WholeEmailsRefused(LlmProfileConfig profile) =>
         ExposurePolicy.Of(profile).Level == ExposureLevel.LocalOnly
-            ? "Il profilo cloud è al livello di esposizione «0 · Solo locale»: non invia nulla. Per questa azione usare un profilo locale."
+            ? L.T("Il profilo cloud è al livello di esposizione «0 · Solo locale»: non invia nulla. Per questa azione usare un profilo locale.", "The cloud profile is at the exposure level «0 · Local only»: it sends nothing. For this action use a local profile.")
             : FactsOnly;
 }
