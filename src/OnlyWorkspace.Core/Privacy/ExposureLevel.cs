@@ -118,13 +118,27 @@ public sealed class ExposurePolicy
     public static IReadOnlyList<ExposureLevel> All { get; } =
         new[] { ExposureLevel.LocalOnly, ExposureLevel.Minimal, ExposureLevel.Standard, ExposureLevel.Extended };
 
+    /// <summary>The level as the reader sees it, in the interface language.</summary>
     public static string Label(ExposureLevel level) => level switch
+    {
+        ExposureLevel.LocalOnly => L.T("0 · Solo locale", "0 · Local only"),
+        ExposureLevel.Minimal => L.T("1 · Minimo", "1 · Minimal"),
+        ExposureLevel.Standard => "2 · Standard",
+        ExposureLevel.Extended => L.T("3 · Esteso", "3 · Extended"),
+        _ => L.T("Livello non valido", "Invalid level")
+    };
+
+    /// <summary>
+    /// The level as the configuration history records it: always Italian, like the logs, so a saved record does not
+    /// depend on the language of whoever accepted the notice.
+    /// </summary>
+    public static string RecordLabel(ExposureLevel level) => level switch
     {
         ExposureLevel.LocalOnly => "0 · Solo locale",
         ExposureLevel.Minimal => "1 · Minimo",
         ExposureLevel.Standard => "2 · Standard",
         ExposureLevel.Extended => "3 · Esteso",
-        _ => L.T("Livello non valido", "Invalid level")
+        _ => "Livello non valido"
     };
 
     public static string Describe(ExposureLevel level) => level switch

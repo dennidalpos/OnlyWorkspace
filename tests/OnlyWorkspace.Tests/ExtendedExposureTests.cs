@@ -28,6 +28,14 @@ public sealed class ExtendedExposureTests
         Assert.Equal("3 · Esteso", ExposurePolicy.Label(level));
     }
 
+    [Fact]
+    public void HistoryRecordsTheLevel_InItalian_WhateverTheInterfaceLanguage()
+    {
+        // The pane and the ConfigTool translate the label; the saved history keeps one language, like the logs.
+        Assert.Equal(new[] { "0 · Solo locale", "1 · Minimo", "2 · Standard", "3 · Esteso" }, ExposurePolicy.All.Select(ExposurePolicy.RecordLabel));
+        Assert.Equal(ExposurePolicy.All.Select(ExposurePolicy.RecordLabel), ExposurePolicy.All.Select(ExposurePolicy.Label));
+    }
+
     [Theory]
     [InlineData(ExposureLevel.LocalOnly, false)]
     [InlineData(ExposureLevel.Minimal, false)]

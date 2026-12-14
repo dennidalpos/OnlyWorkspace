@@ -47,6 +47,8 @@ public sealed class PaneLanguageTests
         Assert.Contains("'(no subject)'", english);
         Assert.DoesNotContain("'it-IT'", english);
         Assert.DoesNotContain(">Storico conversazioni<", english);
+        // Progress, paging and connection-test pieces built in the script (#8).
+        foreach (string piece in new[] { "'remaining '", "' examined'", "' candidates'", "' of '", "' (at '" }) Assert.Contains(piece, english);
         // The script keeps its shape: same number of literals, and the page still passes the policy builder.
         string Js(string h) { int s = h.IndexOf("<script>", System.StringComparison.Ordinal) + 8; return h.Substring(s, h.IndexOf("</script>", s, System.StringComparison.Ordinal) - s); }
         Assert.Equal(PaneLanguage.ScriptLiterals(Js(italian)).Count(), PaneLanguage.ScriptLiterals(Js(english)).Count());

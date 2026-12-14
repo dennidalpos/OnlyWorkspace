@@ -1,6 +1,6 @@
 # OnlyWorkspace documentation
 
-The maintained English guides cover user, administrator and developer workflows. The application interface remains Italian; labels match the controls on screen.
+The maintained English guides cover user, administrator and developer workflows. The application interface follows the Office display language (English or Italian); the guides give the English label with the Italian one in parentheses.
 
 - [User guide](user-guide.md): first use, pane, writing, search, archive, case reconstruction and recovery.
 - [Administrator guide](admin-guide.md): setup/update, ConfigTool, profiles, settings, permissions, backups and CLI.

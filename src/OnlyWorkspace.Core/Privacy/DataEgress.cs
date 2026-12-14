@@ -372,7 +372,7 @@ public static partial class DataEgress
         NoticeVersion = consent.NoticeVersion,
         NoticeHash = consent.NoticeHash,
         Hosts = consent.Hosts.ToList(),
-        Levels = consent.Providers.Select(p => $"{p.Host}: {ExposurePolicy.Label(p.Level)}").ToList(),
+        Levels = consent.Providers.Select(p => $"{p.Host}: {ExposurePolicy.RecordLabel(p.Level)}").ToList(),
         Profiles = profiles,
         Authorization = WithoutCredentialProofs(JsonSerializer.Deserialize<DataEgressConsent>(JsonSerializer.Serialize(consent))!)
     };
