@@ -108,12 +108,8 @@ internal static class RibbonXml
                   <button id="btnSecurity" label="Verifica" size="large" imageMso="MacroSecurity" onAction="OnSecurityClicked" keytip="V" getVisible="GetCanActOnEmail"
                           screentip="Verifica sicurezza"
                           supertip="Mostra i risultati di autenticazione riportati e controlla localmente mittente, link e allegati. L'analisi IA segue il profilo attivo, anche cloud, e le sue autorizzazioni." />
-                  <menu id="emailMore" label="Altre azioni" size="large" imageMso="NewTask" getVisible="GetCanActOnEmail">
-                    <button id="btnActionItems" label="Attività e appuntamenti" imageMso="NewTask" onAction="OnActionItemsClicked" keytip="T"
-                            screentip="Attività e appuntamenti" supertip="Propone bozze Outlook da verificare e salvare; nulla viene salvato automaticamente." />
-                    <button id="btnExtractData" label="Estrai dati" imageMso="ConvertTextToTable" onAction="OnExtractDataClicked" keytip="E"
-                            screentip="Estrai dati" supertip="Estrae campi e righe dagli allegati consentiti in tabella, con Copia e Salva CSV." />
-                  </menu>
+                  <button id="btnActionItems" label="Attività e appuntamenti" size="large" imageMso="NewTask" onAction="OnActionItemsClicked" keytip="T" getVisible="GetCanActOnEmail"
+                          screentip="Attività e appuntamenti" supertip="Propone bozze Outlook da verificare e salvare; nulla viene salvato automaticamente." />
                 </group>
         """;
 

@@ -487,7 +487,6 @@ public sealed partial class MainConfigForm : Form
         [WebSearchAction.FollowUp] = "Follow-up: verifica sul web novità utili prima di proporre il sollecito.",
         [WebSearchAction.Security] = "Verifica sicurezza: la ricerca web riceve l'intera richiesta pseudonimizzata, con il testo dell'email (solo a Esteso).",
         [WebSearchAction.Actions] = "Attività e scadenze: aggiunge, a parte, avvisi e scadenze pubbliche delle aziende dei mittenti.",
-        [WebSearchAction.Extract] = "Estrai dati: può integrare i dati estratti con informazioni pubbliche trovate sul web.",
         [WebSearchAction.Briefing] = "Briefing: aggiunge notizie recenti sugli interlocutori e sugli argomenti della giornata.",
         [WebSearchAction.Analysis] = "Analisi della posta (Cerca e analizza): integra la risposta con fonti web, citate come [W1], [W2]…"
     };

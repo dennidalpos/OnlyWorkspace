@@ -58,9 +58,6 @@ flowchart TD
     SCELTA -->|"Attività e appuntamenti"| A_TASK["Individua impegni nel corpo e allegati"]
     A_TASK --> RES_TASK["Elenco proposte nel riquadro:<br/>• «Apri bozza» per rivedere la voce<br/>• «Aggiungi a Outlook» (categoria OnlyWorkspace)"]
 
-    SCELTA -->|"Estrai dati"| A_DATA["Estrae campi e righe documento commerciale"]
-    A_DATA --> RES_DATA["Visualizzazione griglia dati:<br/>• «Copia tabella»<br/>• «Salva CSV in Download»"]
-
     SCELTA -->|"Follow-up"| A_FLW["Legge fino a 12 precedenti dalla conversazione<br/>e dall'archivio, quando disponibili"]
     A_FLW --> C_CTX2{"Contesto locale sufficiente?"}
     C_CTX2 -->|"No"| ERR_CTX2["Arresto senza invio: nessun precedente<br/>viene accorciato o escluso arbitrariamente"]
@@ -261,7 +258,7 @@ flowchart TD
         direction TB
         AR1["Pallino di stato nella barra del riquadro"]
         AR2["Scheda OnlyWorkspace: pulsante «Stato»"]
-        AR3["Menu «⋯» dell'email: «Ricostruisci la pratica»"]
+        AR3["Posta → obiettivo «Ricostruisci la pratica»"]
         AR4["Icona tray Windows: «Ricerca e stato archivio»"]
     end
 

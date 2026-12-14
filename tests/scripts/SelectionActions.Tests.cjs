@@ -67,7 +67,7 @@ assert.equal(nodes.get('composeGroup').hidden, false);
 assert.equal(nodes.get('composeEmailSubject').textContent, 'Re: Offerta');
 assert.equal(nodes.get('selectedEmailSubject').textContent, '');
 assert.equal(nodes.get('btnSummary').disabled, true);
-assert.equal(nodes.get('btnFlow').disabled, true);
+assert.equal(nodes.has('btnFlow'), false);
 assert.equal(mailTool.disabled, true);
 assert.equal(nodes.get('emailSelectionHint').hidden, true);
 assert.equal(nodes.get('btnBriefing').disabled, false);

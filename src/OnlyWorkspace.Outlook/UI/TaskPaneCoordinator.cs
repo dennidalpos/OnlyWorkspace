@@ -389,7 +389,6 @@ public partial class TaskPaneCoordinator : IDisposable
             case "security": _ = ExecuteSecurityCheckAsync(EmailRefOf(message)); break;
             case "action_items": _ = ExecuteActionItemsAsync(EmailRefOf(message)); break;
             case "open_action_item": OpenActionItemDraft(message); break;
-            case "extract_data": _ = ExecuteDataExtractionAsync(EmailRefOf(message)); break;
             case "save_csv": SaveCsv(message); break;
             case "briefing": _ = ExecuteBriefingAsync(); break;
             case "apply_category": ApplyCategory(message); break;
@@ -896,16 +895,6 @@ public partial class TaskPaneCoordinator : IDisposable
         EntryId = email.EntryId,
         StoreId = email.StoreId
     };
-
-    public Task ExecuteDataExtractionAsync() => WithWebAction("extract_data", () => ExecuteDataExtractionAsync(null));
-
-    /// <summary>Order/invoice data as a table the pane can copy (TSV) or save as CSV.</summary>
-    private Task ExecuteDataExtractionAsync(EmailRef? target) =>
-        ExecuteStructuredEmailAsync("extract_data", target, "Estrazione dati", "Estrazione di importi, riferimenti e scadenze…",
-            (body, _) => PromptCatalog.CreateStructuredDataPrompt(body), PromptCatalog.StructuredDataJsonSchema, RenderStructuredData);
-
-    private static (string Text, object? Extra) RenderStructuredData(string json, SelectedEmailInfo email) =>
-        StructuredEmailReport.StructuredData(json);
 
     /// <summary>
     /// Shared flow for JSON operations on one email: resolve, confirm external send, CompleteStructuredAsync,

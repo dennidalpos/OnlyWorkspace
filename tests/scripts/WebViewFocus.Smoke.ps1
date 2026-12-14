@@ -231,8 +231,8 @@ JSON.stringify((function(){
     Wait-Until {$contrast.IsCompleted} 'contrast emulation'; [void]$contrast.GetAwaiter().GetResult()
     $second.PostMessage(@{type='toggle_analysis';preset='summary';toggle=$false})
     Wait-Until {(Script $second 'document.body.dataset.page === "analysisDrawer"') -eq 'true'} 'A194 contrast Posta'
-    $contrastState = Script $second 'JSON.stringify((function(){var chip=document.querySelector(".chip[aria-checked=true]"), nav=document.querySelector(".section-nav [aria-current=page]"); return {active:matchMedia("(forced-colors: active)").matches,chip:chip ? getComputedStyle(chip).textDecorationLine : "missing",nav:getComputedStyle(nav).textDecorationLine,role:document.querySelector("nav.section-nav").getAttribute("aria-label")};})())' | ConvertFrom-Json | ConvertFrom-Json
-    if (!$contrastState.active -or $contrastState.chip -ne 'underline' -or $contrastState.nav -ne 'underline' -or $contrastState.role -ne 'Azioni di Posta') {throw "A194 contrast selection missing: $($contrastState | ConvertTo-Json -Compress)"}
+    $contrastState = Script $second 'JSON.stringify((function(){var chip=document.querySelector(".chip[aria-checked=true]"), tab=document.getElementById("btnSearchPage"); return {active:matchMedia("(forced-colors: active)").matches,chip:chip ? getComputedStyle(chip).textDecorationLine : "missing",tab:getComputedStyle(tab).borderTopStyle,current:tab.getAttribute("aria-current")};})())' | ConvertFrom-Json | ConvertFrom-Json
+    if (!$contrastState.active -or $contrastState.chip -ne 'underline' -or $contrastState.tab -ne 'solid' -or $contrastState.current -ne 'page') {throw "A194 contrast selection missing: $($contrastState | ConvertTo-Json -Compress)"}
     $contrast = $view.CoreWebView2.CallDevToolsProtocolMethodAsync('Emulation.setEmulatedMedia','{"features":[]}')
     Wait-Until {$contrast.IsCompleted} 'end contrast emulation'; [void]$contrast.GetAwaiter().GetResult()
     # Drive the real DOM and host message handler; all history content is synthetic.

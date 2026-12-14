@@ -5,7 +5,7 @@ internal static class PaneMessageRules
 {
     /// <summary>Actions that read the selected or opened email: without one the pane asks to select it.</summary>
     public static bool NeedsEmail(string? type) =>
-        type is "summary" or "email_followup" or "reply" or "security" or "action_items" or "extract_data" or "custom_reply";
+        type is "summary" or "email_followup" or "reply" or "security" or "action_items" or "custom_reply";
 
     public const string NoEmailToast = "Seleziona o apri un'email per questa azione.";
 

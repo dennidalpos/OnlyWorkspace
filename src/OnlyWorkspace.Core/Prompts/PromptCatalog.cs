@@ -303,22 +303,6 @@ public static class PromptCatalog
             ("categories", categories.Count > 0 ? AsData(string.Join(", ", categories)) : "(nessuna: lascia category vuota)"),
             ("reference_date", referenceDate.ToString("dddd d MMMM yyyy", Italian)));
 
-    public const string StructuredDataJsonSchema =
-        "{\n" +
-        "  \"type\": \"object\",\n" +
-        "  \"properties\": {\n" +
-        "    \"type\": { \"type\": \"string\" },\n" +
-        "    \"fields\": { \"type\": \"array\", \"items\": { \"type\": \"object\", \"properties\": { \"name\": { \"type\": \"string\" }, \"value\": { \"type\": \"string\" } }, \"required\": [\"name\", \"value\"] } },\n" +
-        "    \"lines\": { \"type\": \"array\", \"items\": { \"type\": \"object\", \"properties\": {\n" +
-        "      \"description\": { \"type\": \"string\" }, \"quantity\": { \"type\": \"string\" }, \"unit_price\": { \"type\": \"string\" }, \"amount\": { \"type\": \"string\" } } } }\n" +
-        "  },\n" +
-        "  \"required\": [\"type\", \"fields\", \"lines\"]\n" +
-        "}";
-
-    /// <summary>Order/invoice/quote data as JSON fields and line items (values copied verbatim).</summary>
-    public static IEnumerable<ChatMessage> CreateStructuredDataPrompt(string emailBody) =>
-        Render("data.extract", ("email_body", AsData(emailBody)));
-
     // ---- One answer on a set of emails (E7: one request, cited and checked) ----
 
     private const string PointSchema =

@@ -827,17 +827,18 @@ try {
     # Actual pane render/export/history and calendar extraction, beyond the former 40/200/10 limits.
     $staticFlags = [Reflection.BindingFlags]'NonPublic,Static'
     $email = New-Object OnlyWorkspace.Outlook.Services.SelectedEmailInfo -Property @{Subject='Synthetic'; ReceivedTime=[DateTime]::Now}
-    $dataJson = @{type='ordine';fields=@(1..41 | ForEach-Object {@{name="field$_";value="value$_"}}) + @(42);lines=@(1..201 | ForEach-Object {@{description="row$_";amount='=UNTRUSTED()'}}) + @($null)} | ConvertTo-Json -Depth 8 -Compress
-    $rendered = Call-Static 'RenderStructuredData' @($dataJson, $email)
-    Assert-Pass ($rendered.Item2.table.fields.Count -eq 41 -and $rendered.Item2.table.lines.Count -eq 201) 'Pane discarded valid table entries'
-    Assert-Pass ($rendered.Item1.Contains('Risultato parziale') -and $rendered.Item1.Contains('2 voci')) 'Pane lost validation diagnostics'
-    Assert-Pass ($rendered.Item2.table.csv.Contains('row201') -and $rendered.Item2.table.tsv.Contains("'=UNTRUSTED()")) 'Pane export lost final row or formula protection'
+    # The list export of Attività e appuntamenti (Estrai dati was removed): every valid entry, diagnostics and formula protection.
+    $listJson = @{items=@(1..201 | ForEach-Object {@{type='task';title="row$_";notes='=UNTRUSTED()'}}) + @(42)} | ConvertTo-Json -Depth 8 -Compress
+    $rendered = Call-Static 'RenderActionItems' @($listJson, $email)
+    Assert-Pass (@($rendered.Item2.items).Count -eq 201) 'Pane discarded valid list entries'
+    Assert-Pass ($rendered.Item1.Contains('Risultato parziale')) 'Pane lost validation diagnostics'
+    Assert-Pass ($rendered.Item2.export.csv.Contains('row201') -and $rendered.Item2.export.tsv.Contains("'=UNTRUSTED()")) 'Pane export lost final row or formula protection'
     $historyText = $type.Assembly.GetType('OnlyWorkspace.Outlook.UI.StructuredEmailReport').GetMethod('HistoryText', [Reflection.BindingFlags]'Public,NonPublic,Static').Invoke($null, @($rendered.Item1, $rendered.Item2.PSObject.BaseObject))
     $config.History.Enabled = $true
     Set-Field '_config' $config
     $conversation = [OnlyWorkspace.Core.Privacy.ConversationPolicy]::Create($llmProfile)
     Set-Field '_currentConversation' $conversation
-    $save = Call 'RecordActionInHistoryAsync' @($llmProfile, 'Estrazione dati: synthetic', $historyText, [Threading.CancellationToken]::None, $null, $null, $null, $null)
+    $save = Call 'RecordActionInHistoryAsync' @($llmProfile, 'Attività e appuntamenti: synthetic', $historyText, [Threading.CancellationToken]::None, $null, $null, $null, $null)
     [void](Wait-PaneTask $save)
     $saved = $storage.LoadConversationAsync($conversation.Id).GetAwaiter().GetResult()
     Assert-Pass (($saved.Messages | Where-Object Role -eq 'assistant' | Select-Object -Last 1).Content.Contains('row201')) 'Saved extraction history lost the final row'
@@ -1362,13 +1363,13 @@ try {
     Set-Field '_dataService' $null
     $beforeSelectionTurn = $type.GetField('_turn',$flags).GetValue($script:coordinator)
     $beforeSelectionMessages = @($pending).Count
-    foreach ($action in @('summary','email_followup','reply','security','action_items','extract_data','custom_reply')) {
+    foreach ($action in @('summary','email_followup','reply','security','action_items','custom_reply')) {
         $document = [System.Text.Json.JsonDocument]::Parse((@{type=$action;instruction='Sintetico'} | ConvertTo-Json -Compress))
         try {$null = Call 'OnMessageReceived' @($document.RootElement)} finally {$document.Dispose()}
     }
     $selectionMessages = @($pending | Select-Object -Skip $beforeSelectionMessages | ForEach-Object {$_ | ConvertFrom-Json})
     Assert-Pass ($beforeSelectionTurn -eq $type.GetField('_turn',$flags).GetValue($script:coordinator)) 'Unavailable selection started an operation'
-    Assert-Pass (@($selectionMessages | Where-Object type -eq 'toast').Count -eq 7) 'Unavailable email action lacked feedback'
+    Assert-Pass (@($selectionMessages | Where-Object type -eq 'toast').Count -eq 6) 'Unavailable email action lacked feedback'
     Assert-Pass (!($selectionMessages | Where-Object {$_.type -eq 'context_update' -and $_.hasEmail})) 'Unavailable email action kept stale context'
     'PASS A212 real coordinator: seven selection-based actions refused without starting a turn'
     $logged = $capturedLog.Lines.ToArray()

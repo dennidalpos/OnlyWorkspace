@@ -53,7 +53,7 @@ public class PromptCatalogTests
     private static readonly string[] Structured =
     {
         "summary", "answer", "chat.general", "reply.accept", "reply.decline", "reply.custom", "reply.refine", "reply.followup",
-        "compose.write", "compose.improve", "compose.translate", "compose.subject", "action.items", "data.extract",
+        "compose.write", "compose.improve", "compose.translate", "compose.subject", "action.items",
         "briefing", "security", "mail.answer", "mail.table", "calendar.scan", "followup.status", "web.search"
     };
 
@@ -70,7 +70,7 @@ public class PromptCatalogTests
     public void EveryTemplate_RendersWithoutUnfilledPlaceholdersOrFragments()
     {
         var rendered = PromptCatalog.RenderAllForTest(AllValues).ToList();
-        Assert.True(rendered.Count == 24, "prompts\\ not copied next to the test assemblies");
+        Assert.True(rendered.Count == 23, "prompts\\ not copied next to the test assemblies");
         foreach (var (id, messages) in rendered)
             foreach (var message in messages)
             {
@@ -104,7 +104,6 @@ public class PromptCatalogTests
             PromptCatalog.CreateAcceptReplyPrompt("Corpo").Last().Content,
             PromptCatalog.CreateDeclineReplyPrompt("Corpo").Last().Content,
             PromptCatalog.CreateCustomReplyPrompt("Corpo", "chiedi lo sconto").Last().Content,
-            PromptCatalog.CreateStructuredDataPrompt("Corpo").Last().Content,
             PromptCatalog.CreateSecurityPrompt(new[] { new OnlyWorkspace.Core.Security.SecuritySource("email", "Email", "Corpo") }, "- controllo").Last().Content
         })
         {
@@ -177,7 +176,7 @@ public class PromptCatalogTests
     [Fact]
     public void FormRules_ReachTheActionsThatReadAttachments()
     {
-        foreach (var id in new[] { "summary", "answer", "data.extract", "action.items", "reply.accept", "mail.answer", "mail.table", "calendar.scan" })
+        foreach (var id in new[] { "summary", "answer", "action.items", "reply.accept", "mail.answer", "mail.table", "calendar.scan" })
             Assert.Contains("Le righe che iniziano con «→»", System(id));
     }
 

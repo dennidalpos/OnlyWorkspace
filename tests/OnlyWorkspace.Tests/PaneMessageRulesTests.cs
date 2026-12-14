@@ -12,7 +12,7 @@ public sealed class PaneMessageRulesTests
     [InlineData("reply", true)]
     [InlineData("security", true)]
     [InlineData("action_items", true)]
-    [InlineData("extract_data", true)]
+    [InlineData("extract_data", false)]
     [InlineData("custom_reply", true)]
     [InlineData("chat", false)]
     [InlineData("briefing", false)]

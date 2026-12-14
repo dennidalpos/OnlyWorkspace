@@ -289,10 +289,28 @@ public static class AnalysisTable
     public static string ToDelimited(IReadOnlyList<string> headers, IEnumerable<string[]> rows, char separator, bool quote)
     {
         var sb = new StringBuilder();
-        // Same cells as ExtractedData: values come from email text, so formulas are neutralized.
-        void Row(IEnumerable<string> cells) => sb.AppendLine(string.Join(separator.ToString(), cells.Select(c => ExtractedData.Cell(c, separator, quote))));
+        void Row(IEnumerable<string> cells) => sb.AppendLine(string.Join(separator.ToString(), cells.Select(c => Cell(c, separator, quote))));
         Row(headers);
         foreach (var row in rows) Row(row);
         return sb.ToString();
+    }
+
+    // A leading + or - is left alone on amounts and phone numbers.
+    private static readonly System.Text.RegularExpressions.Regex SignedNumber = new(@"\A[+\-][\d\s.,'/()%€$£\-]*\z");
+
+    /// <summary>Values come from an untrusted email: Excel runs a cell starting with = @ + - as a formula.</summary>
+    private static string NeutralizeFormula(string v)
+    {
+        if (v.Length == 0) return v;
+        bool formula = v[0] == '=' || v[0] == '@' || ((v[0] == '+' || v[0] == '-') && !SignedNumber.IsMatch(v));
+        return formula ? "'" + v : v;
+    }
+
+    /// <summary>One delimited cell: line breaks flattened, formulas neutralized, RFC 4180 quoting when asked.</summary>
+    internal static string Cell(string value, char separator, bool quote)
+    {
+        var v = NeutralizeFormula((value ?? string.Empty).Replace("\r", " ").Replace("\n", " ").TrimStart());
+        if (!quote) return v.Replace('\t', ' ');
+        return v.IndexOfAny(new[] { separator, '"' }) >= 0 || v.Length != v.Trim().Length ? "\"" + v.Replace("\"", "\"\"") + "\"" : v;
     }
 }

@@ -19,8 +19,8 @@ internal sealed class EmailSource
 }
 
 /// <summary>
-/// What «Attività e appuntamenti» and «Estrazione dati» show after the model answered (#177): the bubble text, the cards or the
-/// table, and the copy/CSV export. No Outlook, no model: the coordinator reads and asks, this only words and shapes the result.
+/// What «Attività e appuntamenti» shows after the model answered (#177): the bubble text, the cards and the copy/CSV
+/// export. No Outlook, no model: the coordinator reads and asks, this only words and shapes the result.
 /// </summary>
 internal static class StructuredEmailReport
 {
@@ -60,28 +60,6 @@ internal static class StructuredEmailReport
         var export = ListExport(new[] { "Tipo", "Titolo", "Quando", "Luogo", "Note" },
             items.Select(i => new[] { i.Kind, i.Title, i.WhenLabel, i.Location, i.Notes }), items.Diagnostics);
         return (sb.ToString(), new { items = payload, export });
-    }
-
-    /// <summary>Order or invoice data as the bubble text and a table the pane can copy (TSV) or save as CSV.</summary>
-    /// <param name="listSeparator">The locale's list separator; null reads the current culture.</param>
-    public static (string Text, object? Extra) StructuredData(string json, string? listSeparator = null)
-    {
-        var data = StructuredDataParser.Parse(json);
-        if (data.IsEmpty) return ((data.Diagnostics.IsPartial ? data.Diagnostics.Describe() + "\n" : "") + "Nessun dato commerciale strutturato valido individuato nell'email.", null);
-
-        var text = $"Dati estratti ({data.DocumentType}): {data.Fields.Count} campi" + (data.Lines.Count > 0 ? $", {data.Lines.Count} righe" : "") +
-                   ". Verifica i valori con l'email originale prima di usarli.";
-        if (data.Diagnostics.IsPartial) text = data.Diagnostics.Describe() + "\n" + text;
-        var table = new
-        {
-            documentType = data.DocumentType,
-            fields = data.Fields.Select(f => new[] { f.Key, f.Value }).ToList(),
-            lineHeaders = ExtractedData.LineHeaders,
-            lines = data.Lines,
-            tsv = data.ToTsv(),
-            csv = data.ToCsv(Separator(listSeparator))
-        };
-        return (text, new { table });
     }
 
     /// <summary>Keep every extracted row in history too, with a fence email data cannot terminate.</summary>

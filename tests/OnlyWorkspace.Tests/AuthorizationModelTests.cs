@@ -39,7 +39,7 @@ public sealed class AuthorizationModelTests
         Assert.Null(WebSearchAction.Of("summary"));
         Assert.DoesNotContain("summary", ids);
         foreach (var type in new[] { "chat", "reply", "custom_reply", "refine_reply", "email_followup", "followup_draft",
-                     "security", "action_items", "extract_data", "briefing", "mail_analysis", "analysis_question" })
+                     "security", "action_items", "briefing", "mail_analysis", "analysis_question" })
             Assert.Contains(WebSearchAction.Of(type)!, ids);
     }
 

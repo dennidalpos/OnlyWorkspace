@@ -56,7 +56,7 @@ assert.equal(sent[0].useWebSearch, undefined);
 assert.doesNotMatch(html, /useWebSearch|confirm_external/);
 
 const nodes = new Map();
-for (const id of ['btnChatPage', 'btnSearchPage', 'btnHistory', 'btnInfo']) nodes.set(id, { setAttribute(k, v) { this[k] = v; }, scrollIntoView() {} });
+for (const id of ['btnChatPage', 'btnSearchPage', 'btnHistory', 'btnInfo', 'btnState', 'btnHelp']) nodes.set(id, { setAttribute(k, v) { this[k] = v; }, scrollIntoView() {} });
 ctx.$ = id => nodes.get(id);
 ctx.document.body = { dataset: {} };
 new vm.Script(section('  var drawerToggles =', '  function openDrawerId()')).runInContext(ctx);
@@ -67,6 +67,19 @@ ctx.showPage('analysisDrawer');
 assert.equal(nodes.get('btnSearchPage')['aria-current'], 'page');
 ctx.showPage('chat');
 assert.equal(nodes.get('btnHistory')['aria-current'], 'false');
+// Stato and Guida are highlighted while their panel is in front, and no screen tab is.
+ctx.showPage('helpDrawer');
+assert.equal(nodes.get('btnHelp')['aria-expanded'], 'true');
+assert.equal(nodes.get('btnState')['aria-expanded'], 'false');
+assert.equal(nodes.get('btnChatPage')['aria-current'], 'false');
+ctx.showPage('infoDrawer');
+assert.equal(nodes.get('btnState')['aria-expanded'], 'true');
+assert.equal(nodes.get('btnHelp')['aria-expanded'], 'false');
+ctx.showPage('chat');
+assert.equal(nodes.get('btnState')['aria-expanded'], 'false');
+assert.equal(nodes.get('btnChatPage')['aria-current'], 'page');
+assert.match(html, /\.primary-nav button\[aria-current='page'\] \{[^}]*font-weight: 600;[^}]*inset 0 -3px 0 var\(--accent\)/);
+assert.match(html, /\.icon-btn\[aria-expanded='true'\], \.indicator\[aria-expanded='true'\] \{[^}]*inset 0 -3px 0 var\(--accent\)/);
 
 // The model, the server and the area reach the status dot's tooltip; «web» shows when some actions search the web.
 const badgeNodes = { webFlag: { hidden: true, title: '', setAttribute(k, v) { this[k] = v; } } };

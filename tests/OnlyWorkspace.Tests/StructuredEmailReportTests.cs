@@ -17,9 +17,6 @@ public sealed class StructuredEmailReportTests
 
     private static object? Get(object source, string name) => source.GetType().GetProperty(name)!.GetValue(source);
 
-    private const string DataJson = "{\"type\":\"Fattura\",\"fields\":[{\"name\":\"Numero\",\"value\":\"FT 1\"}]," +
-                                    "\"lines\":[{\"description\":\"Cavo\",\"quantity\":3,\"unit_price\":\"4,50\",\"amount\":\"13,50\"}]}";
-
     [Fact]
     public void ActionItems_WithNoItems_SaysSoAndOffersNoCards()
     {
@@ -71,37 +68,6 @@ public sealed class StructuredEmailReportTests
         var export = Get(extra!, "export")!;
         Assert.Contains("Tipo\tTitolo\tQuando\tLuogo\tNote", (string)Get(export, "tsv")!, StringComparison.Ordinal);
         Assert.Contains("task\tA\t", (string)Get(export, "tsv")!, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void StructuredData_Valid_CountsFieldsAndLinesAndBuildsTheTable()
-    {
-        var (text, extra) = StructuredEmailReport.StructuredData(DataJson, ";");
-
-        Assert.Equal("Dati estratti (fattura): 1 campi, 1 righe. Verifica i valori con l'email originale prima di usarli.", text);
-        var table = Get(extra!, "table")!;
-        Assert.Equal("fattura", Get(table, "documentType"));
-        Assert.Contains("Numero\tFT 1", (string)Get(table, "tsv")!, StringComparison.Ordinal);
-        Assert.Contains("Cavo;3;4,50;13,50", (string)Get(table, "csv")!, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void StructuredData_CsvUsesACommaUnlessTheLocaleSeparatorIsASemicolon()
-    {
-        var (_, comma) = StructuredEmailReport.StructuredData(DataJson, ",");
-        var (_, other) = StructuredEmailReport.StructuredData(DataJson, "|");
-
-        Assert.Contains("Numero,FT 1", (string)Get(Get(comma!, "table")!, "csv")!, StringComparison.Ordinal);
-        Assert.Contains("Numero,FT 1", (string)Get(Get(other!, "table")!, "csv")!, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void StructuredData_WithoutUsableData_SaysSoAndHasNoTable()
-    {
-        var (text, extra) = StructuredEmailReport.StructuredData("{\"type\":\"altro\",\"fields\":[],\"lines\":[]}");
-
-        Assert.Equal("Nessun dato commerciale strutturato valido individuato nell'email.", text);
-        Assert.Null(extra);
     }
 
     [Fact]

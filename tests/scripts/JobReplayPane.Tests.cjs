@@ -32,7 +32,7 @@ ctx.onHostMessage({ type: 'stream_chunk', chunk: ' e seguito' });
 assert.equal(state.current.text, 'Originale intero e seguito');
 assert.equal(turns.length, 2);
 // An intentional new action still supersedes its predecessor.
-ctx.onHostMessage({ type: 'stream_start', turnId: '1:8', action: 'Estrai dati' });
+ctx.onHostMessage({ type: 'stream_start', turnId: '1:8', action: 'Attività e appuntamenti' });
 assert.equal(turns[1].cancelled, true);
 assert.equal(turns.length, 3);
 

@@ -359,8 +359,6 @@ public class OnlyWorkspaceAddin : IDTExtensibility2, IRibbonExtensibility, ICust
 
     public void OnActionItemsClicked(IRibbonControl control) => RunEmailAction(control, e => _ = e.Coordinator.ExecuteActionItemsAsync());
 
-    public void OnExtractDataClicked(IRibbonControl control) => RunEmailAction(control, e => _ = e.Coordinator.ExecuteDataExtractionAsync());
-
     public void OnBriefingClicked(IRibbonControl control) => Run(control, e => _ = e.Coordinator.ExecuteBriefingAsync());
 
     public void OnAnalysisPresetClicked(IRibbonControl control) => Run(control, (e, toggle) => e.Coordinator.ShowAnalysisDrawer(control.Tag ?? "summary", toggle));

@@ -147,11 +147,12 @@
   /* Vertical padding keeps the focus ring inside the scrolling box, which would clip it. */
   .primary-nav { flex: 1 1 0; min-width: 0; display: flex; gap: 1px; padding: 3px 2px; overflow-x: auto; scrollbar-width: none; }
   .primary-nav button { flex: 1; min-width: 0; min-height: 30px; display: flex; gap: 4px; justify-content: center; align-items: center; border: 0; border-radius: var(--radius); background: transparent; color: var(--text-2); font-size: var(--text-size-12); }
-  .primary-nav button[aria-current='page'] { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+  /* The screen in front is unmistakable: tinted, bold, a thick underline; Stato and Guida too while their panel is open. */
+  .primary-nav button[aria-current='page'] { color: var(--accent); background: var(--accent-soft); font-weight: 600; box-shadow: inset 0 -3px 0 var(--accent); }
   .primary-nav button:hover { background: var(--surface-2); }
   .topbar { flex-wrap: wrap; align-content: center; row-gap: 2px; }
-  .section-nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--border); }
-  .section-nav .btn[aria-current='page'] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  /* Briefing is an action, not a tab: a button with its icon above the search form. */
+  .drawer-quick { display: flex; padding: 6px 12px; border-bottom: 1px solid var(--border); }
   #btnClearChat { color: var(--accent); background: var(--surface-2); }
   #btnClearChat:disabled { color: var(--text-2); background: transparent; }
 
@@ -166,7 +167,7 @@
     background: transparent; color: var(--text-2);
   }
   .icon-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
-  .icon-btn[aria-expanded='true'] { background: var(--accent-soft); color: var(--accent); }
+  .icon-btn[aria-expanded='true'], .indicator[aria-expanded='true'] { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
 
   /* ---------- Cloud marker ---------- */
   /* Yellow cloud = data leaves the local network for a cloud model (active profile, confirmation, answer). */
@@ -676,7 +677,8 @@
     :focus-visible { outline: 2px solid Highlight !important; outline-offset: 1px; }
     /* The current section loses its tint and underline: a Highlight frame marks it. */
     .primary-nav button[aria-current='page'] { border: 2px solid Highlight; color: Highlight; }
-    .section-nav [aria-current='page'], .chip[aria-checked='true'] { border: 2px solid Highlight; text-decoration: underline; }
+    .icon-btn[aria-expanded='true'], .indicator[aria-expanded='true'] { border: 2px solid Highlight; color: Highlight; }
+    .chip[aria-checked='true'] { border: 2px solid Highlight; text-decoration: underline; }
     svg.i { fill: currentColor; }
     .data-table th, .data-table td { border-color: CanvasText; }
     .ind-badge, [data-light] > .ind-badge { forced-color-adjust: none; background: Canvas; color: CanvasText; border-color: CanvasText; }
@@ -713,8 +715,7 @@
     .primary-nav { display: flex; }
     .primary-nav button { min-height: 26px; }
     .drawer-header { padding-top: 2px; padding-bottom: 2px; }
-    .section-nav { display: grid; grid-template-columns: 1fr 1fr; padding: 2px 8px; gap: 4px; }
-    .section-nav .btn { min-width: 0; min-height: 24px; padding: 2px 4px; white-space: normal; font-size: var(--text-size-11); line-height: 1.25; }
+    .drawer-quick { padding: 2px 8px; }
     body { overflow-y: auto; }
     /* The drawers are fixed under the bar: the bar stays with them while the page scrolls. */
     .topbar { position: sticky; top: 0; z-index: 56; }
@@ -832,9 +833,9 @@
       <button id="btnHistory" type="button" aria-controls="historyDrawer" aria-label="Storico" title="Storico: conversazioni salvate, da riprendere"><svg class="i" aria-hidden="true"><use href="#i-history"/></svg><span>Storico</span></button>
     </nav>
     <div class="topbar-spacer"></div>
-    <button id="btnState" class="indicator" type="button" aria-controls="infoDrawer" data-light="Off" title="Archivio: non disponibile&#10;IA: non verificato" aria-label="Stato: Archivio: non disponibile. IA: non verificato"><span class="ind-badge" aria-hidden="true"></span><span id="stateWord" class="ind-word" aria-hidden="true" hidden></span></button>
+    <button id="btnState" class="indicator" type="button" aria-controls="infoDrawer" aria-expanded="false" data-light="Off" title="Archivio: non disponibile&#10;IA: non verificato" aria-label="Stato: Archivio: non disponibile. IA: non verificato"><span class="ind-badge" aria-hidden="true"></span><span id="stateWord" class="ind-word" aria-hidden="true" hidden></span></button>
     <span id="webFlag" class="web-flag" role="img" hidden><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg></span>
-    <button id="btnHelp" class="icon-btn" type="button" aria-controls="helpDrawer" title="Guida" aria-label="Guida"><svg class="i"><use href="#i-help"/></svg></button>
+    <button id="btnHelp" class="icon-btn" type="button" aria-controls="helpDrawer" aria-expanded="false" title="Guida" aria-label="Guida"><svg class="i"><use href="#i-help"/></svg></button>
   </header>
 
   <p id="emailSelectionHint" class="email-selection-hint" role="status">Seleziona o apri un'email per le azioni dedicate.</p>
@@ -863,17 +864,11 @@
         </button>
       </div>
       <div id="emailMenu" class="menu" role="menu" aria-label="Altre operazioni sull'email" hidden>
-        <button id="btnFlow" class="menu-item" role="menuitem" type="button" title="Tutte le email collegate, in ordine di tempo, con le ramificazioni">
-          <svg class="i"><use href="#i-flow"/></svg><span class="menu-item-title">Ricostruisci la pratica</span>
-        </button>
         <button class="menu-item" role="menuitem" type="button" data-tool="security" data-needs-email title="Controlli locali e analisi IA secondo il profilo attivo (Alt+V)">
           <svg class="i"><use href="#i-shield"/></svg><span class="menu-item-title">Verifica sicurezza</span>
         </button>
         <button class="menu-item" role="menuitem" type="button" data-tool="action_items" data-needs-email title="Propone attività e appuntamenti come bozze Outlook da confermare">
           <svg class="i"><use href="#i-calendar"/></svg><span class="menu-item-title">Attività e appuntamenti</span>
-        </button>
-        <button class="menu-item" role="menuitem" type="button" data-tool="extract_data" data-needs-email title="Ordini, fatture, importi e scadenze in tabella copiabile o CSV">
-          <svg class="i"><use href="#i-insert"/></svg><span class="menu-item-title">Estrai dati</span>
         </button>
       </div>
     </nav>
@@ -974,7 +969,7 @@
       <h2 id="analysisTitle" tabindex="-1">Posta</h2>
       <button class="icon-btn" type="button" data-close-drawer title="Chiudi (Esc)" aria-label="Chiudi"><svg class="i"><use href="#i-dismiss"/></svg></button>
     </div>
-    <nav class="section-nav" aria-label="Azioni di Posta"><span class="btn btn-sm" aria-current="page">Cerca e analizza</span><button id="btnBriefing" class="btn btn-sm" type="button" title="Agenda di oggi e triage delle email non lette">Briefing di oggi</button></nav>
+    <div class="drawer-quick"><button id="btnBriefing" class="btn btn-sm" type="button" title="Agenda di oggi e triage delle email non lette"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg>Briefing di oggi</button></div>
     <div class="drawer-body">
       <div class="drawer-section-title">Cosa cercare</div>
       <div id="anPresets" class="chips" role="radiogroup" aria-label="Tipo di ricerca">
@@ -1149,7 +1144,7 @@
         <li><b>Sintesi</b>: i punti principali dell'email e della conversazione, con gli allegati leggibili.</li>
         <li><b>Rispondi</b>: una bozza che accetta, rifiuta con un'alternativa o segue la tua descrizione. «Inserisci bozza» la apre in Outlook; «Modifica» la rielabora.</li>
         <li><b>Follow-up</b>: a che punto è la questione e cosa resta da fare, leggendo fino a 12 email precedenti (senza allegati); dichiara quelle non disponibili.</li>
-        <li><b>⋯</b>: Ricostruisci la pratica, Verifica sicurezza, Attività e appuntamenti, Estrai dati.</li>
+        <li><b>⋯</b>: Verifica sicurezza, Attività e appuntamenti. Ricostruisci la pratica e Tabella dati sono in <b>Posta</b>.</li>
       </ul>
       <div class="drawer-section-title">Mentre scrivi un'email</div>
       <ul class="help-list">
@@ -1341,7 +1336,7 @@
 
       var m;
       if (/^\s*$/.test(line)) { flushPara(); flushList(); continue; }
-      // Web search text and some answers carry Markdown tables: shown like the Estrai dati grid, scrolling sideways.
+      // Web search text and some answers carry Markdown tables: shown like the data tables, scrolling sideways.
       if (line.indexOf('|') >= 0 && i + 1 < lines.length && tableSeparator.test(lines[i + 1])) {
         flushPara(); flushList();
         var head = tableCells(line);
@@ -1429,7 +1424,6 @@
     var hasActionEmail = state.hasEmail && !state.compose;
     var emailActionsEnabled = !state.busy && state.configOk && hasActionEmail;
     $('btnSummary').disabled = !emailActionsEnabled;
-    $('btnFlow').disabled = !hasActionEmail || state.busy;
     $('btnFollowUp').disabled = !emailActionsEnabled;
     $('btnReplyMenu').disabled = !emailActionsEnabled;
     $('btnEmailMenu').disabled = !hasActionEmail || state.busy;
@@ -2408,7 +2402,6 @@
   }
 
   $('btnSummary').addEventListener('click', function () { post({ type: 'summary' }); });
-  $('btnFlow').addEventListener('click', function () { closeMenus(); openFlow(0, '', ''); });
   // Writing on the email being written: Scrivi asks in the composer, the others work on its text at once.
   $('btnWrite').addEventListener('click', function () { focusComposer('chat', ''); });
   $('btnSubject').addEventListener('click', function () { post({ type: 'compose_subject' }); });
@@ -2423,7 +2416,7 @@
   $('btnFollowUp').addEventListener('click', function () { post({ type: 'email_followup' }); });
   function runTool(kind) {
     closeMenus();
-    if (kind !== 'security' && kind !== 'action_items' && kind !== 'extract_data') hideEmailContext();
+    if (kind !== 'security' && kind !== 'action_items') hideEmailContext();
     post({ type: kind });
   }
 
@@ -2795,12 +2788,15 @@
   // Drawer → button that gets the focus back (and aria-expanded when it is a toggle).
   var drawerToggles = { historyDrawer: 'btnHistory', infoDrawer: 'btnState', analysisDrawer: 'btnSearchPage', helpDrawer: 'btnHelp' };
   var navButtons = { chat: 'btnChatPage', analysisDrawer: 'btnSearchPage', historyDrawer: 'btnHistory' };
+  // Stato and Guida are panels too: their button stays highlighted while the panel is in front.
+  var panelButtons = { infoDrawer: 'btnState', helpDrawer: 'btnHelp' };
   var historyPageVersion = 0;
   function showPage(id) {
     if (document.body.dataset.page !== id) historyPageVersion++;
     document.body.dataset.page = id;
     var selected = navButtons[id];
     ['btnChatPage', 'btnSearchPage', 'btnHistory'].forEach(function (button) { $(button).setAttribute('aria-current', button === selected ? 'page' : 'false'); });
+    Object.keys(panelButtons).forEach(function (panel) { $(panelButtons[panel]).setAttribute('aria-expanded', panel === id ? 'true' : 'false'); });
   }
   function openDrawerId() {
     return Object.keys(drawerToggles).filter(function (id) { return !$(id).hidden; })[0] || null;

@@ -47,7 +47,7 @@ $addin.GetType().GetMethod('InvalidateClearChat',$flags).Invoke($addin,@())
 if ($ribbon.Calls -ne 1 -or $ribbon.Last -ne 'btnNewChat') { throw 'Ribbon: enabled-state invalidation failed or duplicated.' }
 if ($addin.GetCanClearChat($null)) { throw 'Ribbon: clear chat enabled with no pane.' }
 if ($addin.GetCanActOnEmail($null) -or !$addin.GetNeedsEmailSelection($null)) { throw 'Ribbon: email actions exposed without an Outlook context.' }
-foreach ($callback in 'OnSummaryClicked','OnReplyAcceptClicked','OnReplyDeclineClicked','OnReplyCustomClicked','OnSecurityClicked','OnActionItemsClicked','OnExtractDataClicked') {
+foreach ($callback in 'OnSummaryClicked','OnReplyAcceptClicked','OnReplyDeclineClicked','OnReplyCustomClicked','OnSecurityClicked','OnActionItemsClicked') {
     $addin.$callback($null)
 }
 if ($null -ne $addin.GetType().GetField('_paneManager',$flags).GetValue($addin)) { throw 'Ribbon: unavailable email action created a pane.' }

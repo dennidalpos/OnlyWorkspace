@@ -18,7 +18,6 @@ The Home/OnlyWorkspace ribbons expose pane actions. The right-click menu uses th
 | **Rispondi / Bozza risposta…** | Accept, decline with alternative or give an instruction. Review the draft before inserting at the cursor or opening reply/reply-all. |
 | **Follow-up** | Conversation plus up to 12 matching earlier originals. Missing originals are counted, never replaced with previews. Earlier messages' attachments are excluded. |
 | **Attività e appuntamenti** | Local facts at Minimal or permitted acquired text at other levels. Review proposals before saving or choosing **Aggiungi a Outlook**. |
-| **Estrai dati** | Copy table/fields or **Salva CSV in Download**. Invalid entries are reported as a partial result; no fixed local 40-field/200-row/10-task cutoff. |
 | **Verifica sicurezza** | Local sender/header/link/attachment-format/macro/static-script checks and separately attributed Defender results, with cited AI observations when permitted. |
 
 Security distinguishes no anomaly detected, review needed, suspicious and unverifiable. It does not execute scripts, cryptographically validate header signatures, certify authenticity or replace antivirus. Failed/missing scans are not clean results. Local findings remain available without AI or if final history persistence fails.
@@ -31,7 +30,7 @@ During composition, **Scrivi** uses request, subject, To/Cc names, draft and quo
 
 Generic chat does not automatically include a selected message: refer to it explicitly. Local intent rules recognize mail, calendar, contacts, writing and general questions. Recognized sender/period/document reference/amount/deadline filters narrow archive search; ambiguous values stay unresolved. PEC mentions do not imply a reliable mailbox filter; select the mailbox explicitly in **Cerca e analizza**.
 
-In **Posta → Cerca e analizza**, choose summary, open points, custom analysis, table, appointments/deadlines, case reconstruction or unanswered mail. Scope can be accounts/mailboxes, chosen folders, whole archive, selected-message folder or conversation. Conversation/folder requires a reading selection; whole-mailbox scope excludes Deleted Items, Junk, Drafts and Outbox. Choose sender/recipient role explicitly. Outside archive search, comma/semicolon values are alternatives and * / ? are wildcards.
+In **Posta**, **Briefing di oggi** is an action button above the search form. In **Posta → Cerca e analizza**, choose summary, open points, custom analysis, table, appointments/deadlines, case reconstruction or unanswered mail. Scope can be accounts/mailboxes, chosen folders, whole archive, selected-message folder or conversation. Conversation/folder requires a reading selection; whole-mailbox scope excludes Deleted Items, Junk, Drafts and Outbox. Choose sender/recipient role explicitly. Outside archive search, comma/semicolon values are alternatives and * / ? are wildcards.
 
 Search traverses scope; analysis reads the newest configured maximum (default 300) and reports additional matches. The local result list appears before AI output. Unread attachments and coverage remain visible. **Email senza risposta** searches Sent Items locally with followUpDays (default 5, range 1–30), then offers a reminder draft.
 

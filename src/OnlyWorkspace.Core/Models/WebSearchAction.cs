@@ -13,7 +13,6 @@ public static class WebSearchAction
     public const string FollowUp = "followup";
     public const string Security = "security";
     public const string Actions = "actions";
-    public const string Extract = "extract";
     public const string Briefing = "briefing";
     public const string Analysis = "analysis";
 
@@ -24,7 +23,6 @@ public static class WebSearchAction
         new KeyValuePair<string, string>(FollowUp, "Follow-up"),
         new KeyValuePair<string, string>(Security, "Verifica sicurezza"),
         new KeyValuePair<string, string>(Actions, "Attività e scadenze"),
-        new KeyValuePair<string, string>(Extract, "Estrai dati"),
         new KeyValuePair<string, string>(Briefing, "Briefing"),
         new KeyValuePair<string, string>(Analysis, "Analisi della posta")
     };
@@ -40,7 +38,6 @@ public static class WebSearchAction
         "email_followup" or "followup_draft" => FollowUp,
         "security" => Security,
         "action_items" => Actions,
-        "extract_data" => Extract,
         "briefing" => Briefing,
         "mail_analysis" or "analysis_question" => Analysis,
         _ => null
