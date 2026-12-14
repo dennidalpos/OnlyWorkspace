@@ -20,7 +20,10 @@ Set-OnlyWorkspaceVerificationEnvironment -RepositoryRoot $repoRoot
 if (!$Dir) { $Dir = Get-OnlyWorkspaceOutputDirectory -RepositoryRoot $repoRoot }
 "Host: CLR $([Environment]::Version), 64 bit: $([Environment]::Is64BitProcess) - $Dir"
 
-[void][Reflection.Assembly]::LoadFrom("$Dir\OnlyWorkspace.Outlook.dll")
+$outlookAssembly = [Reflection.Assembly]::LoadFrom("$Dir\OnlyWorkspace.Outlook.dll")
+# English pane text: in the add-in itself, not in an en\ satellite assembly the installer does not ship.
+if ($outlookAssembly.GetManifestResourceNames() -notcontains 'OnlyWorkspace.Outlook.UI.TaskPane.en.json') { throw 'Pane: TaskPane.en.json is not embedded in OnlyWorkspace.Outlook.dll.' }
+if (Test-Path -LiteralPath "$Dir\en\OnlyWorkspace.Outlook.resources.dll") { throw 'Pane: unexpected en\OnlyWorkspace.Outlook.resources.dll satellite assembly.' }
 $addin = New-Object OnlyWorkspace.Outlook.OnlyWorkspaceAddin   # il costruttore statico registra AssemblyResolve
 
 # Ribbon: Office chiama i callback per nome e ignora in silenzio quelli mancanti e l'XML non valido.

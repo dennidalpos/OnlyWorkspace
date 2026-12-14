@@ -26,7 +26,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="UI\TaskPane.html" LogicalName="OnlyWorkspace.Outlook.UI.TaskPane.html" />
-    <EmbeddedResource Include="UI\TaskPane.en.json" LogicalName="OnlyWorkspace.Outlook.UI.TaskPane.en.json" />
+    <!-- WithCulture=false: the .en. in the name would otherwise move it to an en\ satellite assembly. -->
+    <EmbeddedResource Include="UI\TaskPane.en.json" LogicalName="OnlyWorkspace.Outlook.UI.TaskPane.en.json" WithCulture="false" />
     <EmbeddedResource Include="UI\ribbon-icon-16.png" LogicalName="OnlyWorkspace.Outlook.UI.ribbon-icon-16.png" />
     <EmbeddedResource Include="UI\ribbon-icon-32.png" LogicalName="OnlyWorkspace.Outlook.UI.ribbon-icon-32.png" />
     <!-- PromptCatalog loads prompts\ next to OnlyWorkspace.Core.dll: the build output has the installed layout. -->
