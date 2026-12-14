@@ -1,10 +1,11 @@
-"""Generate social cards: 01-04 use installed captures dated 2026-11-15; 05-07 are illustrations.
+"""Generate social cards: 01-03 use installed captures dated 2026-11-15; 04 uses the pane rendered with synthetic data
+(assets/screenshots/it, 2026-12-15), not an installed build; 05-07 are illustrations.
 
 Produces a unified, single-format set of PNG visual cards directly in assets/social/:
 - 01-copertina.png
 - 02-sintesi-email.png
 - 03-verifica-sicurezza.png
-- 04-estrai-dati.png
+- 04-tabella-dati.png
 - 05-bozze-scrittura.png
 - 06-ricostruisci-flusso.png
 - 07-privacy-sovranita.png
@@ -223,11 +224,11 @@ SLIDES_DATA = [
         "sicurezza"
     ),
     (
-        "04-estrai-dati.png",
+        "04-tabella-dati.png",
         "DATI & TABELLE",
-        "DA DOCUMENTI A EXCEL IN UN CLIC",
-        "Preventivi e ordini\nsubito in tabella.",
-        "Basta trascrivere numeri a mano. L'app isola articoli, codici, quantità e importi da email o preventivi e li organizza in una tabella pronta da copiare o salvare in CSV.",
+        "DA PIÙ EMAIL A EXCEL IN UN CLIC",
+        "Ordini, fatture e preventivi\nin un'unica tabella.",
+        "Basta trascrivere numeri a mano. Tabella dati raccoglie da più email controparte, date, importi e riferimenti, con il rimando all'email di origine: righe da copiare in Excel o salvare in CSV.",
         "dati"
     ),
     (
@@ -331,9 +332,10 @@ def render_slide(slide_index: int, icon_im: Image.Image) -> Image.Image:
         draw_pill(draw, margin_x + 22, badge_y, "Allerta immediata: link ingannevoli e domini sospetti segnalati", F_TITLE(16), bg="#3B1C1D", border="#FF7B72", fg="#FFDFDD")
         
     elif kind == "dati":
-        raw = Image.open(SCREENSHOTS / "03-estrai-dati-20261115.png")
-        cropped = raw.crop((730, 160, 1920, 1028))
-        draw_mockup_window(base, margin_x, mock_top, content_w, mock_h, cropped, "Estrazione tabella dati · Ordine AUR-2026-118", draw)
+        # Pane rendered with synthetic messages, not an installed build: see assets/social_copy.md.
+        raw = Image.open(ASSETS / "screenshots" / "it" / "03-tabella-dati.png")
+        cropped = raw.crop((18, 530, 642, 1080))
+        draw_mockup_window(base, margin_x, mock_top, content_w, mock_h, cropped, "Posta · Cerca e analizza · Tabella dati", draw)
         
         badge_y = mock_bottom - 64
         draw_pill(draw, margin_x + 22, badge_y, "Esporta in CSV o incolla in Excel con un clic", F_TITLE(16), bg="#0A2C3D", border="#65B2FF", fg="#E1F0FF")
@@ -446,7 +448,9 @@ def render_slide(slide_index: int, icon_im: Image.Image) -> Image.Image:
         
         base.alpha_composite(card, (margin_x, mock_top))
 
-    provenance = "Da catture installate · 15/11/2026 · Dati sintetici" if slide_index <= 4 else "Illustrazione delle funzioni · Non è una schermata dell'app"
+    provenance = ("Da catture installate · 15/11/2026 · Dati sintetici" if slide_index <= 3
+                  else "Riquadro con messaggi sintetici · 15/12/2026 · Non è una build installata" if slide_index == 4
+                  else "Illustrazione delle funzioni · Non è una schermata dell'app")
     draw.text((margin_x, mock_bottom + 16), provenance, font=F_REGULAR(17), fill=TEXT_MUTED)
     page_str = f"0{slide_index} / 07"
     draw_footer(draw, margin_x, footer_y, content_w, page_str)

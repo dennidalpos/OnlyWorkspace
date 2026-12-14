@@ -2,6 +2,8 @@
 
 ## Installation and update
 
+Before updating, read the [changelog](../CHANGELOG.md): it lists what changes for administrators, such as a data authorization to confirm again.
+
 The managed COM add-in supports classic Outlook 2016+ x86/x64 on Windows x64 with .NET Framework 4.8 and WebView2 Evergreen. New Outlook is unsupported. Close Outlook before setup. Setup elevates, validates configuration, installs the public certificate in TrustedPublisher only (an earlier Root entry is removed), registers both RegAsm variants and sets Addins/OnlyWorkspace.Addin LoadBehavior=3. Trusting the public certificate does not extend to any other certificate.
 
 Missing WebView2 is downloaded only after verifying its Microsoft signature and its registration is checked again. Configuration is validated before the program files are deployed. Certificate or RegAsm failures stop setup with code 2 and leave the registered uninstaller available.

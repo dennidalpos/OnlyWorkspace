@@ -242,7 +242,7 @@ def bullets(x, y, items, size=24, gap=50, color=MINT):
 DECK = [
     ("hero", None, None, None, None),
     ("text", "Il problema", "Il contesto è sparso.", "Una decisione in una risposta. Una scadenza nell'allegato.", (["Un punto aperto in una conversazione precedente.", "Una richiesta che attende risposta da giorni.", "Un mittente che sembra noto, ma non lo è."], ["OnlyWorkspace porta", "gli strumenti IA nel", "riquadro di Outlook", "classico, accanto", "all'email aperta."])),
-    ("panel", "Questa email", "Dal messaggio ai punti chiave.", "Sintesi, Verifica sicurezza, Bozza risposta, Attività e appuntamenti, Estrai dati.", 2),
+    ("panel", "Questa email", "Dal messaggio ai punti chiave.", "Sintesi, Verifica sicurezza, Bozza risposta, Attività e appuntamenti.", 2),
     ("text", "Cerca e analizza", "Ritrova il filo nella corrispondenza.", "Ambiti: conversazione, cartella, cassette aperte, cartelle scelte o tutto l'archivio.", (["Riepilogo e punti aperti", "Tabella dati e CSV", "Appuntamenti e scadenze", "Email senza risposta"], ["Filtri per persona, oggetto,", "testo e periodo.", "Risultati con riferimenti", "alle email lette."])),
     ("panel", "Ricostruisci flusso", "Richiesta, decisione, prossimo passo.", "Copie collegate da Message-ID, In-Reply-To e conversazione Outlook.", 3),
     ("panel", "Verifica sicurezza", "Controlla prima di rispondere.", "Segnali locali subito; la spiegazione IA non abbassa il rischio tecnico.", 7),
@@ -251,7 +251,7 @@ DECK = [
     ("panel", "Briefing e follow-up", "La giornata e i seguiti.", "Agenda di oggi, triage dei non letti, precedenti di una conversazione.", 9),
     ("shot", "Build installata", "Sintesi dell'email selezionata.", None, "screenshots/installed/01-sintesi-20261115.png"),
     ("shot", "Build installata", "Verifica sicurezza: segnali e giudizio.", None, "screenshots/installed/02-verifica-sicurezza-20261115.png"),
-    ("shot", "Build installata", "Estrai dati: tabella copiabile e CSV.", None, "screenshots/installed/03-estrai-dati-20261115.png"),
+    ("shot", "Riquadro, dati sintetici", "Tabella dati: righe copiabili e CSV.", None, "screenshots/it/03-tabella-dati.png"),
     ("image", "Architettura", "Confini chiari tra processi e dati.", "Outlook sul thread UI, allegati in un processo separato, archivio cifrato nella tray.", "architecture/system.png"),
     ("text", "Scrittura e privacy", "Scrivi, verifica, decidi tu.", "Scrivi, Migliora, Traduci e Oggetto lavorano sulla bozza aperta.", (["Inserisci o sostituisci la selezione", "Le bozze non vengono mai inviate dall'add-in", "Informativa prima dell'uscita dei dati", "Allegati al cloud solo se il profilo lo consente"], ["Informativa accettata dal", "responsabile per le destinazioni.", "Archivio locale cifrato.", "Nessun fallback al cloud."])),
     ("text", "Stato", "Qualifica interna in corso.", "Le prove su dati sintetici non sostituiscono la qualifica su cassette reali.", (["Outlook classico 2016 e successivi", "Windows, Outlook a 32 o 64 bit", ".NET Framework 4.8 e WebView2 Evergreen", "Le risposte IA richiedono verifica"], ["Nessun connettore", "Graph, IMAP o OAuth:", "solo la posta già", "aperta in Outlook."])),
@@ -271,7 +271,9 @@ def deck():
             content = brand(60, 30) + text(1220, 66, f"{n:02d} / {pages:02d}", 20, MINT, anchor="end")
             content += text(60, 122, title, 34, weight=600) + text(1220, 122, eyebrow.upper(), 17, MINT, 600, anchor="end", spacing=3)
             content += image(60, 142, 1160, 530, OUT / body, *Image.open(OUT / body).size)
-            content += text(60, 700, "Build installata su Outlook classico · Cassetta dimostrativa con dati sintetici · Profilo cloud configurato", 17, MUTED)
+            caption = ("Build installata su Outlook classico · Cassetta dimostrativa con dati sintetici · Profilo cloud configurato" if eyebrow == "Build installata"
+                       else "Solo il riquadro, non una build installata · Messaggi sintetici con indirizzi .example")
+            content += text(60, 700, caption, 17, MUTED)
         else:
             content = brand(60, 40) + text(1220, 76, f"{n:02d} / {pages:02d}", 20, MINT, anchor="end")
             content += text(60, 146, eyebrow.upper(), 17, MINT, 600, spacing=3)
@@ -293,8 +295,8 @@ def one_pager():
     content += text(80, 230, "La tua posta.", 72, weight=600) + text(80, 316, "Un contesto chiaro.", 72, weight=600)
     content += lines(84, 390, ["Add-in per Outlook classico su Windows: sintesi, ricerca, verifica", "e bozze da controllare, con modelli locali o cloud configurati."], 27, gap=40, fill=MUTED)
     blocks = [
-        (80, 500, "Email e scrittura", ["Sintesi e verifica sicurezza", "Scrivi, Migliora, Traduci, Oggetto", "Bozza risposta (mai inviata)", "Attività e appuntamenti", "Estrai dati in CSV"]),
-        (640, 500, "Cerca e analizza", ["Riepilogo e punti aperti", "Appuntamenti e scadenze", "Email senza risposta", "Ricostruisci flusso", "Briefing e follow-up"]),
+        (80, 500, "Email e scrittura", ["Sintesi e verifica sicurezza", "Scrivi, Migliora, Traduci, Oggetto", "Bozza risposta (mai inviata)", "Attività e appuntamenti", "Follow-up con i precedenti"]),
+        (640, 500, "Cerca e analizza", ["Riepilogo e punti aperti", "Tabella dati e CSV", "Appuntamenti e scadenze", "Email senza risposta", "Ricostruisci flusso, Briefing"]),
         (80, 920, "IA sotto controllo", ["Ollama locale o profili cloud", "Informativa prima dell'uscita dati", "Web Search per profilo e azione", "Allegati al cloud solo se consentito", "Nessun fallback silenzioso al cloud"]),
         (640, 920, "Archivio locale", ["SQLite cifrato, chiave per utente", "Solo store aperti in Outlook", "Ricerca anche con Outlook chiuso", "Originali da Outlook disponibile", "Limitabile per cassetta"]),
     ]

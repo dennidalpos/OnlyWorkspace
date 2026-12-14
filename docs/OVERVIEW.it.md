@@ -34,7 +34,7 @@ flowchart TD
 
 ![Outlook classico con email sintetica del progetto Aurora e risultato di Sintesi nel riquadro OnlyWorkspace, cattura del 15 novembre 2026](../assets/screenshots/installed/01-sintesi-20261115.png)
 
-Cattura reale: Outlook classico, cartella locale sintetica con indirizzi `.example`, profilo QwenCloud (livello Esteso, ricerca web non eseguita), build installata 1.0.0+cf66170, 15 novembre 2026. Le catture di [Verifica sicurezza](../assets/screenshots/installed/02-verifica-sicurezza-20261115.png) ed [Estrai dati](../assets/screenshots/installed/03-estrai-dati-20261115.png) sono state fatte allo stesso modo. [Provenienza delle immagini](../assets/social_copy.md#inventario-e-provenienza) e [stato delle verifiche](tecnico/verifica.md). Non rappresenta una prova della build corrente.
+Cattura reale: Outlook classico, cartella locale sintetica con indirizzi `.example`, profilo QwenCloud (livello Esteso, ricerca web non eseguita), build installata 1.0.0+cf66170, 15 novembre 2026. La cattura di [Verifica sicurezza](../assets/screenshots/installed/02-verifica-sicurezza-20261115.png) è stata fatta allo stesso modo. [Provenienza delle immagini](../assets/social_copy.md#inventario-e-provenienza) e [stato delle verifiche](tecnico/verifica.md). Non rappresenta una prova della build corrente.
 
 ## Iniziare su un PC Windows
 
