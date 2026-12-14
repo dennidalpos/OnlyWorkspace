@@ -1885,7 +1885,7 @@ public partial class TaskPaneCoordinator : IDisposable
         {
             Process.Start(new ProcessStartInfo
             {
-                FileName = "explorer.exe",
+                FileName = SystemPrograms.Explorer,
                 Arguments = "/select,\"" + path + "\"",
                 UseShellExecute = true
             });

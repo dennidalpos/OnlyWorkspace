@@ -661,7 +661,7 @@ public sealed partial class MainConfigForm : Form
                 SetStatus($"La cartella dei dati non esiste ancora: si crea al primo salvataggio ({_configDir}).", Tone.Warning);
                 return;
             }
-            try { Process.Start("explorer.exe", _configDir); }
+            try { Process.Start(SystemPrograms.Explorer, _configDir); }
             catch (Exception ex)
             {
                 SetStatus("Impossibile aprire la cartella dei dati: " + _configDir, Tone.Danger);
