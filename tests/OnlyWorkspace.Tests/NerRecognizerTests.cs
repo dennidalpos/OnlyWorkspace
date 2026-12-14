@@ -200,11 +200,13 @@ public sealed class NerRecognizerTests : IDisposable
         byte[] bytes = Encoding.UTF8.GetBytes("synthetic weights");
         File.WriteAllBytes(Path.Combine(_dir, "m.bin"), bytes);
         Manifest("rev-67", "m.bin", Hash(bytes));
-        // Calls 1 and 3 are the first of a process: they pay for the model load.
-        var factory = new PipeFactory(new SlowCallsModel(TimeSpan.FromMilliseconds(1500), 1, 3));
+        // Calls 1 and 3 are the first of a process: they pay for the model load, which outlasts the request deadline
+        // alone. The warm call 2 gets the block budget (about 1 s) instead of the 500 ms it had: the in-process pipe
+        // server runs on the thread pool and answered too late when the whole suite ran in parallel (#1).
+        var factory = new PipeFactory(new SlowCallsModel(TimeSpan.FromMilliseconds(3000), 1, 3));
         using var client = new PiiRecognizerClient(_dir, factory, TimeSpan.FromSeconds(5));
         var ner = new CachingNerRecognizer(client);
-        var deadline = TimeSpan.FromMilliseconds(500);
+        var deadline = TimeSpan.FromSeconds(2);
         string Mask(string text) => new Pseudonymizer(recognizer: ner, budget: deadline).Mask(User(text))[0].Content;
 
         Assert.Equal(TimeSpan.FromSeconds(5), ner.PendingStartup);
