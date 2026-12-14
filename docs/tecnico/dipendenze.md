@@ -28,7 +28,7 @@ Le interop Office 15.0.4797.1004 servono alla compilazione per leggere Outlook e
 | Microsoft.Data.Sqlite.Core 10.0.15, SQLite3MC.PCLRaw 2.7.1 | Database cifrato e FTS5 |
 | Nager.PublicSuffix 3.8.0 | Domini nei controlli di sicurezza (lista locale) |
 | Serilog 4.4.2, Serilog.Sinks.File 8.0.0 | Log |
-| System.Text.Json e pacchetti .NET 11.0.0 | JSON, canali, DPAPI su .NET Framework |
+| System.Text.Json e pacchetti .NET 11.0.1 | JSON, canali, DPAPI su .NET Framework |
 
 OpenDocument, RTF e `.p7m` usano le API standard .NET/Windows. I provider cloud sono chiamati via HTTP, senza SDK.
 
