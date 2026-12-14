@@ -106,8 +106,10 @@ try {
     $health = $client.CheckHealthAsync([Threading.CancellationToken]::None).GetAwaiter().GetResult()
     "Client Ollama: healthy=$($health.IsHealthy)"
 
-    $data = [OnlyWorkspace.Core.Agents.StructuredDataParser]::Parse('{"type":"fattura","fields":[{"name":"Totale","value":"=1+1"}],"lines":[]}')
-    "CSV: $($data.ToCsv(';').Trim() -replace "`r?`n", ' | ')"
+    # Tabella dati (Posta): the CSV export neutralizes a formula coming from an email.
+    $csv = [OnlyWorkspace.Core.Agents.AnalysisTable]::ToDelimited([string[]]@('Campo','Valore'), [string[][]]@(,[string[]]@('Totale','=1+1')), [char]';', $true)
+    if ($csv -notmatch "'=1\+1") { throw "CSV: formula not neutralized: $csv" }
+    "CSV: $($csv.Trim() -replace "`r?`n", ' | ')"
 
     $history = New-Object OnlyWorkspace.Infrastructure.Security.DpapiHistoryStorageService("$tmp\history")
     $history.SaveConversationAsync((New-Object OnlyWorkspace.Core.Models.ConversationHistory)).GetAwaiter().GetResult()
