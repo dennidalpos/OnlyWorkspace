@@ -569,12 +569,19 @@ SectionEnd
         $longProgramRoot = (Join-Path $checksFixture 'long program path ').PadRight(220, 'x')
         $longRelative = 'runtimes\' + ('x' * 50) + '.dll'
         $longProgramFile = Join-Path $longProgramRoot $longRelative
-        $longStage = New-ProgramStage 'stage long' @{ $longRelative='long'; 'Uninstall.exe'='uninstaller' }
-        if ($longProgramFile.Length -le 260) { throw 'The program path fixture does not exceed MAX_PATH.' }
-        Assert-ProgramOperation $longStage Deploy $longProgramRoot 0
-        if ([IO.File]::ReadAllText($longProgramFile) -cne 'long') { throw 'The long package path was not deployed.' }
-        Assert-ProgramOperation $longStage Uninstall $longProgramRoot 0
-        if (Test-Path -LiteralPath $longProgramRoot) { throw 'Uninstall left an owned long program path.' }
+        # The helper runs in Windows PowerShell, which reaches paths beyond MAX_PATH only with Windows long paths on.
+        # A workstation without them skips this case and says so; CI always runs it.
+        $longPaths = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -ErrorAction SilentlyContinue).LongPathsEnabled -eq 1
+        if ($longPaths -or $env:GITHUB_ACTIONS -eq 'true') {
+            $longStage = New-ProgramStage 'stage long' @{ $longRelative='long'; 'Uninstall.exe'='uninstaller' }
+            if ($longProgramFile.Length -le 260) { throw 'The program path fixture does not exceed MAX_PATH.' }
+            Assert-ProgramOperation $longStage Deploy $longProgramRoot 0
+            if ([IO.File]::ReadAllText($longProgramFile) -cne 'long') { throw 'The long package path was not deployed.' }
+            Assert-ProgramOperation $longStage Uninstall $longProgramRoot 0
+            if (Test-Path -LiteralPath $longProgramRoot) { throw 'Uninstall left an owned long program path.' }
+        } else {
+            Write-Output 'SKIP long program path: Windows long paths are off here (HKLM\SYSTEM\CurrentControlSet\Control\FileSystem LongPathsEnabled = 0); CI runs this case.'
+        }
     } finally { Remove-Item -LiteralPath $registryFixture -ErrorAction SilentlyContinue }
     Write-Output 'PASS program inventory: legacy transition, collisions, rollback, update, locked uninstall and junctions'
 

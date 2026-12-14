@@ -1320,6 +1320,13 @@ try {
     $config.Profiles.Clear(); $config.Profiles.Add($changed)
     $service.SaveConfiguration($config)
     $importTarget = Join-Path $scratch 'imported'
+    # import creates a missing target with the installer's ACL (#54: Users read only), so an unelevated shell could not
+    # write into it. Without elevation the folder is made first as the user: the gating check below still runs.
+    $elevated = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    if (!$elevated) {
+        [void][IO.Directory]::CreateDirectory($importTarget)
+        'NOTE isolated CLI import: unelevated shell, target folder created first; the protected-folder ACL is not exercised here'
+    }
     $entry = [OnlyWorkspace.ConfigTool.Forms.MainConfigForm].Assembly.GetType('OnlyWorkspace.ConfigTool.Program').GetMethod('Main')
     $exitCode = $entry.Invoke($null, (,([string[]]@('import', (Join-Path $scratch 'config.json'), $importTarget, '--skip-test'))))
     Assert-Pass ($exitCode -eq 0) 'Isolated CLI import failed'
