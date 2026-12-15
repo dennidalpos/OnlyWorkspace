@@ -20,7 +20,6 @@ internal static class Program
         {
             string pipeName = Arg(args, "--pipe"), directory = Arg(args, "--model-dir");
             if (!int.TryParse(Arg(args, "--parent"), out int parentId)) throw new ArgumentException("Missing --parent.");
-            var package = PiiModelPackage.Verify(directory);
             using var parent = Process.GetProcessById(parentId);
             using var stop = new CancellationTokenSource();
             parent.EnableRaisingEvents = true;
@@ -29,6 +28,10 @@ internal static class Program
             using var pipe = PiiPipeServer.Create(pipeName);
             pipe.WaitForConnectionAsync(stop.Token).Wait(TimeSpan.FromSeconds(10));
             if (!pipe.IsConnected) return 2;
+            // The hash of the 1.2 GB model is checked once the add-in is connected, not before the pipe exists: its 10 s
+            // connect wait does not cover the check under load at Outlook start, while the first request's cold-start
+            // margin does. Still nothing is answered before the check passes; a failure closes the pipe (fail-closed).
+            var package = PiiModelPackage.Verify(directory);
             NerProtocol.ServeAsync(pipe, LoadModel(package), stop.Token, () => PiiPipeServer.ValidateClient(pipe)).GetAwaiter().GetResult();
             return 0;
         }

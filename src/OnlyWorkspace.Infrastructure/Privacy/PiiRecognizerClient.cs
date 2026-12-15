@@ -93,10 +93,11 @@ public sealed class PiiRecognizerClient : INerRecognizer, INerStartup, IDisposab
             token.ThrowIfCancellationRequested();
             Model();
             if (_channel != null && !_channel.IsAlive) { Close(); throw new DataEgressBlockedException(L.T("Processo del riconoscimento locale terminato: nessun dato inviato.", "Local recognition process ended: no data sent.")); }
+            bool starting = _channel == null;
             try
             {
                 // Still fail-closed: the margin applies once per process and the call is bounded by the widened budget.
-                if (_channel == null) { _channel = _channels.Open(_verified!, token); budget += _coldStartMargin; }
+                if (starting) { _channel = _channels.Open(_verified!, token); budget += _coldStartMargin; }
                 return NerProtocol.Call(_channel.Stream, block, budget, token);
             }
             catch (OperationCanceledException) { Close(); throw; }
@@ -104,6 +105,9 @@ public sealed class PiiRecognizerClient : INerRecognizer, INerStartup, IDisposab
             {
                 // A timeout leaves a half-read frame behind: the connection is not reused.
                 Close();
+                // The reader sees one generic reason; the log keeps the real one (start, pipe, timeout, model error). No text is logged.
+                Logging.OnlyWorkspaceLog.Logger.Warning("Local recognizer call failed ({Phase}, budget {BudgetMs} ms): {Type}: {Reason}",
+                    starting ? "start" : "request", (int)budget.TotalMilliseconds, ex.GetType().Name, ex.Message);
                 throw new DataEgressBlockedException(L.T("Riconoscimento locale non completato: nessun dato inviato.", "Local recognition not completed: no data sent."));
             }
         }
