@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import io
 import json
 from pathlib import Path
 import struct
@@ -356,11 +357,30 @@ def ico(frames):
     return data + b"".join(images)
 
 
+def pixels(data):
+    """Decoded RGBA frames of a PNG or ICO, to compare images regardless of how they were encoded."""
+    from PIL import Image
+
+    image = Image.open(io.BytesIO(data))
+    if image.format == "ICO":
+        return [(size, image.ico.getimage(size).convert("RGBA").tobytes()) for size in sorted(image.ico.sizes())]
+    return [(image.size, image.convert("RGBA").tobytes())]
+
+
+def write_image(path, data):
+    """Write only when the pixels change: another sharp or zlib build encodes the same image with other bytes."""
+    if path.exists():
+        old = path.read_bytes()
+        if old == data or pixels(old) == pixels(data):
+            return
+    path.write_bytes(data)
+
+
 def icons(node, modules):
     frames = rasterize(node, modules, ICON_SIZES)
-    (ROOT / "src/OnlyWorkspace.ConfigTool/Assets/OnlyWorkspace.ico").write_bytes(ico(frames))
+    write_image(ROOT / "src/OnlyWorkspace.ConfigTool/Assets/OnlyWorkspace.ico", ico(frames))
     for n in (16, 32):
-        (ROOT / f"src/OnlyWorkspace.Outlook/UI/ribbon-icon-{n}.png").write_bytes(frames[n][0])
+        write_image(ROOT / f"src/OnlyWorkspace.Outlook/UI/ribbon-icon-{n}.png", frames[n][0])
 
 
 def render(node, modules):
@@ -374,12 +394,21 @@ async function run(dir) {
     else if (file.endsWith('.svg')) {
       const png = await sharp(file, {density: path.basename(dir) === 'deck' || path.basename(dir) === 'print' ? 144 : 72}).png().toBuffer();
       const output = file.slice(0,-4)+'.png';
-      const temporary = output+'.'+crypto.randomUUID()+'.tmp';
-      try {
-        fs.writeFileSync(temporary, png, {flag: 'wx'});
-        fs.renameSync(temporary, output);
-      } finally {
-        if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+      // Keep the existing file when its pixels are the same: another sharp or zlib build encodes them with other bytes.
+      let same = false;
+      if (fs.existsSync(output)) {
+        const raw = input => sharp(input).ensureAlpha().raw().toBuffer({resolveWithObject: true});
+        const [a, b] = await Promise.all([raw(output), raw(png)]);
+        same = a.info.width === b.info.width && a.info.height === b.info.height && a.data.equals(b.data);
+      }
+      if (!same) {
+        const temporary = output+'.'+crypto.randomUUID()+'.tmp';
+        try {
+          fs.writeFileSync(temporary, png, {flag: 'wx'});
+          fs.renameSync(temporary, output);
+        } finally {
+          if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+        }
       }
       try { fs.unlinkSync(file); } catch(e) {}
     }
@@ -395,7 +424,8 @@ def pdf():
     from reportlab.pdfgen import canvas
 
     for name, files, size, title in [("deck/onlyworkspace-presentazione.pdf", [f"deck/slide-{n:02d}.png" for n in range(1, len(DECK) + 1)], (960, 540), "OnlyWorkspace - Presentazione"), ("print/onlyworkspace-scheda-prodotto.pdf", ["print/scheda-prodotto.png"], (595.28, 841.89), "OnlyWorkspace - Scheda prodotto")]:
-        c = canvas.Canvas(str(OUT / name), pagesize=size)
+        # invariant: fixed dates and document ID, so the same pages give the same bytes.
+        c = canvas.Canvas(str(OUT / name), pagesize=size, invariant=1)
         c.setTitle(title)
         c.setAuthor("OnlyApps")
         c.setSubject("Funzioni documentate nel repository; qualifica interna in corso")
