@@ -4,7 +4,7 @@ Revisione editoriale 23/10/2026. Il kit descrive le funzioni disponibili e la qu
 
 ## Inventario e provenienza
 
-Set unico di **sette PNG 1080 × 1350 px (4:5)** in `assets/social/`, generato da `python scripts/generate-social-assets.py` con Pillow e font Windows. Il generatore social non produce PDF. Deck e scheda prodotto, con i rispettivi PDF, appartengono al generatore completo separato.
+Set unico di **sette PNG 1080 × 1350 px (4:5)** in `assets/social/`, generato da `python scripts/generate-social-assets.py` con Pillow e font Windows. Il generatore social non produce PDF. Deck e scheda prodotto, con i rispettivi PDF, appartengono al generatore completo separato. Dopo aver committato PDF rigenerati, `pwsh -NoProfile -File scripts/update-sbcheck-pdf.ps1` segna in `.sbcheck-ignore` le sequenze dei flussi compressi che `sb check` scambia per indirizzi; si committa il file e poi si fa il push.
 
 | File | Contenuto | Provenienza |
 |---|---|---|

@@ -428,6 +428,8 @@ def main():
         
     count = len(list(OUT.rglob("*.png")))
     print(json.dumps({"png": count, "pdf_pages": {"deck": len(DECK), "one_pager": 1}, "root": str(OUT)}))
+    print("PDF rigenerati: dopo il commit esegui pwsh -NoProfile -File scripts/update-sbcheck-pdf.ps1 "
+          "e committa .sbcheck-ignore, altrimenti sb check blocca il push.", file=sys.stderr)
 
 
 if __name__ == "__main__":
