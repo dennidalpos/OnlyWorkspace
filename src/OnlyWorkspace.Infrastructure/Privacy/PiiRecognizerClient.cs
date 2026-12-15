@@ -93,12 +93,13 @@ public sealed class PiiRecognizerClient : INerRecognizer, INerStartup, IDisposab
             token.ThrowIfCancellationRequested();
             Model();
             if (_channel != null && !_channel.IsAlive) { Close(); throw new DataEgressBlockedException(L.T("Processo del riconoscimento locale terminato: nessun dato inviato.", "Local recognition process ended: no data sent.")); }
-            bool starting = _channel == null;
+            var channel = _channel;
+            bool starting = channel == null;
             try
             {
                 // Still fail-closed: the margin applies once per process and the call is bounded by the widened budget.
-                if (starting) { _channel = _channels.Open(_verified!, token); budget += _coldStartMargin; }
-                return NerProtocol.Call(_channel.Stream, block, budget, token);
+                if (channel == null) { channel = _channel = _channels.Open(_verified!, token); budget += _coldStartMargin; }
+                return NerProtocol.Call(channel.Stream, block, budget, token);
             }
             catch (OperationCanceledException) { Close(); throw; }
             catch (Exception ex) when (ex is not OutOfMemoryException)
