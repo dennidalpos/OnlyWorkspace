@@ -9,7 +9,19 @@ using OnlyWorkspace.PiiRecognizer;
 
 namespace OnlyWorkspace.Tests;
 
+/// <summary>
+/// The timing tests here measure deadlines against an in-process pipe server and cancellation timers, both on the
+/// thread pool. Run in parallel with the whole suite on net48, the pool saturates: a warm reply or a 300 ms cancel
+/// arrived seconds late (#17). The class runs on its own, so the timings stay as tight as production.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class NerTimingCollection
+{
+    public const string Name = "NER timing";
+}
+
 /// <summary>Second masking layer (#247): additive strategy, hash-checked model, separate process over a user-only pipe.</summary>
+[Collection(NerTimingCollection.Name)]
 public sealed class NerRecognizerTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "ner-" + Guid.NewGuid().ToString("N"));
