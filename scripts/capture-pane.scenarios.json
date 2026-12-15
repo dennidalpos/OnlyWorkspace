@@ -1,0 +1,94 @@
+{
+  "comment": "Synthetic pane messages for scripts/capture-pane.ps1. Addresses use .example; nothing here comes from a model or a mailbox. A step with \"click\" clicks the first element matching that selector.",
+  "scenarios": [
+    {
+      "name": "en-summary",
+      "language": "en",
+      "out": "assets/screenshots/en/01-summary.png",
+      "messages": [
+        { "type": "ai_status", "light": "Ok", "label": "ready", "external": false },
+        { "type": "archive_light", "light": "Ok", "label": "up to date" },
+        { "type": "context_update", "hasEmail": true, "entryId": "e1", "storeId": "s1", "subject": "Project Aurora: delivery confirmed" },
+        { "type": "stream_start", "kind": "action", "action": "Summary", "prompt": null, "turnId": "t1" },
+        { "type": "stream_context", "entryId": "e1", "storeId": "s1", "subject": "Project Aurora: delivery confirmed", "meta": "Lucia Bianchi <lucia@aurora.example> • 13/11/2026 09:40", "threadPosition": 1 },
+        { "type": "stream_chunk", "chunk": "**SUMMARY**\n\n- **Subject**: delivery of Project Aurora confirmed.\n- **Sender**: Lucia Bianchi.\n- **Delivery date**: 20 November 2026.\n- **Contact person**: Marco Rossi.\n" },
+        { "type": "stream_chunk", "chunk": "- **Pending actions**: the specification and the delivery time still need approval.\n- **Reply deadline**: by 18 November 2026.\n- **Attachment (specification.txt)**: 40 items for Project Aurora, with a final code AURORA-ATT-12345 and an agreed total of EUR 1,250.00.\n" },
+        { "type": "stream_end", "latencyMs": 80700, "truncated": false, "op": { "type": "summary", "entryId": "e1", "storeId": "s1" } }
+      ]
+    },
+    {
+      "name": "en-security",
+      "language": "en",
+      "out": "assets/screenshots/en/02-security-check.png",
+      "messages": [
+        { "type": "ai_status", "light": "Ok", "label": "ready", "external": false },
+        { "type": "archive_light", "light": "Ok", "label": "up to date" },
+        { "type": "context_update", "hasEmail": true, "entryId": "e2", "storeId": "s1", "subject": "Invoice 4471 overdue: update payment details" },
+        { "type": "stream_start", "kind": "action", "action": "Security check", "prompt": null, "turnId": "t1" },
+        { "type": "stream_context", "entryId": "e2", "storeId": "s1", "subject": "Invoice 4471 overdue: update payment details", "meta": "Accounts <billing@aurora-payments.example> • 14/11/2026 08:15", "threadPosition": 1 },
+        { "type": "security_report", "report": {
+          "v": 1, "state": "done", "outcome": "suspicious", "partial": false,
+          "reasons": [
+            "A link shows «aurora.example» but leads to aurora-payments.example.invalid.",
+            "The email asks to change the bank details for a payment, with a 24-hour deadline."
+          ],
+          "action": "Do not open the link or reply with payment data; call the supplier on a number you already know.",
+          "observations": [
+            { "kind": "deception", "origin": "local", "text": "A link shows «aurora.example» but leads to aurora-payments.example.invalid.", "source": "Email", "quote": "Update your details" },
+            { "kind": "attention", "origin": "local", "text": "Urgency: payment requested within 24 hours to avoid a penalty.", "source": "Email", "quote": "within 24 hours" },
+            { "kind": "context", "origin": "declared", "text": "The server declares SPF failed for aurora-payments.example" }
+          ],
+          "defender": [ { "status": "clean", "text": "Defender reported no threats in «invoice-4471.pdf»." } ],
+          "limits": [],
+          "model": "AI reading of the content completed."
+        } },
+        { "type": "stream_end", "latencyMs": 12400, "truncated": false, "op": { "type": "security", "entryId": "e2", "storeId": "s1" } },
+        { "click": ".sec-toggle" }
+      ]
+    },
+    {
+      "name": "en-data-table",
+      "language": "en",
+      "out": "assets/screenshots/en/03-data-table.png",
+      "messages": [
+        { "type": "ai_status", "light": "Ok", "label": "ready", "external": false },
+        { "type": "archive_light", "light": "Ok", "label": "up to date" },
+        { "type": "context_update", "hasEmail": true, "entryId": "e1", "storeId": "s1", "subject": "Order confirmation no. 4821" },
+        { "type": "stream_start", "kind": "action", "action": "Search · Data table", "prompt": null, "turnId": "t1" },
+        { "type": "stream_chunk", "chunk": "**3 emails**\n\n| Time | From | Subject | Summary |\n|---|---|---|---|\n| 03/11 09:12 | Acme sales office | Order confirmation no. 4821 (with attachments) | We confirm the order for cables, switches and brackets… |\n| 10/11 15:40 | Borealis accounts | Invoice 2026/118 | Please find attached the invoice for the October supply… |\n| 14/11 11:05 | Cedro purchasing | Quote P-77 | Here is the quote for the yearly support… |\n\n" },
+        { "type": "stream_chunk", "chunk": "\n\n3 rows for the requested goal. Check the values against the original documents before using them.\n\nCoverage: 3 emails read in chronological order (3 in full, 0 from local facts). Row values found in the indicated emails." },
+        { "type": "stream_end", "latencyMs": 38200, "truncated": false, "table": {
+          "documentType": "analisi", "fields": [],
+          "lineHeaders": [ "Counterparty", "Subject", "Date", "Amount", "Reference", "Email" ],
+          "lines": [
+            [ "Acme Ltd", "Cables, switches, brackets", "03/11/2026", "EUR 305.50 excl. VAT", "Order 4821", "[M1] 03/11/2026 · Order confirmation no. 4821" ],
+            [ "Borealis plc", "October supply", "10/11/2026", "EUR 1,240.00", "Invoice 2026/118", "[M2] 10/11/2026 · Invoice 2026/118" ],
+            [ "Cedro Services", "Yearly support", "14/11/2026", "EUR 2,900.00 excl. VAT", "Quote P-77", "[M3] 14/11/2026 · Quote P-77" ]
+          ],
+          "tsv": "", "csv": "" } }
+      ]
+    },
+    {
+      "name": "it-tabella-dati",
+      "language": "it",
+      "out": "assets/screenshots/it/03-tabella-dati.png",
+      "messages": [
+        { "type": "ai_status", "light": "Ok", "label": "pronto", "external": false },
+        { "type": "archive_light", "light": "Ok", "label": "aggiornato" },
+        { "type": "context_update", "hasEmail": true, "entryId": "e1", "storeId": "s1", "subject": "Conferma ordine n. 4821" },
+        { "type": "stream_start", "kind": "action", "action": "Ricerca · Tabella dati", "prompt": null, "turnId": "t1" },
+        { "type": "stream_chunk", "chunk": "**3 email**\n\n| Ora | Da | Oggetto | Sintesi |\n|---|---|---|---|\n| 03/11 09:12 | Ufficio vendite Acme | Conferma ordine n. 4821 (con allegati) | Confermiamo l'ordine di cavi, switch e staffe… |\n| 10/11 15:40 | Amministrazione Borealis | Fattura 2026/118 | In allegato la fattura relativa alla fornitura di ottobre… |\n| 14/11 11:05 | Ufficio acquisti Cedro | Preventivo P-77 | Inviamo il preventivo per l'assistenza annuale… |\n\n" },
+        { "type": "stream_chunk", "chunk": "\n\n3 righe per l'obiettivo richiesto. Verifica i valori con i documenti originali prima di usarli.\n\nCopertura: 3 email lette in ordine cronologico (3 per intero, 0 dai fatti locali). Valori delle righe trovati nelle email indicate." },
+        { "type": "stream_end", "latencyMs": 38200, "truncated": false, "table": {
+          "documentType": "analisi", "fields": [],
+          "lineHeaders": [ "Controparte", "Oggetto", "Data", "Importo", "Riferimento", "Email" ],
+          "lines": [
+            [ "Acme S.r.l.", "Cavi, switch e staffe", "03/11/2026", "EUR 305,50 + IVA", "Ordine 4821", "[M1] 03/11/2026 · Conferma ordine n. 4821" ],
+            [ "Borealis S.p.A.", "Fornitura di ottobre", "10/11/2026", "EUR 1.240,00", "Fattura 2026/118", "[M2] 10/11/2026 · Fattura 2026/118" ],
+            [ "Cedro Servizi", "Assistenza annuale", "14/11/2026", "EUR 2.900,00 + IVA", "Preventivo P-77", "[M3] 14/11/2026 · Preventivo P-77" ]
+          ],
+          "tsv": "", "csv": "" } }
+      ]
+    }
+  ]
+}
