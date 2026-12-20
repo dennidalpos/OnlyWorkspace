@@ -153,7 +153,7 @@ Used by the attachment extractor helper (extractor\) to read attached .eml email
 and by Core email security checks to parse MIME headers and HTML.
 
 --------------------------------------------------------------------------------
-10. Microsoft.Data.Sqlite (Microsoft.Data.Sqlite.Core 10.0.15)
+10. Microsoft.Data.Sqlite (Microsoft.Data.Sqlite.Core 10.0.16)
 --------------------------------------------------------------------------------
 Copyright (c) Microsoft Corporation. All rights reserved.
 License: MIT (https://licenses.nuget.org/MIT)

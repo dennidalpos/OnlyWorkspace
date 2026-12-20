@@ -11,7 +11,7 @@ Third-party components used by OnlyWorkspace, with the license each one declares
 | `ExcelDataReader` | 3.9.0 | MIT | direct | https://github.com/ExcelDataReader/ExcelDataReader |
 | `Microsoft.Bcl.AsyncInterfaces` | 11.0.1 | MIT | direct | https://dot.net/ |
 | `Microsoft.Bcl.HashCode` | 6.0.0 | MIT | transitive | https://dot.net/ |
-| `Microsoft.Data.Sqlite.Core` | 10.0.15 | MIT | direct | https://docs.microsoft.com/dotnet/standard/data/sqlite/ |
+| `Microsoft.Data.Sqlite.Core` | 10.0.16 | MIT | direct | https://docs.microsoft.com/dotnet/standard/data/sqlite/ |
 | `Microsoft.Extensions.Configuration.Abstractions` | 10.0.3 | MIT | transitive | https://dot.net/ |
 | `Microsoft.Extensions.DependencyInjection.Abstractions` | 10.0.3 | MIT | transitive | https://dot.net/ |
 | `Microsoft.Extensions.Logging.Abstractions` | 10.0.3 | MIT | transitive | https://dot.net/ |
@@ -52,10 +52,10 @@ Third-party components used by OnlyWorkspace, with the license each one declares
 | `Microsoft.Office.Interop.Word` | 15.0.4797.1004 | none declared | types embedded at build (No-PIA); DLL not shipped |
 | `Microsoft.Windows.SDK.Contracts` | 10.0.28000.3231 | licenseUrl https://aka.ms/WinSDKLicenseURL | OCR and PDF API metadata at build |
 | `Microsoft.NETFramework.ReferenceAssemblies` | 1.0.3 | licenseUrl https://github.com/Microsoft/dotnet/blob/master/LICENSE | build |
-| `System.Security.Cryptography.ProtectedData` | 10.0.15 | MIT | net10 build and tests; net48 uses the .NET Framework DPAPI |
-| `Microsoft.NET.Test.Sdk` | 18.12.0 | MIT | tests |
+| `System.Security.Cryptography.ProtectedData` | 10.0.16 | MIT | net10 build and tests; net48 uses the .NET Framework DPAPI |
+| `Microsoft.NET.Test.Sdk` | 18.13.0 | MIT | tests |
 | `xunit` | 2.9.3 | Apache-2.0 | tests |
-| `xunit.runner.visualstudio` | 4.0.1 | Apache-2.0 | tests |
+| `xunit.runner.visualstudio` | 4.0.2 | Apache-2.0 | tests |
 | `Xunit.SkippableFact` | 1.5.85 | MS-PL | tests (visible skips; brings `Validation` 2.6.68, MS-PL, test-only) |
 | `coverlet.collector` | 10.1.1 | MIT | tests |
 

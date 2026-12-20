@@ -43,7 +43,7 @@ public static class ThirdPartyComponents
         new ThirdPartyComponent("Microsoft.Web.WebView2", "1.0.4370.26", "Licenza Microsoft (stile BSD, LICENSE.txt del pacchetto)", "https://www.nuget.org/packages/Microsoft.Web.WebView2"),
         new ThirdPartyComponent("Microsoft.ML.OnnxRuntime", "1.32.0", "MIT", "https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime", note: "Solo nel riconoscitore locale (onnxruntime.dll nativa)"),
         new ThirdPartyComponent("Microsoft.ML.OnnxRuntime.Managed", "1.32.0", "MIT", "https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime.Managed", note: "dipendenza transitiva"),
-        new ThirdPartyComponent("Microsoft.Data.Sqlite.Core", "10.0.15", "MIT", "https://www.nuget.org/packages/Microsoft.Data.Sqlite.Core"),
+        new ThirdPartyComponent("Microsoft.Data.Sqlite.Core", "10.0.16", "MIT", "https://www.nuget.org/packages/Microsoft.Data.Sqlite.Core"),
         new ThirdPartyComponent("SQLite3MC.PCLRaw.bundle", "2.7.1", "MIT", "https://www.nuget.org/packages/SQLite3MC.PCLRaw.bundle"),
         new ThirdPartyComponent("SQLite3MC.PCLRaw.lib", "2.7.1", "MIT", "https://www.nuget.org/packages/SQLite3MC.PCLRaw.lib"),
         new ThirdPartyComponent("SQLitePCLRaw.core", "3.0.2", "Apache-2.0", "https://www.nuget.org/packages/SQLitePCLRaw.core", note: "dipendenza transitiva"),
@@ -59,7 +59,7 @@ public static class ThirdPartyComponents
         new ThirdPartyComponent("System.Text.Json", "11.0.1", "MIT", "https://www.nuget.org/packages/System.Text.Json"),
         new ThirdPartyComponent("System.Threading.Channels", "11.0.1", "MIT", "https://www.nuget.org/packages/System.Threading.Channels"),
         new ThirdPartyComponent("System.Diagnostics.DiagnosticSource", "11.0.1", "MIT", "https://www.nuget.org/packages/System.Diagnostics.DiagnosticSource"),
-        new ThirdPartyComponent("System.Security.Cryptography.ProtectedData", "10.0.15", "MIT", "https://www.nuget.org/packages/System.Security.Cryptography.ProtectedData",
+        new ThirdPartyComponent("System.Security.Cryptography.ProtectedData", "10.0.16", "MIT", "https://www.nuget.org/packages/System.Security.Cryptography.ProtectedData",
             distributed: false, note: "Solo build net10 e test: la build net48 installata usa DPAPI del .NET Framework"),
         new ThirdPartyComponent("Microsoft.Bcl.AsyncInterfaces", "11.0.1", "MIT", "https://www.nuget.org/packages/Microsoft.Bcl.AsyncInterfaces"),
         new ThirdPartyComponent("DocumentFormat.OpenXml.Framework", "3.5.1", "MIT", "https://www.nuget.org/packages/DocumentFormat.OpenXml.Framework", note: "dipendenza transitiva"),
@@ -86,9 +86,9 @@ public static class ThirdPartyComponents
         // Build and test only.
         new ThirdPartyComponent("Microsoft.NETFramework.ReferenceAssemblies", "1.0.3", "MIT", "https://www.nuget.org/packages/Microsoft.NETFramework.ReferenceAssemblies", distributed: false),
         new ThirdPartyComponent("xunit", "2.9.3", "Apache-2.0", "https://www.nuget.org/packages/xunit", distributed: false),
-        new ThirdPartyComponent("xunit.runner.visualstudio", "4.0.1", "Apache-2.0", "https://www.nuget.org/packages/xunit.runner.visualstudio", distributed: false),
+        new ThirdPartyComponent("xunit.runner.visualstudio", "4.0.2", "Apache-2.0", "https://www.nuget.org/packages/xunit.runner.visualstudio", distributed: false),
         new ThirdPartyComponent("Xunit.SkippableFact", "1.5.85", "MS-PL", "https://www.nuget.org/packages/Xunit.SkippableFact", distributed: false),
-        new ThirdPartyComponent("Microsoft.NET.Test.Sdk", "18.12.0", "MIT", "https://www.nuget.org/packages/Microsoft.NET.Test.Sdk", distributed: false),
+        new ThirdPartyComponent("Microsoft.NET.Test.Sdk", "18.13.0", "MIT", "https://www.nuget.org/packages/Microsoft.NET.Test.Sdk", distributed: false),
         new ThirdPartyComponent("coverlet.collector", "10.1.1", "MIT", "https://www.nuget.org/packages/coverlet.collector", distributed: false)
     };
 }
