@@ -148,7 +148,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Bcl.AsyncInterfaces": "[11.0.1, )",
-          "Microsoft.Data.Sqlite.Core": "[10.0.15, )",
+          "Microsoft.Data.Sqlite.Core": "[10.0.16, )",
           "OnlyWorkspace.Core": "[1.0.1, )",
           "SQLite3MC.PCLRaw.bundle": "[2.7.1, )",
           "SQLite3MC.PCLRaw.lib": "[2.7.1, )",
@@ -170,11 +170,11 @@
       },
       "Microsoft.Data.Sqlite.Core": {
         "type": "CentralTransitive",
-        "requested": "[10.0.15, )",
-        "resolved": "10.0.15",
-        "contentHash": "mjDz/zleAF78J1KRN9FludN2bzbsMWoXYSLVcawADle7RBhZYpFZYivGRvbvlH/RtXT/gjO0yhG99tzdFiET+A==",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "urQtOA8DwfmcgTXWWyXznvk1UkVkYDz8it3AT/6G6EZ5CREjBnPUFnX0OTB43qVeLRYau5ns1CZy5xsi9VA5zw==",
         "dependencies": {
-          "SQLitePCLRaw.core": "2.1.13"
+          "SQLitePCLRaw.core": "2.1.14"
         }
       },
       "MimeKitLite": {
@@ -339,7 +339,7 @@
       "onlyworkspace.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.Data.Sqlite.Core": "[10.0.15, )",
+          "Microsoft.Data.Sqlite.Core": "[10.0.16, )",
           "OnlyWorkspace.Core": "[1.0.1, )",
           "SQLite3MC.PCLRaw.bundle": "[2.7.1, )",
           "Serilog": "[4.4.2, )",
@@ -348,11 +348,11 @@
       },
       "Microsoft.Data.Sqlite.Core": {
         "type": "CentralTransitive",
-        "requested": "[10.0.15, )",
-        "resolved": "10.0.15",
-        "contentHash": "mjDz/zleAF78J1KRN9FludN2bzbsMWoXYSLVcawADle7RBhZYpFZYivGRvbvlH/RtXT/gjO0yhG99tzdFiET+A==",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "urQtOA8DwfmcgTXWWyXznvk1UkVkYDz8it3AT/6G6EZ5CREjBnPUFnX0OTB43qVeLRYau5ns1CZy5xsi9VA5zw==",
         "dependencies": {
-          "SQLitePCLRaw.core": "2.1.13"
+          "SQLitePCLRaw.core": "2.1.14"
         }
       },
       "MimeKitLite": {
