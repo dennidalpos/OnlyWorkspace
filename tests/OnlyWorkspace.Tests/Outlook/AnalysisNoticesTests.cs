@@ -46,18 +46,6 @@ public sealed class AnalysisNoticesTests
     }
 
     [Fact]
-    public void ArchivePending_GivesTheCountOnItsOwnLine()
-    {
-        Assert.Equal("\nArchivio ancora in costruzione: 7 email sono trovate solo per oggetto e mittente, non per testo e destinatari.", AnalysisNotices.ArchivePending(7));
-    }
-
-    [Fact]
-    public void FlowLimited_StartsOnANewLineAndNamesTheLimit()
-    {
-        Assert.StartsWith("\nOutlook ha restituito solo i 20 messaggi", AnalysisNotices.FlowLimited, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void MissingFromArchive_UsesTheSingularForOne()
     {
         Assert.StartsWith("\n1 email non è più dove", AnalysisNotices.MissingFromArchive(1), StringComparison.Ordinal);

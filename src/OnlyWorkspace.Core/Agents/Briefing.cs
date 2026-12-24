@@ -14,8 +14,6 @@ public sealed class TriageEntry
     /// <summary>Existing Outlook category, empty when none fits.</summary>
     public string Category { get; set; } = string.Empty;
     public string Reason { get; set; } = string.Empty;
-
-    public int PriorityRank => Priority switch { "alta" => 0, "media" => 1, _ => 2 };
 }
 
 public sealed class BriefingResult

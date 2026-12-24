@@ -28,8 +28,6 @@ internal static class Metrics
     public const int ButtonPadding = 12;
     /// <summary>Inside a dialog and around its button bar.</summary>
     public const int DialogPadding = 16;
-    /// <summary>A checkbox that depends on the one above it.</summary>
-    public const int Indent = 24;
     /// <summary>Space above a group heading inside a card.</summary>
     public const int GroupSpacing = 14;
 

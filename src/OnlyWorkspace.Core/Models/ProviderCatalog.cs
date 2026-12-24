@@ -117,7 +117,7 @@ public static class ProviderCatalog
     private static readonly string[] Bearer = { "bearer" };
     private static readonly string[] Key = { "apiKey" };
 
-    // Selectable presets. Retired types are converted to OpenAI-compatible by ProviderCompatibility.
+    // Selectable presets: any other type is refused by the validator.
     public static IReadOnlyList<ProviderCapabilities> All { get; } = new[]
     {
         new ProviderCapabilities(Ollama, "Ollama", ApiFamily.Ollama, "http://127.0.0.1:11434", false, None,
@@ -184,7 +184,6 @@ public static class ProviderCatalog
         {
             if (string.Equals(p.Type, type?.Trim(), StringComparison.OrdinalIgnoreCase)) return p;
         }
-        if (ProviderCompatibility.IsRetired(type)) return All.First(p => p.Type == OpenAICompatible);
         return All[0];
     }
 

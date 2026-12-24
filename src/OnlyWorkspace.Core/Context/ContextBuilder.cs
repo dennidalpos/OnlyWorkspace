@@ -114,36 +114,6 @@ public sealed class ContextBuilder : IContextBuilder
         return QuoteWroteRegex.IsMatch(t) || (i + 1 < lines.Count && QuoteWroteRegex.IsMatch(lines[i + 1].Trim()));
     }
 
-    /// <summary>Exact prefix before a recognized reply/forward separator. Without one, keep every character.
-    /// Unlike CleanEmailBody this does not remove disclaimers, HTML-looking data or isolated quoted lines.</summary>
-    public static string NewEmailText(string body)
-    {
-        var lines = new List<string>();
-        var starts = new List<int>();
-        int at = 0;
-        using (var reader = new StringReader(body))
-        {
-            string? line;
-            while ((line = reader.ReadLine()) != null)
-            {
-                starts.Add(at);
-                lines.Add(line);
-                at += line.Length;
-                if (at < body.Length && body[at] == '\r') at++;
-                if (at < body.Length && body[at] == '\n') at++;
-            }
-        }
-        for (int i = 0; i < lines.Count; i++)
-        {
-            string line = lines[i].Trim();
-            if (line.StartsWith("-----Original Message-----", StringComparison.OrdinalIgnoreCase) ||
-                line.StartsWith("-----Messaggio originale-----", StringComparison.OrdinalIgnoreCase) ||
-                ForwardMarkerRegex.IsMatch(line) || IsQuotedHeaderBlock(lines, i) || IsQuoteIntro(lines, i))
-                return body.Substring(0, starts[i]);
-        }
-        return body;
-    }
-
     /// <summary>Estimate used wherever a text is measured against a token budget.</summary>
     public const double CharsPerToken = 3.5;
 

@@ -23,14 +23,6 @@ internal static class AnalysisNotices
         (reading.NoFacts.Count > 0 ? L.T($"{reading.NoFacts.Count} email senza fatti locali non inviate (il livello di esposizione non invia originali). ", $"{reading.NoFacts.Count} emails without local facts not sent (the exposure level does not send originals). ") : string.Empty) +
         (reading.OverBudget.Count > 0 ? L.T($"{reading.OverBudget.Count} email oltre il limite di dati del livello di esposizione non inviate. ", $"{reading.OverBudget.Count} emails over the data limit of the exposure level not sent. ") : string.Empty);
 
-    /// <summary>Emails the archive found by subject and sender only, because their text is still being indexed.</summary>
-    public static string ArchivePending(int bodiesPending) =>
-        L.T($"\nArchivio ancora in costruzione: {bodiesPending} email sono trovate solo per oggetto e mittente, non per testo e destinatari.", $"\nArchive still being built: {bodiesPending} emails are found only by subject and sender, not by text and recipients.");
-
-    /// <summary>Outlook returned only the newest messages of a visible conversation.</summary>
-    public static string FlowLimited =>
-        L.T("\nOutlook ha restituito solo i 20 messaggi più recenti della conversazione visibile. L'archivio può mostrarne altri; la copertura del flusso resta incerta.", "\nOutlook returned only the 20 most recent messages of the visible conversation. The archive may show more; the flow's coverage stays uncertain.");
-
     /// <summary>Emails the archive had found but that are no longer where it found them (moved or deleted).</summary>
     public static string MissingFromArchive(int missing) => missing == 1
         ? L.T("\n1 email non è più dove l'archivio l'aveva trovata (spostata o eliminata) e non è stata letta: l'archivio la cerca di nuovo nei prossimi momenti liberi.", "\n1 email is no longer where the archive found it (moved or deleted) and was not read: the archive looks for it again in the next idle moments.")

@@ -11,22 +11,6 @@ namespace OnlyWorkspace.Tests;
 public sealed class ArchiveIntegrityTests : IDisposable
 {
     [Fact]
-    public void InterruptedCopy_StagingFilesAreRemovedAtTheNextOpen()
-    {
-        using (ArchiveDb.Open(_directory, "p")) { }
-        string engine = ArchiveDb.EngineFileOf(_directory, "p");
-        string staging = engine + ".copy-0123456789abcdef";
-        foreach (var file in new[] { staging, staging + "-wal", staging + "-shm" }) File.WriteAllText(file, "partial");
-        string other = ArchiveDb.EngineFileOf(_directory, "q") + ".copy-0123456789abcdef";
-        File.WriteAllText(other, "another profile's copy");
-
-        using (ArchiveDb.Open(_directory, "p")) { }
-
-        Assert.Empty(Directory.GetFiles(_directory, Path.GetFileName(engine) + "*.copy-*"));
-        Assert.True(File.Exists(other));
-    }
-
-    [Fact]
     public void LargeBatch_ReplaysIdempotentlyWithoutConfiguredSizeLimit()
     {
         using var db = ArchiveDb.Open(_directory, "p");

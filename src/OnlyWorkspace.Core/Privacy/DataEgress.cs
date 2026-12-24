@@ -5,7 +5,6 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Localization;
 
@@ -169,8 +168,6 @@ public static class DataEgressNotice
 /// </summary>
 public static partial class DataEgress
 {
-    private static readonly Regex EmailPattern = new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.CultureInvariant);
-
     /// <summary>GDPR art. 6(1) bases the company can declare.</summary>
     public static IReadOnlyList<string> LegalBases { get; } = new[]
     {

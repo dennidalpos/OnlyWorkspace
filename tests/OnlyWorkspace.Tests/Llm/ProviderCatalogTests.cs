@@ -1,12 +1,15 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using OnlyWorkspace.Core.Models;
 using OnlyWorkspace.Core.Validation;
+using OnlyWorkspace.Infrastructure.Configuration;
 using OnlyWorkspace.Infrastructure.Llm;
 using Xunit;
 
@@ -44,6 +47,46 @@ public class ProviderCatalogTests
             }, LlmClientFactory.CreateClient(new LlmProfileConfig { Type = p.Type, BaseUrl = endpoint, External = p.IsExternal }));
         }
     }
+
+    [Fact]
+    public void ExactlySixPresetsOnFourProtocols_GenericRequiresAnAddress()
+    {
+        Assert.Equal(new[] { "ollama", "gemini", "anthropic", "openai", "qwen", "openai-compatible" }, ProviderCatalog.All.Select(p => p.Type));
+        Assert.Equal(4, ProviderCatalog.All.Select(p => p.Family).Distinct().Count());
+        var generic = ProviderCatalog.Get(ProviderCatalog.OpenAICompatible);
+        Assert.Equal(string.Empty, generic.DefaultBaseUrl);
+        Assert.Equal(new[] { "none", "bearer" }, generic.AuthTypes);
+        Assert.Equal(WebSearchMode.None, generic.WebSearch);
+        Assert.Equal(CapabilitySource.None, generic.Capabilities);
+        Assert.Equal("chat/completions", generic.ChatPath);
+        Assert.False(ConfigurationValidator.Validate(Config(generic.Type, "")).IsValid);
+    }
+
+    [Theory]
+    [InlineData("mistral")]
+    [InlineData("azure-openai")]
+    [InlineData("lmstudio")]
+    public void TypeOutsideTheCatalog_IsRefusedOnLoad_AndTheFileIsUntouched(string type)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "ow-provider-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string path = Path.Combine(directory, "config.json");
+            string original = JsonSerializer.Serialize(Config(type, "https://synthetic.example.test/v1"));
+            File.WriteAllText(path, original);
+            var error = Assert.Throws<InvalidOperationException>(() => new FileConfigurationService(directory, directory).LoadConfiguration());
+            Assert.Contains(type, error.Message);
+            Assert.Equal(original, File.ReadAllText(path));
+        }
+        finally { TestArtifacts.DeleteDirectory(directory, true); }
+    }
+
+    private static WorkspaceConfig Config(string type, string baseUrl) => new()
+    {
+        DefaultProfile = "p",
+        Profiles = new() { new LlmProfileConfig { Id = "p", Type = type, BaseUrl = baseUrl, Model = "synthetic", AuthType = "none" } }
+    };
 
     [Fact]
     public void ValidatorAcceptsCatalogTypesOnly()

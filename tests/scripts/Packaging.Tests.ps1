@@ -231,7 +231,7 @@ try {
         if ($setupLines[$i + 1] -notmatch '^\s*!insertmacro LogExecResult ') { throw "Unlogged uninstall command: $($setupLines[$i].Trim())" }
         if ($setupLines[$i] -match 'Framework64' -and $setupLines[$i - 1] -notmatch '\$\{If\} \$\{RunningX64\}') { throw 'The 64-bit regasm runs on 32-bit systems too.' }
     }
-    if ($uninstallCommands -ne 4) { throw "Expected 4 uninstall commands, found $uninstallCommands." }
+    if ($uninstallCommands -ne 3) { throw "Expected 3 uninstall commands, found $uninstallCommands." }
     if ($setupLines -match '^\s*RMDir\s+/r\b') { throw 'Setup still uses recursive NSIS deletion.' }
     $bootstrapper = [array]::FindIndex([string[]]$setupLines, [Predicate[string]] { param($line) $line -like '*MicrosoftEdgeWebview2Setup.exe" /silent /install*' })
     if ($bootstrapper -lt 0 -or -not ($setupLines[($bootstrapper + 1)..($bootstrapper + 4)] -match 'Call WebView2RuntimeInstalled')) { throw 'The WebView2 bootstrapper result is not followed by a new runtime check.' }

@@ -12,7 +12,6 @@ public static class LlmClientFactory
     {
         if (profile == null) throw new ArgumentNullException(nameof(profile));
 
-        ProviderCompatibility.Normalize(profile);
         if (!ProviderCatalog.IsKnown(profile.Type))
             throw new NotSupportedException(L.T($"tipo di profilo non supportato in questa versione ({profile.Type})", $"profile type not supported in this version ({profile.Type})"));
 

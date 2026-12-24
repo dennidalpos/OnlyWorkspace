@@ -70,7 +70,6 @@ public sealed class SetupWizardForm : Form
     public SetupWizardForm(LlmProfileConfig profile, string? secret, bool archiveEnabled, bool indexAttachments)
     {
         Profile = Copy(profile);
-        ProviderCompatibility.Normalize(Profile);
         Secret = secret;
         Text = L.T("Configurazione guidata di OnlyWorkspace", "OnlyWorkspace guided setup");
         Font = new Font("Segoe UI", 9F);

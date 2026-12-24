@@ -98,7 +98,6 @@ public sealed class FileConfigurationService : IConfigurationService
         var config = JsonSerializer.Deserialize<WorkspaceConfig>(json, options)
                      ?? throw new InvalidOperationException(L.T("config.json vuoto o non leggibile.", "config.json empty or not readable."));
 
-        ProviderCompatibility.Normalize(config);
         foreach (var profile in config.Profiles)
         {
             if (ProviderCatalog.Get(profile.Type).IsExternal)
@@ -143,7 +142,6 @@ public sealed class FileConfigurationService : IConfigurationService
 
     public void SaveConfiguration(WorkspaceConfig config)
     {
-        ProviderCompatibility.Normalize(config);
         DataEgress.ScrubHistory(config);
         var validation = ConfigurationValidator.Validate(config);
         if (!validation.IsValid)

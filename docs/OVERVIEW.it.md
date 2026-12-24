@@ -72,7 +72,7 @@ dotnet test tests/OnlyWorkspace.Tests -c Release --no-build -f net48 --nologo
 dotnet test tests/OnlyWorkspace.Tests -c Release --no-build -f net10.0-windows --nologo
 ```
 
-Esegui i due runtime in sequenza. La compilazione non installa l'add-in. Il setup richiede anche NSIS 3.13, `signtool.exe`, il certificato di firma e la password del PFX nell'ambiente: [procedura di packaging](admin/installazione.md#setup-firmato). Comandi eseguiti il 12/11/2026 su un clone pulito di c6fffef: build 0 avvisi, net48 2194/2194, net10 2195/2195, `test-scripts.ps1` 26 script, `check-code.ps1` OK. Non qualificano la build installata. Gate e smoke: [Verifica e qualifica](tecnico/verifica.md).
+Esegui i due runtime in sequenza. La compilazione non installa l'add-in. Il setup richiede anche NSIS 3.13, `signtool.exe`, il certificato di firma e la password del PFX nell'ambiente: [procedura di packaging](admin/installazione.md#setup-firmato). Comandi eseguiti il 12/11/2026 su un clone pulito di c6fffef: build 0 avvisi, net48 2194/2194, net10 2195/2195, `Run-Tests.ps1` 26 script, `check-code.ps1` OK. Non qualificano la build installata. Gate e smoke: [Verifica e qualifica](tecnico/verifica.md).
 
 Controlli essenziali e formattazione circoscritta: [Analisi statica](tecnico/analisi-statica.md).
 

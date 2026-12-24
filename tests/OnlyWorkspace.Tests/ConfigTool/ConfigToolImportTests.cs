@@ -26,21 +26,17 @@ public sealed class ConfigToolImportTests : IDisposable
     }
 
     [Fact]
-    public void ImportRetiredPreset_NormalizesWithoutNetwork_AndPreservesCredential()
+    public void ImportOfATypeOutsideTheCatalog_IsRefusedWithoutNetwork_AndLeavesTheTargetUntouched()
     {
         Seed();
+        byte[] config = File.ReadAllBytes(ConfigPath), vault = File.ReadAllBytes(VaultPath);
         string source = Profile("first", ",\"authType\":\"bearer\",\"secretRef\":\"existing\"")
             .Replace("\"type\":\"ollama\"", "\"type\":\"OpenRouter\"");
         var result = Run("{\"profiles\":[" + source + "]}");
-        Assert.True(result.Exit == 0, result.Output);
-        var profile = Assert.Single(LoadConfig().Profiles);
-        Assert.Equal(ProviderCatalog.OpenAICompatible, profile.Type);
-        Assert.Equal(Endpoint, profile.BaseUrl);
-        Assert.Equal("fixture", profile.Model);
-        Assert.True(profile.External);
-        Assert.Equal("bearer", profile.AuthType);
-        Assert.Equal("existing", profile.SecretRef);
-        Assert.Equal(OldSecret, LoadVault().GetSecret("existing"));
+        Assert.NotEqual(0, result.Exit);
+        Assert.Contains("OpenRouter", result.Output);
+        Assert.Equal(config, File.ReadAllBytes(ConfigPath));
+        Assert.Equal(vault, File.ReadAllBytes(VaultPath));
         Assert.False(_listener.Pending());
         AssertNoSecrets(result.Output);
     }

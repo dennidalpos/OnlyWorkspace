@@ -65,8 +65,6 @@ public sealed class ProviderTextClaimsTests
         var generic = ProviderCatalog.Get(ProviderCatalog.OpenAICompatible);
         Assert.False(generic.LiveProven);
         Assert.EndsWith(ProviderCapabilities.UntestedLabel, generic.ToString());
-        foreach (var type in new[] { "azure-openai", "perplexity", "ollama-cloud" })
-            Assert.False(ProviderCatalog.Get(type).LiveProven, type);
         Assert.All(ProviderCatalog.All.Where(p => p.LiveProven), p => Assert.Equal(p.DisplayName, p.ToString()));
         // The name given to a new profile stays clean.
         Assert.DoesNotContain(ProviderCapabilities.UntestedLabel, generic.DisplayName);

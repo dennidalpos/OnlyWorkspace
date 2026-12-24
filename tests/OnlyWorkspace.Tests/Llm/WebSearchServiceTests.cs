@@ -608,7 +608,7 @@ public sealed class WebSearchServiceTests
     {
         var calls = 0;
         using var http = new HttpClient(new Handler((_, _) => { calls++; return Task.FromResult(Json("{}")); }));
-        var profile = new LlmProfileConfig { Type = "deepseek", BaseUrl = "https://api.deepseek.com", Model = "deepseek-flash" };
+        var profile = new LlmProfileConfig { Type = "openai-compatible", BaseUrl = "https://compatible.example.test/v1", Model = "synthetic" };
         using var search = new WebSearchService(profile, "secret", httpClient: http);
         Assert.Equal(WebSearchSupport.Unsupported, await search.CheckSupportAsync());
         Assert.Equal(0, calls);

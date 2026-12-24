@@ -69,13 +69,10 @@ public static class MailRequest
     private static readonly Regex ListOrCount = new(@"^\s*(?:(?:mi\s+)?(?:elenca(?:mi)?|elenco|lista|mostra(?:mi)?|fammi\s+vedere|quali\s+sono|quante|quanti|conta(?:mi)?|list|show(?:\s+me)?|how\s+many|count)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     // Any of these asks for content, not for the list: «elenca le mail con le scadenze e riassumi».
     private static readonly Regex AsksContent = new(@"\b(?:riassum\w*|riepilog\w*|sintesi|sintetizz\w*|analizz\w*|spiega\w*|perch[eé]|cosa\s+(?:dic|chied|propon)\w*|che\s+cosa|quale\s+importo|importi?|scadenz\w*|punti\s+aperti|decision\w*|summari[sz]e|summary|analy[sz]e|explain|why|what\s+(?:do|does|did))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex Whole = new(@"\b(?:per\s+intero|integral\w*|leggi\s+tutto|testo\s+completo|read\s+(?:them\s+)?in\s+full|full\s+text)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>«Quante mail…», «elenca le email…»: the list found locally is the whole answer, no model call.</summary>
     public static bool IsListOrCount(string request) =>
         !string.IsNullOrWhiteSpace(request) && ListOrCount.IsMatch(request) && MailNoun.IsMatch(request) && !AsksContent.IsMatch(request);
-
-    public static bool WantsWhole(string request) => !string.IsNullOrWhiteSpace(request) && Whole.IsMatch(request);
 }
 
 public sealed class MailAnswerPoint

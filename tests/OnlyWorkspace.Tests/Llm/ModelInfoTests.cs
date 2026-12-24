@@ -115,18 +115,12 @@ public class ModelInfoTests
         Assert.Equal(0, calls);
     }
 
-    [Theory]
-    [InlineData("openai-compatible")]
-    [InlineData("lmstudio")]
-    [InlineData("openrouter")]
-    [InlineData("mistral")]
-    [InlineData("llamacpp")]
-    [InlineData("vllm")]
-    public async Task CompatibleConnections_DoNotReadProprietaryCapabilities(string type)
+    [Fact]
+    public async Task CompatibleConnections_DoNotReadProprietaryCapabilities()
     {
         int calls = 0;
         var http = new HttpClient(new Handler(_ => { calls++; return "{}"; })) { BaseAddress = new Uri("http://127.0.0.1:1234/v1/") };
-        using var client = new OpenAIClient(new LlmProfileConfig { Type = type, BaseUrl = "http://127.0.0.1:1234/v1", Model = "synthetic" }, null, http);
+        using var client = new OpenAIClient(new LlmProfileConfig { Type = ProviderCatalog.OpenAICompatible, BaseUrl = "http://127.0.0.1:1234/v1", Model = "synthetic" }, null, http);
         Assert.Null(await client.GetModelInfoAsync("synthetic"));
         Assert.Equal(0, calls);
     }

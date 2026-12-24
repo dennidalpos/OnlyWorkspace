@@ -218,7 +218,6 @@ public sealed partial class ArchiveDb : IDisposable
             long version = db.Scalar<long>("pragma user_version");
             cancellationToken.ThrowIfCancellationRequested();
             using (cancellationToken.Register(() => SQLitePCL.raw.sqlite3_interrupt(connection.Handle))) db.InitializeIndex(version, cancellationToken);
-            DeleteStagingCopies(path);
             db.Exec("pragma journal_mode=wal");
             db.Exec("pragma synchronous=full");
             db.Exec("pragma secure_delete=on");
@@ -260,19 +259,6 @@ public sealed partial class ArchiveDb : IDisposable
         using var command = connection.CreateCommand();
         command.CommandText = "select value from meta where key='profile'";
         return command.ExecuteScalar() as string;
-    }
-
-    private const string StagingMarker = ".copy-";
-
-    /// <summary>A backup copy interrupted in an earlier version left its staging file: this archive's owner removes it.</summary>
-    private static void DeleteStagingCopies(string engine)
-    {
-        foreach (var file in Directory.GetFiles(Path.GetDirectoryName(engine)!, Path.GetFileName(engine) + "*" + StagingMarker + "*"))
-        {
-            try { File.Delete(file); }
-            catch (IOException) { } // staging file still in use: removed at the next start
-            catch (UnauthorizedAccessException) { }
-        }
     }
 
     public static bool Exists(string directory, string name) => File.Exists(EngineFileOf(directory, name));

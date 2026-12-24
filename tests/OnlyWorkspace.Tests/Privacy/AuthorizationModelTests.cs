@@ -28,7 +28,7 @@ public sealed class AuthorizationModelTests
         Assert.False(WebSearchAction.Uses(profile, WebSearchAction.Of("archive_get")));
 
         // A connector without a search mode never searches, whatever the saved flags say.
-        profile.Type = "deepseek";
+        profile.Type = ProviderCatalog.OpenAICompatible;
         Assert.False(WebSearchAction.Uses(profile, WebSearchAction.Chat));
     }
 

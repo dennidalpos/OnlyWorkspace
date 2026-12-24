@@ -32,7 +32,7 @@ L'archivio non ha un tetto di dimensione: la tray avvisa sotto 5 GiB liberi e so
 
 ## Profili IA
 
-`type` identifica il servizio. I sei preset per nuovi profili sono `ollama`, `gemini`, `anthropic`, `openai`, `qwen` e `openai-compatible`, sulle quattro famiglie di protocollo del [catalogo](../../src/OnlyWorkspace.Core/Models/ProviderCatalog.cs). Il generico richiede `baseUrl` e modello scelti dall'amministratore; ammette `none` o `bearer` e non espone ricerca web o lettura delle capacità proprietarie. Vedere [preset e migrazione](provider-ia.md#preset-disponibili) per i tipi ritirati e le tre eccezioni legacy. La lettura migra in memoria senza scrivere config o vault; salvataggio, importazione e ripristino applicano la conversione, conservando indirizzo, modello e riferimenti alle chiavi.
+`type` identifica il servizio. I sei preset per nuovi profili sono `ollama`, `gemini`, `anthropic`, `openai`, `qwen` e `openai-compatible`, sulle quattro famiglie di protocollo del [catalogo](../../src/OnlyWorkspace.Core/Models/ProviderCatalog.cs). Il generico richiede `baseUrl` e modello scelti dall'amministratore; ammette `none` o `bearer` e non espone ricerca web o lettura delle capacità proprietarie. Ogni altro valore viene rifiutato al caricamento, all'importazione e al ripristino, senza modificare il file. Vedere i [preset disponibili](provider-ia.md#preset-disponibili).
 
 | Campo | Significato |
 | --- | --- |

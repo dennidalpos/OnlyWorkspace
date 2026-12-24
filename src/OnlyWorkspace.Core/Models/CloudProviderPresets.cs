@@ -6,8 +6,8 @@ using OnlyWorkspace.Core.Localization;
 namespace OnlyWorkspace.Core.Models;
 
 /// <summary>
-/// Address presets for the «Compatibile OpenAI» connector: they fill the endpoint only, they add no provider type and
-/// restore none of the retired ones. The region is what the provider declares (docs/tecnico/provider-ia-ue.md, checked
+/// Address presets for the «Compatibile OpenAI» connector: they fill the endpoint only and add no provider
+/// type. The region is what the provider declares (docs/tecnico/provider-ia-ue.md, checked
 /// 4 November 2026), not a compliance attestation; the base URLs come from each provider's own documentation.
 /// </summary>
 public sealed class CloudProviderPreset

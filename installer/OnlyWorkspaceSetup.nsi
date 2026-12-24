@@ -332,10 +332,6 @@ Section "Add-in OnlyWorkspace" SecOnlyWorkspace
     WriteRegDWORD HKLM "${UNINST_KEY}" "NoRepair" 1
 
     ; Certificato pubblico solo tra gli editori attendibili: nessuna autorita' radice aggiunta al computer.
-    ; Le versioni precedenti lo avevano messo anche in Root: lo si toglie (se manca, non e' un errore).
-    DetailPrint "Rimozione del certificato OnlyApps dall'archivio Root lasciato da versioni precedenti..."
-    nsExec::ExecToLog '"$SYSDIR\certutil.exe" -delstore "Root" "OnlyApps Code Signing"'
-    !insertmacro LogExecResult "Rimozione del certificato da Root (versioni precedenti)"
     DetailPrint "Importazione certificato pubblico OnlyApps tra gli editori attendibili..."
     nsExec::ExecToLog '"$SYSDIR\certutil.exe" -addstore -f "TrustedPublisher" "$INSTDIR\OnlyApps.cer"'
     !insertmacro CheckExecResult "Importazione del certificato OnlyApps in TrustedPublisher" "${SETUP_RETRY_HINT}" ""
@@ -508,22 +504,19 @@ Section "Uninstall"
     !insertmacro un.RemovePolicy "Options\General" "HideNewOutlookToggle"
     !insertmacro un.RemovePolicy "Preferences" "UseNewOutlook"
 
-    ; Rimozione certificato OnlyApps dagli archivi della macchina
-    DetailPrint "Rimozione certificato OnlyApps da Root e TrustedPublisher..."
-    nsExec::ExecToLog '"$SYSDIR\certutil.exe" -delstore "Root" "OnlyApps Code Signing"'
-    !insertmacro LogExecResult "Rimozione del certificato da Root"
+    ; Rimozione certificato OnlyApps dagli editori attendibili della macchina
+    DetailPrint "Rimozione certificato OnlyApps da TrustedPublisher..."
     nsExec::ExecToLog '"$SYSDIR\certutil.exe" -delstore "TrustedPublisher" "OnlyApps Code Signing"'
     !insertmacro LogExecResult "Rimozione del certificato da TrustedPublisher"
 
     ; Rimozione eventuale avvio automatico tray in HKCU
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "OnlyWorkspaceTray"
 
-    ; Rimozione file programma e collegamenti (per tutti gli utenti e, dalle versioni precedenti, dell'utente corrente)
+    ; Rimozione file programma e collegamenti
     StrCpy $PurgeFailure 0
     SetShellVarContext all
     !insertmacro RemoveProgramShortcut "$SMPROGRAMS\OnlyWorkspace"
     SetShellVarContext current
-    !insertmacro RemoveProgramShortcut "$SMPROGRAMS\OnlyWorkspace"
     ; Keep the registered uninstaller and inventory available if a program file is locked.
     ${If} $PurgeFailure == 0
         !insertmacro RunProgramFiles Uninstall

@@ -182,10 +182,4 @@ public class MailAnswerTests
     [InlineData("Che cosa chiede Laura nelle ultime mail?", false)]
     public void ListOrCount_EndsWithTheLocalList(string request, bool expected) =>
         Assert.Equal(expected, MailRequest.IsListOrCount(request));
-
-    [Theory]
-    [InlineData("leggi per intero le mail di ACME", true)]
-    [InlineData("riassumi le mail di ACME", false)]
-    public void WantsWhole_IsTheExplicitRequest(string request, bool expected) =>
-        Assert.Equal(expected, MailRequest.WantsWhole(request));
 }

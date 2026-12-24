@@ -32,7 +32,6 @@ public static class ConfigurationBackupService
 
     private static byte[] SerializeConfiguration(WorkspaceConfig config, byte[] secrets, string? vaultRevision = null)
     {
-        ProviderCompatibility.Normalize(config);
         string? previousRevision = config.UserVaultRevision;
         try
         {
@@ -157,7 +156,7 @@ public static class ConfigurationBackupService
             throw new InvalidDataException(L.T("Le chiavi sono per utente e non si applicano con i diritti di amministratore.", "The keys are per user and are not applied with administrator rights."));
         if (!DigestMatches(config, expectedConfigDigest) || (secrets == null ? expectedSecretsDigest != "-" : !DigestMatches(secrets, expectedSecretsDigest)))
             throw new InvalidDataException(L.T("I file da applicare sono stati modificati dopo l'autorizzazione. Riprovare il salvataggio.", "The files to apply were changed after the authorization. Try saving again."));
-        config = ValidateContents(config, secrets, L.T("della configurazione da applicare", "of the configuration to apply"));
+        ValidateContents(config, secrets, L.T("della configurazione da applicare", "of the configuration to apply"));
         ReplacePair(targetConfigDir, config, secrets, File.Replace);
     }
 
@@ -267,12 +266,12 @@ public static class ConfigurationBackupService
             throw new InvalidOperationException(L.T("L'archivio di backup non contiene un file 'config.json' valido.", "The backup archive does not contain a valid 'config.json' file."));
 
         if (ignoreSecrets) secretsBytes = null;
-        configBytes = ValidateContents(configBytes, secretsBytes, L.T("del backup", "of the backup"));
+        ValidateContents(configBytes, secretsBytes, L.T("del backup", "of the backup"));
         return (configBytes, secretsBytes);
     }
 
     /// <param name="source">Italian genitive naming the origin in messages, e.g. "del backup".</param>
-    private static byte[] ValidateContents(byte[] configBytes, byte[]? secretsBytes, string source)
+    private static void ValidateContents(byte[] configBytes, byte[]? secretsBytes, string source)
     {
         WorkspaceConfig? config;
         try
@@ -287,7 +286,6 @@ public static class ConfigurationBackupService
         if (config == null)
             throw new InvalidOperationException(L.T($"Impossibile deserializzare il file 'config.json' {source}.", $"Cannot deserialize the 'config.json' file {source}."));
 
-        bool upgraded = ProviderCompatibility.Normalize(config);
         var validation = ConfigurationValidator.Validate(config);
         if (!validation.IsValid)
             throw new InvalidOperationException(L.T($"Validazione {source} fallita: ", $"Validation {source} failed: ") + string.Join(", ", validation.Errors));
@@ -300,7 +298,6 @@ public static class ConfigurationBackupService
                 throw new InvalidOperationException(L.T($"Le credenziali {source} non sono leggibili su questo PC: sono state create su un altro computer oppure sono danneggiate. Nessuna modifica eseguita.", $"The credentials {source} cannot be read on this PC: they were created on another computer or are damaged. No change made."));
             }
         }
-        return upgraded ? Encoding.UTF8.GetBytes(JsonSerializer.Serialize(config, ConfigJson.Write)) : configBytes;
     }
 
     private static byte[] ReadFile(string path, int limit)

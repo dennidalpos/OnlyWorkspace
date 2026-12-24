@@ -113,31 +113,6 @@ public sealed class MainConfigFormTests
         });
     }
 
-    [Theory]
-    [InlineData("azure-openai")]
-    [InlineData("perplexity")]
-    [InlineData("ollama-cloud")]
-    public void RetiredProviderProfile_OpensAsOpenAICompatible_WithTheProviderListUnchanged(string type)
-    {
-        OnSta(directory =>
-        {
-            var retired = Local("retired");
-            retired.Type = type;
-            retired.BaseUrl = "https://synthetic.example.test/v1";
-            retired.AuthType = "bearer";
-            Write(directory, new WorkspaceConfig { DefaultProfile = retired.Id, Profiles = new() { retired } }, new() { [retired.SecretRef] = "synthetic-token" });
-            using var form = new MainConfigForm(directory, null, directory);
-            var providers = Field<ComboBox>(form, "_cmbProvider");
-            Assert.Equal(6, providers.Items.Count);
-            Assert.Equal(ProviderCatalog.OpenAICompatible, ((ProviderCapabilities)providers.SelectedItem!).Type);
-            Call(form, "UpdateSelectedProfileFromUi");
-            var edited = Field<WorkspaceConfig>(form, "_config").Profiles[0];
-            Assert.Equal(ProviderCatalog.OpenAICompatible, edited.Type);
-            Assert.Equal(retired.BaseUrl, edited.BaseUrl);
-            Assert.True(edited.External);
-        });
-    }
-
     [Fact]
     public void CloudProfile_AlwaysMasks_AndNeverStoresTheForcedStateAsTheOption()
     {

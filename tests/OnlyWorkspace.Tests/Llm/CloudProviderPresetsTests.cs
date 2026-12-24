@@ -25,15 +25,13 @@ public sealed class CloudProviderPresetsTests
     }
 
     [Fact]
-    public void PresetsAddNoProviderTypeAndRestoreNoRetiredOne()
+    public void PresetsAddNoProviderType()
     {
         Assert.Equal(6, ProviderCatalog.All.Count);
         foreach (var preset in CloudProviderPresets.All)
         {
             Assert.False(ProviderCatalog.IsKnown(preset.Id));
-            Assert.Equal(ProviderCatalog.OpenAICompatible, ProviderCatalog.Get(preset.Id).Type == ProviderCatalog.Ollama ? ProviderCatalog.OpenAICompatible : ProviderCatalog.Get(preset.Id).Type);
         }
-        Assert.True(ProviderCompatibility.IsRetired("mistral"));
     }
 
     [Theory]
