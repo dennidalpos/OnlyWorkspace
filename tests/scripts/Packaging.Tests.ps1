@@ -1,7 +1,7 @@
 # Isolated fixtures and command doubles; no real signing, build, or certificate-store changes.
 $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
-. (Join-Path $repoRoot 'scripts/build-paths.ps1')
+. (Join-Path $repoRoot 'scripts/build/build-paths.ps1')
 . (Join-Path $PSScriptRoot 'TestEnvironment.ps1')
 Set-OnlyWorkspaceVerificationEnvironment -RepositoryRoot $repoRoot
 $coreOutput = Get-OnlyWorkspaceOutputDirectory -RepositoryRoot $repoRoot -Project OnlyWorkspace.Core
@@ -21,11 +21,11 @@ try {
     foreach ($global:packagingscenario in @('build', 'certificate', 'binary', 'binary-signature', 'wrong-signer', 'nsis', 'setup', 'setup-signature', 'success')) {
         & {
             $global:packagingfixture = Join-Path $scratchRoot $global:packagingscenario
-            foreach ($folder in @('scripts', 'certs', 'installer', 'src\OnlyWorkspace.Outlook\bin\Release\net48', 'src\OnlyWorkspace.ConfigTool\bin\Release\net48', 'src\OnlyWorkspace.AttachmentExtractor\bin\Release\net48', 'src\OnlyWorkspace.PiiRecognizer\bin\Release\net48')) {
+            foreach ($folder in @('scripts\build', 'certs', 'installer', 'src\OnlyWorkspace.Outlook\bin\Release\net48', 'src\OnlyWorkspace.ConfigTool\bin\Release\net48', 'src\OnlyWorkspace.AttachmentExtractor\bin\Release\net48', 'src\OnlyWorkspace.PiiRecognizer\bin\Release\net48')) {
                 New-Item -ItemType Directory -Path (Join-Path $global:packagingfixture $folder) -Force | Out-Null
             }
-            Copy-Item -LiteralPath (Join-Path $repoRoot 'scripts\build-installer.ps1') -Destination (Join-Path $global:packagingfixture 'scripts')
-            Copy-Item -LiteralPath (Join-Path $repoRoot 'scripts\build-paths.ps1') -Destination (Join-Path $global:packagingfixture 'scripts')
+            Copy-Item -LiteralPath (Join-Path $repoRoot 'scripts\build\build-installer.ps1') -Destination (Join-Path $global:packagingfixture 'scripts\build')
+            Copy-Item -LiteralPath (Join-Path $repoRoot 'scripts\build\build-paths.ps1') -Destination (Join-Path $global:packagingfixture 'scripts\build')
             [IO.File]::WriteAllText((Join-Path $global:packagingfixture 'Directory.Build.props'), '<Project><PropertyGroup><Version>1.0.0</Version></PropertyGroup></Project>')
             foreach ($file in @('src\OnlyWorkspace.Outlook\bin\Release\net48\OnlyWorkspace.Outlook.dll', 'src\OnlyWorkspace.Outlook\bin\Release\net48\fixture.pdb', 'src\OnlyWorkspace.ConfigTool\bin\Release\net48\OnlyWorkspace.ConfigTool.exe', 'src\OnlyWorkspace.AttachmentExtractor\bin\Release\net48\OnlyWorkspace.AttachmentExtractor.exe', 'src\OnlyWorkspace.PiiRecognizer\bin\Release\net48\OnlyWorkspace.PiiRecognizer.exe')) {
                 if ($file.EndsWith('.pdb')) { [IO.File]::WriteAllText((Join-Path $global:packagingfixture $file), 'fixture') }
@@ -85,7 +85,7 @@ try {
                 [IO.File]::WriteAllText($destination, 'fixture')
             }
             $failure = $null
-            try { & (Join-Path $global:packagingfixture 'scripts\build-installer.ps1') -OutputDirectory (Join-Path $global:packagingfixture 'package') }
+            try { & (Join-Path $global:packagingfixture 'scripts\build\build-installer.ps1') -OutputDirectory (Join-Path $global:packagingfixture 'package') }
             catch { $failure = $_ }
             if ($global:packagingscenario -eq 'success') {
                 if ($failure -or $global:packagingcalls[-1] -ne 'setup-signature') { throw "Success path failed: $failure" }
@@ -143,7 +143,7 @@ try {
             }
             $failure = $null
             $allow = @{ AllowNoTimestamp = $global:packagingscenario -eq 'timestamp-allowed' }
-            try { & (Join-Path $repoRoot 'scripts\sign-binaries.ps1') -Files $inputPath -PfxPath $pfxPath @allow }
+            try { & (Join-Path $repoRoot 'scripts\build\sign-binaries.ps1') -Files $inputPath -PfxPath $pfxPath @allow }
             catch { $failure = $_ }
             if (($global:packagingscenario -in @('success', 'timestamp-allowed')) -eq [bool]$failure) { throw "Unexpected signing outcome: $global:packagingscenario; $failure" }
             if ($global:packagingscenario -eq 'missing' -and $global:packagingcalls.Count -ne 0) { throw 'Missing file reached signtool.' }
@@ -161,7 +161,7 @@ try {
 
     # The PFX password comes only from the environment: no parameter, and a missing variable stops both scripts before any work.
     foreach ($name in @('sign-binaries.ps1', 'create-code-signing-cert.ps1')) {
-        $scriptPath = Join-Path $repoRoot "scripts\$name"
+        $scriptPath = Join-Path $repoRoot "scripts\build\$name"
         $ast = [Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$null, [ref]$null)
         $parameterNames = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
         if ($parameterNames -match 'Password') { throw "$name still accepts the PFX password as a parameter." }
@@ -180,9 +180,9 @@ try {
     $nsis = 'C:\Program Files (x86)\NSIS\makensis.exe'
     $hook = Get-Content (Join-Path $repoRoot 'installer\OnlyWorkspaceSetup.nsi') | Where-Object { $_ -like '!uninstfinalize *' }
     $nsisFixture = Join-Path $scratchRoot 'nsis'
-    New-Item -ItemType Directory -Path (Join-Path $nsisFixture 'scripts') -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $nsisFixture 'scripts\build') -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $nsisFixture 'installer') -Force | Out-Null
-    [IO.File]::WriteAllText((Join-Path $nsisFixture 'scripts\sign-binaries.ps1'), 'exit 23')
+    [IO.File]::WriteAllText((Join-Path $nsisFixture 'scripts\build\sign-binaries.ps1'), 'exit 23')
     $nsiPath = Join-Path $nsisFixture 'installer\fixture.nsi'
     [IO.File]::WriteAllText($nsiPath, "Name 'Fixture'`nOutFile '..\fixture.exe'`n$hook`nSection`nWriteUninstaller '`$TEMP\fixture-uninstall.exe'`nSectionEnd`nSection 'Uninstall'`nSectionEnd`n")
     & $nsis /V2 $nsiPath 2>&1 | Out-Null
@@ -600,7 +600,7 @@ SectionEnd
 
     # block-new-outlook.ps1 on a synthetic HKCU root: Revert removes only the values Apply created.
     $policyRoot = 'Software\OnlyWorkspace-PolicyTest-' + [guid]::NewGuid().ToString('N')
-    $policyScript = Join-Path $repoRoot 'scripts\block-new-outlook.ps1'
+    $policyScript = Join-Path $repoRoot 'scripts\addin\block-new-outlook.ps1'
     $preexisting = "HKCU:\$policyRoot\HKCU\Software\Microsoft\Office\16.0\Outlook\Preferences"
     try {
         New-Item -Path $preexisting -Force | Out-Null

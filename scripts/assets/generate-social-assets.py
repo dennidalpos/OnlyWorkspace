@@ -18,7 +18,7 @@ import os
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "assets"
 SOCIAL = ASSETS / "social"
 SCREENSHOTS = ASSETS / "screenshots" / "installed"

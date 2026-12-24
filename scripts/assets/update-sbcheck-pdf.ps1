@@ -5,7 +5,7 @@
     I flussi compressi di assets/deck/*.pdf e assets/print/*.pdf contengono sequenze di byte
     con la forma di un indirizzo; ogni rigenerazione ne produce di nuove e il pre-push le blocca.
     Da lanciare dopo il commit dei PDF rigenerati (sb check legge i commit non pushati):
-      pwsh -NoProfile -File scripts\update-sbcheck-pdf.ps1
+      pwsh -NoProfile -File scripts\assets\update-sbcheck-pdf.ps1
     Aggiunge a .sbcheck-ignore solo i rilevamenti con regola email, percorso *.pdf ed estratto
     che non sembra un indirizzo vero, con la motivazione già usata nel file; poi si committa
     .sbcheck-ignore. Tutto il resto viene elencato e non ignorato: lo script esce con 1.
@@ -23,7 +23,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $reason = 'Binary PDF stream noise, no real address'
-if (!$Repo) { $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path }
+if (!$Repo) { $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
 $ignoreFile = Join-Path $Repo '.sbcheck-ignore'
 
 function Test-PlausibleAddress([string]$Excerpt) {

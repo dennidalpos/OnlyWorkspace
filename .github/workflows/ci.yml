@@ -31,7 +31,7 @@ jobs:
       # Builds Release with SDK analyzers, then checks scripts and technical data syntax.
       - name: Static analysis and build
         shell: pwsh
-        run: pwsh -NoProfile -File scripts/check-code.ps1
+        run: pwsh -NoProfile -File scripts/build/check-code.ps1
 
       # One target at a time: net48 is the shipped runtime, net10 the modern one.
       - name: Test (net48)
@@ -79,7 +79,7 @@ jobs:
         shell: pwsh
         run: |
           $candidate = Join-Path $env:RUNNER_TEMP 'onlyworkspace-candidate'
-          & ./scripts/build-installer.ps1 -Unsigned -OutputDirectory $candidate
+          & ./scripts/build/build-installer.ps1 -Unsigned -OutputDirectory $candidate
           $receipt = Get-Content -Raw -LiteralPath "$candidate/dist/build-receipt.json" | ConvertFrom-Json
           if ($receipt.SourceRevision -ne $env:GITHUB_SHA -or $receipt.SourceDirty -ne $false -or $receipt.Signed) {
             throw 'The unsigned candidate must come from the clean commit checked by this run.'

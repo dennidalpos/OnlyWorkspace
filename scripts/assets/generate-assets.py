@@ -9,7 +9,7 @@ import struct
 import subprocess
 from xml.sax.saxutils import escape
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets"
 NAVY = "#091220"
 PANEL = "#111F32"
@@ -458,7 +458,7 @@ def main():
         
     count = len(list(OUT.rglob("*.png")))
     print(json.dumps({"png": count, "pdf_pages": {"deck": len(DECK), "one_pager": 1}, "root": str(OUT)}))
-    print("PDF rigenerati: dopo il commit esegui pwsh -NoProfile -File scripts/update-sbcheck-pdf.ps1 "
+    print("PDF rigenerati: dopo il commit esegui pwsh -NoProfile -File scripts/assets/update-sbcheck-pdf.ps1 "
           "e committa .sbcheck-ignore, altrimenti sb check blocca il push.", file=sys.stderr)
 
 

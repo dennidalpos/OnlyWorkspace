@@ -13,7 +13,7 @@
 [CmdletBinding()]
 param(
     [string]$Subject = "CN=OnlyApps Code Signing",
-    [string]$OutputDir = "$PSScriptRoot\..\certs",
+    [string]$OutputDir = "$PSScriptRoot\..\..\certs",
     [string]$CertName = "OnlyApps",
     [int]$ValidYears = 3,
     [switch]$InstallToMachineStores

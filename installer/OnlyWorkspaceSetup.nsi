@@ -25,12 +25,12 @@ ManifestDPIAware true
 ; Firma digitale disinstallatore (§7.4)
 ; /DUNSIGNED (build-installer.ps1 -Unsigned, community builds) skips it.
 !ifndef UNSIGNED
-!uninstfinalize 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "..\scripts\sign-binaries.ps1" -Files "%1"' = 0
+!uninstfinalize 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "..\scripts\build\sign-binaries.ps1" -Files "%1"' = 0
 !endif
 
-; Versione x.y.z passata da scripts\build-installer.ps1 (unica fonte: Directory.Build.props)
+; Versione x.y.z passata da scripts\build\build-installer.ps1 (unica fonte: Directory.Build.props)
 !ifndef PRODUCT_VERSION
-    !error "PRODUCT_VERSION non definita: compilare con scripts\build-installer.ps1."
+    !error "PRODUCT_VERSION non definita: compilare con scripts\build\build-installer.ps1."
 !endif
 
 VIProductVersion "${PRODUCT_VERSION}.0"

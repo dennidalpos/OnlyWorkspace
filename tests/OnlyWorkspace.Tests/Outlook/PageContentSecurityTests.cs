@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -12,7 +11,7 @@ namespace OnlyWorkspace.Tests;
 public sealed class PageContentSecurityTests
 {
     private static string Page() => File.ReadAllText(Path.GetFullPath(Path.Combine(
-        Path.GetDirectoryName(SourceFile())!, "..", "..", "src", "OnlyWorkspace.Outlook", "UI", "TaskPane.html")));
+        TestBuildPaths.RepositoryRoot, "src", "OnlyWorkspace.Outlook", "UI", "TaskPane.html")));
 
     private static string Policy(string html) =>
         Regex.Match(html, "http-equiv=\"Content-Security-Policy\" content=\"([^\"]+)\"").Groups[1].Value;
@@ -60,7 +59,5 @@ public sealed class PageContentSecurityTests
     [Fact]
     public void LoadedPage_IsRoutedThroughThePolicy() =>
         Assert.Contains("PageContentSecurity.Apply(", File.ReadAllText(Path.GetFullPath(Path.Combine(
-            Path.GetDirectoryName(SourceFile())!, "..", "..", "src", "OnlyWorkspace.Outlook", "UI", "HtmlAssets.cs"))));
-
-    private static string SourceFile([CallerFilePath] string path = "") => path;
+            TestBuildPaths.RepositoryRoot, "src", "OnlyWorkspace.Outlook", "UI", "HtmlAssets.cs"))));
 }

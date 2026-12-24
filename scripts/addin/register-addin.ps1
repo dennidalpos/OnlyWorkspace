@@ -17,8 +17,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 if (!$AssemblyPath) {
-    . (Join-Path $PSScriptRoot "build-paths.ps1")
-    $AssemblyPath = (Get-OnlyWorkspaceBuildPaths -RepositoryRoot (Resolve-Path "$PSScriptRoot/..").Path).TargetPath
+    . (Join-Path $PSScriptRoot "..\build\build-paths.ps1")
+    $AssemblyPath = (Get-OnlyWorkspaceBuildPaths -RepositoryRoot (Resolve-Path "$PSScriptRoot/../..").Path).TargetPath
 }
 
 $progId = "OnlyWorkspace.Addin"

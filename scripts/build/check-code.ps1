@@ -11,7 +11,7 @@
 param()
 
 $ErrorActionPreference = 'Stop'
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 foreach ($tool in 'dotnet', 'node', 'python') {
     $null = Get-Command $tool -ErrorAction Stop
 }

@@ -4,7 +4,7 @@ Revisione editoriale 23/10/2026. Il kit descrive le funzioni disponibili e la qu
 
 ## Inventario e provenienza
 
-Set unico di **sette PNG 1080 × 1350 px (4:5)** in `assets/social/`, generato da `python scripts/generate-social-assets.py` con Pillow e font Windows. Il generatore social non produce PDF. Deck e scheda prodotto, con i rispettivi PDF, appartengono al generatore completo separato. Dopo aver committato PDF rigenerati, `pwsh -NoProfile -File scripts/update-sbcheck-pdf.ps1` segna in `.sbcheck-ignore` le sequenze dei flussi compressi che `sb check` scambia per indirizzi; si committa il file e poi si fa il push.
+Set unico di **sette PNG 1080 × 1350 px (4:5)** in `assets/social/`, generato da `python scripts/assets/generate-social-assets.py` con Pillow e font Windows. Il generatore social non produce PDF. Deck e scheda prodotto, con i rispettivi PDF, appartengono al generatore completo separato. Dopo aver committato PDF rigenerati, `pwsh -NoProfile -File scripts/assets/update-sbcheck-pdf.ps1` segna in `.sbcheck-ignore` le sequenze dei flussi compressi che `sb check` scambia per indirizzi; si committa il file e poi si fa il push.
 
 | File | Contenuto | Provenienza |
 |---|---|---|
@@ -24,7 +24,7 @@ Catture in inglese del **14/12/2026** in `screenshots/en/`: [01-summary.png](scr
 
 Cattura in italiano del **15/12/2026** in `screenshots/it/`: [03-tabella-dati.png](screenshots/it/03-tabella-dati.png), Posta → Cerca e analizza → Tabella dati su tre email sintetiche. Stesso metodo delle catture in inglese (pagina TaskPane.html, 440×860 a scala 1,5, tema scuro emulato con DevTools, messaggi sintetici iniettati), senza localizzazione. La usano la social 04 e la slide 12 della presentazione, che lo dichiarano.
 
-Le quattro catture del riquadro si rigenerano con `pwsh -NoProfile -File scripts/capture-pane.ps1` (node, Microsoft Edge e build Release net48; `-Scenario` per sceglierne alcune). I messaggi sintetici sono in `scripts/capture-pane.scenarios.json`; due esecuzioni danno gli stessi byte. Se cambia la cattura italiana, rilanciare `scripts/generate-assets.py` per social e presentazione.
+Le quattro catture del riquadro si rigenerano con `pwsh -NoProfile -File scripts/assets/capture-pane.ps1` (node, Microsoft Edge e build Release net48; `-Scenario` per sceglierne alcune). I messaggi sintetici sono in `scripts/assets/capture-pane.scenarios.json`; due esecuzioni danno gli stessi byte. Se cambia la cattura italiana, rilanciare `scripts/assets/generate-assets.py` per social e presentazione.
 
 ## Messaggio e condizioni sui dati
 

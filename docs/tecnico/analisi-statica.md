@@ -4,7 +4,7 @@ Da PowerShell 7, su Windows con .NET SDK 10, Node.js e Python 3:
 
 ```powershell
 Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Repository PSGallery
-pwsh -NoProfile -File scripts/check-code.ps1
+pwsh -NoProfile -File scripts/build/check-code.ps1
 ```
 
 Il comando compila Release con gli avvisi trattati come errori, esegue gli

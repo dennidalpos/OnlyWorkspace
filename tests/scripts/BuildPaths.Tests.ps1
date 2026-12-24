@@ -1,7 +1,7 @@
 # Evaluated SDK paths, two checkouts, spaces, and rejection of stale/invalid output locations.
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot/../..").Path
-. (Join-Path $repo 'scripts/build-paths.ps1')
+. (Join-Path $repo 'scripts/build/build-paths.ps1')
 . (Join-Path $PSScriptRoot 'TestEnvironment.ps1')
 Set-OnlyWorkspaceVerificationEnvironment -RepositoryRoot $repo
 $savedRuntime = $env:ONLYWORKSPACE_RUNTIME_ROOT

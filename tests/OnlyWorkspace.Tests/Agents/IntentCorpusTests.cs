@@ -96,7 +96,7 @@ public sealed class IntentCorpusTests
     [Fact]
     public void TheCorpus_HoldsAtLeastSixtyPhrases_InBothLanguages()
     {
-        string source = File.ReadAllText(Path.Combine(TestBuildPaths.RepositoryRoot, "tests", "OnlyWorkspace.Tests", "IntentCorpusTests.cs"));
+        string source = File.ReadAllText(Path.Combine(TestBuildPaths.RepositoryRoot, "tests", "OnlyWorkspace.Tests", "Agents", "IntentCorpusTests.cs"));
         var rows = System.Text.RegularExpressions.Regex.Matches(source, @"\[InlineData\(""[^""]+"", ""(?:write|email|contacts|calendar|general)""\)\]").Count;
         Assert.True(rows >= 60, $"{rows} phrases");
         Assert.Contains("What is on my calendar tomorrow?", source);

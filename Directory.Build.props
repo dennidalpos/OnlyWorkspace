@@ -1,11 +1,11 @@
 <Project>
-  <!-- Single source of the product version: assemblies (ProductInfo.Version) and installer (scripts\build-installer.ps1). -->
+  <!-- Single source of the product version: assemblies (ProductInfo.Version) and installer (scripts\build\build-installer.ps1). -->
   <PropertyGroup>
     <Version>1.0.1</Version>
     <!-- Include the shipped net48 targets; SDK defaults only enable analyzers for modern .NET. -->
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>10.0</AnalysisLevel>
-    <!-- Transitive packages are pinned in packages.lock.json next to each project; scripts\check-code.ps1 restores in locked mode. -->
+    <!-- Transitive packages are pinned in packages.lock.json next to each project; scripts\build\check-code.ps1 restores in locked mode. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <!-- Optional workstation configuration; no SecondBrain path is embedded in the repository. -->
     <OnlyWorkspaceRepositoryRoot>$(MSBuildThisFileDirectory)</OnlyWorkspaceRepositoryRoot>

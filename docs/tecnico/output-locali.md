@@ -4,7 +4,7 @@
 
 `Directory.Build.props` imposta `ArtifactsPath` sotto questa radice, separando i checkout con i primi 12 caratteri SHA-256 del percorso canonico in minuscolo. Il layout SDK separa progetti, configurazioni, framework e RID. Un `ArtifactsPath` esplicito conserva la precedenza. Senza la variabile rimane il layout SDK ordinario; una radice configurata ma invalida produce errore. I vecchi `bin/obj` restano conservati ed esclusi dagli input sorgente.
 
-`scripts/build-paths.ps1` risolve `TargetPath`, `TargetDir` e il file degli asset NuGet tramite MSBuild. Harness, copie dell'extractor e packaging usano i percorsi valutati; un output mancante non viene sostituito da un vecchio publish. I test ricevono anche i percorsi del repository e dell'add-in come metadati generati durante la build.
+`scripts/build/build-paths.ps1` risolve `TargetPath`, `TargetDir` e il file degli asset NuGet tramite MSBuild. Harness, copie dell'extractor e packaging usano i percorsi valutati; un output mancante non viene sostituito da un vecchio publish. I test ricevono anche i percorsi del repository e dell'add-in come metadati generati durante la build.
 
 Con `-Dir` esterno al grafo corrente, `PanePolicy.Tests.ps1` richiede extractor e ConfigTool già presenti nella cartella del candidato: non sostituisce componenti mancanti con quelli di un'altra build.
 

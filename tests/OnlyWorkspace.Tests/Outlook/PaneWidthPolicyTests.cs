@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using OnlyWorkspace.Outlook.Services;
 
 namespace OnlyWorkspace.Tests;
@@ -41,9 +40,7 @@ public sealed class PaneWidthPolicyTests
     [Fact]
     public void Page_KeepsItsMinimumWidthWithHorizontalScroll()
     {
-        string html = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(SourceFile())!, "..", "..", "src", "OnlyWorkspace.Outlook", "UI", "TaskPane.html"));
+        string html = Path.GetFullPath(Path.Combine(TestBuildPaths.RepositoryRoot, "src", "OnlyWorkspace.Outlook", "UI", "TaskPane.html"));
         Assert.Contains("html { min-width: 340px; overflow-x: auto; }", File.ReadAllText(html));
     }
-
-    private static string SourceFile([CallerFilePath] string path = "") => path;
 }

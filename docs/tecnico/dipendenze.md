@@ -34,7 +34,7 @@ OpenDocument, RTF e `.p7m` usano le API standard .NET/Windows. I provider cloud 
 
 ## Aggiornare un pacchetto
 
-Le versioni si cambiano solo in `Directory.Packages.props`. Il restore è bloccato (`dotnet restore --locked-mode` in `scripts/check-code.ps1`, che la CI esegue), quindi ogni `packages.lock.json` deve seguire.
+Le versioni si cambiano solo in `Directory.Packages.props`. Il restore è bloccato (`dotnet restore --locked-mode` in `scripts/build/check-code.ps1`, che la CI esegue), quindi ogni `packages.lock.json` deve seguire.
 
 1. Dopo la modifica, o sul branch di una PR Dependabot NuGet, eseguire dalla radice `dotnet restore OnlyWorkspace.sln --force-evaluate`. Dependabot aggiorna di solito solo il lockfile del progetto che cita il pacchetto: i progetti che lo ricevono in modo transitivo restano indietro e la CI fallisce con NU1004.
 2. Annullare i file che cambiano solo nelle fine riga (`git diff --ignore-cr-at-eol --stat` li mostra vuoti) e controllare che nessuna sezione di runtime sparisca dai lockfile, per esempio `.NETFramework,Version=v4.8/win-x86` dell'estrattore.

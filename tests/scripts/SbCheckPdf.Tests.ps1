@@ -1,7 +1,7 @@
-# Test di scripts\update-sbcheck-pdf.ps1 con rilevamenti sintetici di sb check (sb non serve).
+# Test di scripts\assets\update-sbcheck-pdf.ps1 con rilevamenti sintetici di sb check (sb non serve).
 # Uso: pwsh -NoProfile -File tests\scripts\SbCheckPdf.Tests.ps1
 $ErrorActionPreference = 'Stop'
-$script = (Resolve-Path (Join-Path $PSScriptRoot '..\..\scripts\update-sbcheck-pdf.ps1')).Path
+$script = (Resolve-Path (Join-Path $PSScriptRoot '..\..\scripts\assets\update-sbcheck-pdf.ps1')).Path
 $root = Join-Path ([IO.Path]::GetTempPath()) ("ow-sbcheckpdf-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory $root | Out-Null
 $failures = 0

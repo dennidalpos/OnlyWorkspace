@@ -16,7 +16,7 @@ Evidenza corrente del 12/11/2026 su un clone pulito di 2124b39 con le modifiche 
 
 ## Comandi
 
-Da PowerShell nella radice del repository, con gli output configurati come in [Output locali](output-locali.md). Il gate di analisi statica e build è `pwsh -NoProfile -File scripts/check-code.ps1`; la CI applica inoltre test, script, smoke e controllo vulnerabilità elencati sotto:
+Da PowerShell nella radice del repository, con gli output configurati come in [Output locali](output-locali.md). Il gate di analisi statica e build è `pwsh -NoProfile -File scripts/build/check-code.ps1`; la CI applica inoltre test, script, smoke e controllo vulnerabilità elencati sotto:
 
 | Controllo | Comando | Copre |
 | --- | --- | --- |

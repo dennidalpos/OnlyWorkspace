@@ -22,7 +22,7 @@ function Assert-SignedFile([string]$Path, [string]$Thumbprint) {
     }
 }
 
-$repoRoot = (Resolve-Path "$PSScriptRoot\..").Path
+$repoRoot = (Resolve-Path "$PSScriptRoot\..\..").Path
 $sourceRevision = $null
 $sourceDirty = $null
 if ((Test-Path -LiteralPath (Join-Path $repoRoot '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
@@ -137,7 +137,7 @@ if (Test-Path $templateSrc) {
 $cerPath = Join-Path $certsDir "OnlyApps.cer"
 $pfxPath = Join-Path $certsDir "OnlyApps.pfx"
 if (!$Unsigned -and (!(Test-Path $cerPath) -or !(Test-Path $pfxPath))) {
-    throw "Certificato assente o incompleto: servono certs\OnlyApps.cer e certs\OnlyApps.pfx del certificato distribuito. Ripristinarli dal backup; scripts\create-code-signing-cert.ps1 crea un'identità nuova solo per un primo rilascio, da rendere attendibile prima della build."
+    throw "Certificato assente o incompleto: servono certs\OnlyApps.cer e certs\OnlyApps.pfx del certificato distribuito. Ripristinarli dal backup; scripts\build\create-code-signing-cert.ps1 crea un'identità nuova solo per un primo rilascio, da rendere attendibile prima della build."
 }
 if (!$Unsigned) {
     $certificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($cerPath)

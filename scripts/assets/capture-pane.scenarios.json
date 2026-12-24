@@ -1,5 +1,5 @@
 {
-  "comment": "Synthetic pane messages for scripts/capture-pane.ps1. Addresses use .example; nothing here comes from a model or a mailbox. A step with \"click\" clicks the first element matching that selector.",
+  "comment": "Synthetic pane messages for scripts/assets/capture-pane.ps1. Addresses use .example; nothing here comes from a model or a mailbox. A step with \"click\" clicks the first element matching that selector.",
   "scenarios": [
     {
       "name": "en-summary",

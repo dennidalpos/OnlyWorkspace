@@ -8,7 +8,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-. (Join-Path $PSScriptRoot "../../scripts/build-paths.ps1")
+. (Join-Path $PSScriptRoot "../../scripts/build/build-paths.ps1")
 $bin = Get-OnlyWorkspaceOutputDirectory -RepositoryRoot $repo -Project OnlyWorkspace.Tests -Framework net10.0-windows
 Add-Type -Path (Join-Path $bin 'OnlyWorkspace.Core.dll')
 Add-Type -Path (Join-Path $bin 'OnlyWorkspace.Infrastructure.dll')

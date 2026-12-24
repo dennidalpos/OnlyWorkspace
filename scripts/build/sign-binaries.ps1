@@ -35,7 +35,7 @@ if ([string]::IsNullOrWhiteSpace($pfxPassword)) {
 if ([string]::IsNullOrWhiteSpace($PfxPath)) {
     $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
     if (!$scriptDir) { $scriptDir = $PSScriptRoot }
-    $PfxPath = Join-Path $scriptDir "..\certs\OnlyApps.pfx"
+    $PfxPath = Join-Path $scriptDir "..\..\certs\OnlyApps.pfx"
 }
 $PfxPath = [System.IO.Path]::GetFullPath($PfxPath)
 
