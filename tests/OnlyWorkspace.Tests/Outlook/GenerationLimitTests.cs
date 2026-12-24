@@ -2,7 +2,18 @@ using OnlyWorkspace.Outlook.UI;
 
 namespace OnlyWorkspace.Tests;
 
+/// <summary>
+/// The cap is a cancellation timer on the thread pool. Run in parallel with the whole suite on net48, the pool
+/// saturates and the 50 ms timer fired more than 5 s late. The class runs on its own, as in <see cref="NerTimingCollection"/>.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class GenerationLimitCollection
+{
+    public const string Name = "Generation limit timing";
+}
+
 /// <summary>#45: the overall time cap of a generation tells its own expiry from a stop by the user.</summary>
+[Collection(GenerationLimitCollection.Name)]
 public sealed class GenerationLimitTests
 {
     [Fact]
