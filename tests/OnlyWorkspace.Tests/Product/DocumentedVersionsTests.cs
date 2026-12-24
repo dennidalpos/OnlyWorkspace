@@ -11,7 +11,7 @@ namespace OnlyWorkspace.Tests;
 /// </summary>
 public sealed class DocumentedVersionsTests
 {
-    // Current guides. verifica.md keeps commands and state, so its «Archivio» section is checked too; retired material is not.
+    // Current guides. verifica.md also keeps results of past lots: see VerificaCurrent.
     private static readonly string[] Guides =
     {
         "README.md", "docs/OVERVIEW.it.md", "docs/user-guide.md", "docs/admin-guide.md", "docs/developer-guide.md",
@@ -20,9 +20,11 @@ public sealed class DocumentedVersionsTests
         "docs/tecnico/pseudonimizzazione.md", "docs/tecnico/verifica.md", "docs/utente/archivio.md", "docs/utente/modelli-web.md"
     };
 
-    // verifica.md keeps lot-by-lot sections of past candidates («Archivio e prove dei candidati precedenti», «Discrepanze aperte»):
-    // only its current sections are compared.
-    private static readonly string[] VerificaCurrent = { "## Stato corrente", "## Comandi", "## Non qualificato", "## Copertura" };
+    // «Interfaccia» in verifica.md quotes the versions of past lots, so only the sections about the current code are compared.
+    private static readonly string[] VerificaCurrent =
+    {
+        "## Stato corrente", "## Comandi", "## Contratti e limiti correnti", "## Riquadro: cosa provano i test isolati", "## Non qualificato", "## Copertura"
+    };
 
     private static IEnumerable<(string File, int Line, string Text)> Lines() =>
         Guides.SelectMany(file =>
@@ -116,12 +118,16 @@ public sealed class DocumentedVersionsTests
         string text = File.ReadAllText(path);
         foreach (string heading in new[] { "## Stato corrente", "## Comandi", "## Non qualificato" })
             Assert.Contains(heading, text);
-        // The chronicle of closed lots lives in the dossier history, with its hash.
+        // The guide holds the current state, not a chronicle of closed lots.
         Assert.DoesNotMatch(new Regex(@"^## .+— \d+ novembre 2026$", RegexOptions.Multiline), text);
-        Assert.Contains("01-projects/OnlyWorkspace/history/2026-11-11-verifica-cronaca/report.md", text);
-        Assert.Matches(@"SHA-256 `[0-9A-F]{64}`", text);
-        // The tracker moved from 02-areas to 01-projects.
-        Assert.DoesNotContain("02-areas", text);
+        // The dossier receipts are lost: the guide says so, and no guide sends the reader to a path that no longer exists.
+        Assert.Contains("ricevute precedenti non sono più disponibili", text);
+        var deadPaths = Directory.EnumerateFiles(Path.Combine(TestBuildPaths.RepositoryRoot, "docs"), "*.md", SearchOption.AllDirectories)
+            .Append(Path.Combine(TestBuildPaths.RepositoryRoot, "README.md"))
+            .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"history/2026-|01-projects/|02-areas").Cast<Match>()
+                .Select(m => $"{Path.GetFileName(file)}: {m.Value}"))
+            .ToList();
+        Assert.Empty(deadPaths);
     }
 
     [Fact]
