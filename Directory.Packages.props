@@ -14,7 +14,7 @@
     <PackageVersion Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" />
     <PackageVersion Include="Microsoft.Office.Interop.Outlook" Version="15.0.4797.1004" />
     <PackageVersion Include="Microsoft.Office.Interop.Word" Version="15.0.4797.1004" />
-    <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <PackageVersion Include="Microsoft.Windows.SDK.Contracts" Version="10.0.28000.3231" />
     <PackageVersion Include="MimeKitLite" Version="4.18.1" />
     <PackageVersion Include="Nager.PublicSuffix" Version="3.8.0" />
